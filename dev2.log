@@ -1,0 +1,25 @@
+◈ Netlify Dev ◈
+◈ Setting up local development server
+◈ Starting Netlify Dev with custom config
+- Waiting for framework port 5173. This can be configured using the 'targetPort' property in the netlify.toml
+
+> telemini-app@1.0.0 dev
+> vite
+
+
+  [32m[1mVITE[22m v5.4.21[39m  [2mready in [0m[1m420[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m5173[22m/[39m
+[2m  [32m➜[39m  [1mNetwork[22m[2m: use [22m[1m--host[22m[2m to expose[22m
+✔ Waiting for framework port 5173. This can be configured using the 'targetPort' property in the netlify.toml
+
+   ┌─────────────────────────────────────────────────┐
+   │                                                 │
+   │   ◈ Server now ready on http://localhost:8888   │
+   │                                                 │
+   └─────────────────────────────────────────────────┘
+
+(node:10500) [DEP0060] DeprecationWarning: The `util._extend` API is deprecated. Please use Object.assign() instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+Request from ::1: GET /.netlify/functions/ping
+Response with status 404 in 2 ms.

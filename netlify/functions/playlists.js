@@ -1,0 +1,16 @@
+const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
+const { sbFetch } = require('./_lib/supabase');
+
+exports.handler = async (event) => {
+  const user = verifyInitData(getInitData(event), process.env.TELEGRAM_BOT_TOKEN);
+  if (!user) return { statusCode: 401, body: JSON.stringify({ error: 'Invalid or missing Telegram session' }) };
+
+  const playlists = await sbFetch('playlists?select=id,title,description,episodes(count)&order=title');
+  const items = playlists.map((p) => ({
+    id: p.id,
+    title: p.title,
+    description: p.description,
+    episodeCount: p.episodes?.[0]?.count ?? 0,
+  }));
+  return { statusCode: 200, body: JSON.stringify({ items }) };
+};
