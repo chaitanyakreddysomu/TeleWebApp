@@ -1,23 +1,7 @@
 import { useState } from 'react';
-import { ArrowLeft, Crown, QrCode } from 'lucide-react';
+import { ArrowLeft, Crown } from 'lucide-react';
 import { UPI_PLANS, buildUpiLink, buildUpiQrImageUrl } from '../upiConfig.js';
 import { PREMIUM_PLANS } from './Paywall.jsx';
-
-// Telegram's Android WebView (Chromium) refuses to navigate straight to a raw
-// upi:// scheme - net::ERR_UNKNOWN_URL_SCHEME. Chromium has a separate, special
-// mechanism for exactly this case: an intent:// URL, which Android hands off to
-// any installed UPI app via its normal app chooser. iOS's WKWebView doesn't
-// understand intent:// at all, but does let plain custom-scheme navigation
-// through, so only rewrite the link on Android.
-function openUpiLink(upiLink) {
-  const platform = window.Telegram?.WebApp?.platform;
-  if (platform === 'android') {
-    const withoutScheme = upiLink.replace(/^upi:\/\//, '');
-    window.location.href = `intent://${withoutScheme}#Intent;scheme=upi;end`;
-  } else {
-    window.location.href = upiLink;
-  }
-}
 
 // UPI needs a human to approve it overnight - mirror the backend's block here
 // so the tab shows as disabled instead of letting someone tap into a 403.
@@ -99,10 +83,6 @@ export default function UpiPay({ pendingClaim, onBack, onClaim, claiming, onBuyP
           <div className="upi-qr-wrap">
             <img src={buildUpiQrImageUrl(upiLink)} alt="UPI QR code" className="upi-qr" />
           </div>
-
-          <button type="button" className="upi-open-btn" onClick={() => openUpiLink(upiLink)}>
-            <QrCode size={18} /> Open UPI App
-          </button>
 
           <button type="button" className="upi-paid-btn" disabled={claiming} onClick={() => onClaim(planId)}>
             {claiming ? 'Submitting…' : 'I have paid'}
