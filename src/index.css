@@ -111,6 +111,7 @@ main { display: flex; flex-direction: column; gap: 22px; }
   gap: 12px;
 }
 .tile {
+  position: relative;
   aspect-ratio: 1;
   display: flex;
   flex-direction: column;
@@ -121,6 +122,8 @@ main { display: flex; flex-direction: column; gap: 22px; }
   padding: 14px;
   cursor: pointer;
   background: var(--card);
+  background-size: cover;
+  background-position: center;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
@@ -138,6 +141,65 @@ main { display: flex; flex-direction: column; gap: 22px; }
   overflow: hidden;
 }
 .tile-meta { font-size: 0.74em; color: var(--muted); }
+.tile-meta-overlay {
+  background: rgba(15, 23, 42, 0.55);
+  color: #fff;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.tile-menu-wrap {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+}
+.tile-menu-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.55);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1;
+  padding: 0;
+  box-shadow: none;
+}
+.tile-menu {
+  position: absolute;
+  top: 30px;
+  right: 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+  min-width: 120px;
+}
+.tile-menu button {
+  display: block;
+  width: 100%;
+  background: none;
+  color: var(--text);
+  font-weight: 500;
+  font-size: 0.8em;
+  padding: 9px 12px;
+  border-radius: 0;
+  text-align: left;
+}
+.tile-menu button:hover { background: var(--primary-soft); filter: none; }
+.tile-uploading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.5);
+  color: #fff;
+  font-size: 0.8em;
+  font-weight: 600;
+  border-radius: var(--radius);
+}
 
 .card {
   cursor: pointer;

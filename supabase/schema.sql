@@ -4,6 +4,7 @@ create table if not exists playlists (
   id uuid primary key default gen_random_uuid(),
   title text not null unique,
   description text,
+  image_file_id text,
   created_at timestamptz default now()
 );
 

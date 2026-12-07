@@ -18,3 +18,7 @@
 [[edge_functions]]
   path = "/api/stream"
   function = "stream"
+
+[[edge_functions]]
+  path = "/api/playlist-image"
+  function = "playlist-image"

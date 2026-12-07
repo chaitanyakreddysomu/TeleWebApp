@@ -73,7 +73,12 @@ export default function App() {
             onBack={() => setActivePlaylist(null)}
           />
         ) : (
-          <PlaylistGrid playlists={playlists} onSelect={openPlaylist} />
+          <PlaylistGrid
+            playlists={playlists}
+            onSelect={openPlaylist}
+            isAdmin={!!me?.isAdmin}
+            onImageChanged={refreshPlaylists}
+          />
         )}
       </main>
 

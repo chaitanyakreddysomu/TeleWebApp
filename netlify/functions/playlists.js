@@ -5,11 +5,12 @@ exports.handler = async (event) => {
   const user = verifyInitData(getInitData(event), process.env.TELEGRAM_BOT_TOKEN);
   if (!user) return { statusCode: 401, body: JSON.stringify({ error: 'Invalid or missing Telegram session' }) };
 
-  const playlists = await sbFetch('playlists?select=id,title,description,episodes(count)&order=title');
+  const playlists = await sbFetch('playlists?select=id,title,description,image_file_id,episodes(count)&order=title');
   const items = playlists.map((p) => ({
     id: p.id,
     title: p.title,
     description: p.description,
+    imageUrl: p.image_file_id ? `/api/playlist-image?playlistId=${p.id}` : null,
     episodeCount: p.episodes?.[0]?.count ?? 0,
   }));
   return { statusCode: 200, body: JSON.stringify({ items }) };
