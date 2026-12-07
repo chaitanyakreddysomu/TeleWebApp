@@ -10,7 +10,9 @@ exports.handler = async (event) => {
     id: p.id,
     title: p.title,
     description: p.description,
-    imageUrl: p.image_file_id ? `/api/playlist-image?playlistId=${p.id}` : null,
+    imageUrl: p.image_file_id
+      ? `/api/playlist-image?playlistId=${p.id}&v=${encodeURIComponent(p.image_file_id)}`
+      : null,
     status: p.status || 'running',
     episodeCount: p.episodes?.[0]?.count ?? 0,
   }));
