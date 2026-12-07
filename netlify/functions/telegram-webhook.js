@@ -18,7 +18,7 @@ function formatDate(d) {
   return `${day} - ${month} - ${d.getUTCFullYear()}`;
 }
 
-// Tracks the admin's /author conversation step by step. Kept in memory only
+// Tracks the admin's /artist conversation step by step. Kept in memory only
 // (no DB table) - this only needs to survive a few seconds between messages,
 // and a warm function instance holds onto it fine; if it's ever lost (cold
 // start) or just stale, the 1h TTL below makes that look the same as timing
@@ -61,8 +61,8 @@ exports.handler = async (event) => {
     return { statusCode: 200, body: 'premium granted' };
   }
 
-  // Admin's private /author conversation: /author -> send author name -> send
-  // audio -> episode saved under that author. Only the configured admin gets this;
+  // Admin's private /artist conversation: /artist -> send artist name -> send
+  // audio -> episode saved under that artist. Only the configured admin gets this;
   // everyone else's private messages are ignored (channel posting still works too).
   const message = update.message;
   if (message && !message.successful_payment && message.chat.type === 'private') {
@@ -74,15 +74,15 @@ exports.handler = async (event) => {
       if (text === '/start') {
         await callBot('sendMessage', {
           chat_id: chatId,
-          text: 'Welcome! Use /author to add a new episode: send the author/series name first, then send the audio file.',
+          text: 'Welcome! Use /artist to add a new episode: send the artist/series name first, then send the audio file.',
         });
         return { statusCode: 200, body: 'start' };
       }
 
-      if (text === '/author') {
+      if (text === '/artist') {
         setSession(fromId, { awaiting: 'author_name', authorName: null });
-        await callBot('sendMessage', { chat_id: chatId, text: 'Send the author/series name.' });
-        return { statusCode: 200, body: 'author prompt' };
+        await callBot('sendMessage', { chat_id: chatId, text: 'Send the artist/series name.' });
+        return { statusCode: 200, body: 'artist prompt' };
       }
 
       const session = getSession(fromId);
@@ -90,8 +90,8 @@ exports.handler = async (event) => {
 
       if (session?.awaiting === 'author_name' && text) {
         setSession(fromId, { awaiting: 'audio', authorName: text });
-        await callBot('sendMessage', { chat_id: chatId, text: `Saved author "${text}". Now send the audio file.` });
-        return { statusCode: 200, body: 'author saved' };
+        await callBot('sendMessage', { chat_id: chatId, text: `Saved artist "${text}". Now send the audio file.` });
+        return { statusCode: 200, body: 'artist saved' };
       }
 
       if (session?.awaiting === 'audio' && audio) {
@@ -112,14 +112,15 @@ exports.handler = async (event) => {
           }),
         });
         clearSession(fromId);
-        // Reply with the same audio (reusing its file_id costs no re-upload),
-        // dropping whatever caption it came in with and replacing it with just
-        // the author name, so the admin can see at a glance what got tagged.
-        await callBot(message.voice ? 'sendVoice' : 'sendAudio', {
-          chat_id: chatId,
-          [message.voice ? 'voice' : 'audio']: audio.file_id,
-          caption: authorName,
-        });
+        // Reply with the same audio (reusing its file_id costs no re-upload). For
+        // sendAudio, "performer" is Telegram's actual artist tag shown in the
+        // player UI (e.g. replacing a file's "Unknown Artist") - not the caption,
+        // which we leave empty. Voice messages have no artist tag to set.
+        if (message.voice) {
+          await callBot('sendVoice', { chat_id: chatId, voice: audio.file_id });
+        } else {
+          await callBot('sendAudio', { chat_id: chatId, audio: audio.file_id, performer: authorName });
+        }
         return { statusCode: 200, body: 'episode added' };
       }
 
@@ -129,7 +130,7 @@ exports.handler = async (event) => {
       if (!session && (text || audio) && text !== '/start') {
         await callBot('sendMessage', {
           chat_id: chatId,
-          text: 'That session timed out. Send /author to start again.',
+          text: 'That session timed out. Send /artist to start again.',
         });
         return { statusCode: 200, body: 'session expired' };
       }
