@@ -21,7 +21,7 @@ const PLAYBACK_STORAGE_KEY = 'telemini_playback';
 
 export default function App() {
   const [me, setMe] = useState(null);
-  const [authError, setAuthError] = useState(false);
+  const [authError, setAuthError] = useState(null);
   const [playlists, setPlaylists] = useState([]);
   const [playlistsLoading, setPlaylistsLoading] = useState(true);
   const [activePlaylist, setActivePlaylist] = useState(null);
@@ -156,8 +156,8 @@ export default function App() {
     (async () => {
       try {
         setMe(await api('/api/whoami'));
-      } catch {
-        setAuthError(true);
+      } catch (err) {
+        setAuthError(err.status === 401 ? 'Could not verify Telegram session.' : err.message);
       }
       try {
         await refreshPlaylists();
@@ -222,9 +222,7 @@ export default function App() {
           <div className="header-text">
             <h1>Audio Stories</h1>
             <div className="muted">
-              {authError
-                ? 'Could not verify Telegram session.'
-                : me && `Hi, ${me.firstName}${me.isAdmin ? ' · admin' : ''}`}
+              {authError || (me && `Hi, ${me.firstName}${me.isAdmin ? ' · admin' : ''}`)}
             </div>
           </div>
           <button type="button" className="icon-btn" onClick={() => setShowProfile(true)} aria-label="Profile">

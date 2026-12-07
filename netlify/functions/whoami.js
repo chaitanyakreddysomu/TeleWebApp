@@ -10,10 +10,20 @@ exports.handler = async (event) => {
   }
   const telegramId = String(user.id);
   const isAdmin = telegramId === String(process.env.ADMIN_TELEGRAM_ID);
-  const premiumUntil = await getPremiumUntil(telegramId);
-  const pendingClaims = await sbFetch(
-    `payment_claims?select=plan_days,amount_inr,created_at&telegram_id=eq.${encodeURIComponent(telegramId)}&status=eq.pending`
-  );
+
+  // These read tables added for the premium/UPI feature - if that migration
+  // hasn't been run yet, degrade instead of failing the whole request.
+  let premiumUntil = null;
+  let pendingClaims = [];
+  try {
+    premiumUntil = await getPremiumUntil(telegramId);
+    pendingClaims = await sbFetch(
+      `payment_claims?select=plan_days,amount_inr,created_at&telegram_id=eq.${encodeURIComponent(telegramId)}&status=eq.pending`
+    );
+  } catch (err) {
+    console.error('whoami: premium/claim lookup failed (migration not run?)', err.message);
+  }
+
   return {
     statusCode: 200,
     body: JSON.stringify({

@@ -52,6 +52,10 @@ export default function NowPlaying({
       className={`now-playing${closing ? ' now-playing-closing' : ''}`}
       onAnimationEnd={() => { if (closing) onClose(); }}
     >
+      <button type="button" className="round-btn now-playing-back" onClick={handleClose} aria-label="Close">
+        <ChevronDown size={20} />
+      </button>
+
       <div className="now-playing-art">
         {playlist?.imageUrl ? (
           <img src={playlist.imageUrl} alt="" draggable={false} onContextMenu={(e) => e.preventDefault()} />
@@ -135,10 +139,6 @@ export default function NowPlaying({
           ))}
         </div>
       )}
-
-      <button type="button" className="now-playing-close-chevron" onClick={handleClose} aria-label="Close">
-        <ChevronDown size={24} />
-      </button>
     </div>
   );
 }

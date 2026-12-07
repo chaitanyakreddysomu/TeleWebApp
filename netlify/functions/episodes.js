@@ -34,14 +34,22 @@ exports.handler = async (event) => {
   const items = [...numbered.map(({ _n, ...ep }) => ep), ...unnumbered];
 
   const telegramId = String(user.id);
-  const premiumUntil = await getPremiumUntil(telegramId);
-  const premiumActive = isPremiumActive(premiumUntil);
-
+  let premiumUntil = null;
+  let premiumActive = false;
   let unlockedCount = FREE_EPISODE_LIMIT;
   let adUnlockedIds = new Set();
-  if (!premiumActive) {
-    unlockedCount = await syncDailyGrant(telegramId, playlistId);
-    adUnlockedIds = await getAdUnlockedIds(telegramId, items.map((e) => e.id));
+  try {
+    premiumUntil = await getPremiumUntil(telegramId);
+    premiumActive = isPremiumActive(premiumUntil);
+    if (!premiumActive) {
+      unlockedCount = await syncDailyGrant(telegramId, playlistId);
+      adUnlockedIds = await getAdUnlockedIds(telegramId, items.map((e) => e.id));
+    }
+  } catch (err) {
+    // Access-control tables not migrated yet - fall back to "nothing locked"
+    // rather than breaking episode listing entirely.
+    console.error('episodes: access lookup failed (migration not run?)', err.message);
+    unlockedCount = items.length;
   }
 
   const annotated = items.map((ep, i) => ({

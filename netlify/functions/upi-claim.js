@@ -1,10 +1,10 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
 
-// Placeholder INR pricing for the manual-UPI path - tell me if you want these changed.
+// Set to ₹1 for now to test the payment flow cheaply - tell me when to raise these.
 const UPI_PLANS = {
-  '7': { days: 7, amountInr: 29 },
-  '30': { days: 30, amountInr: 99 },
+  '7': { days: 7, amountInr: 1 },
+  '30': { days: 30, amountInr: 1 },
 };
 
 exports.handler = async (event) => {

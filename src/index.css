@@ -833,7 +833,7 @@ input.seek::-moz-range-thumb {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 20px 24px 76px;
+  padding: 20px 24px 40px;
   max-width: 480px;
   margin: 0 auto;
   overflow-y: auto;
@@ -842,23 +842,7 @@ input.seek::-moz-range-thumb {
 .now-playing.now-playing-closing {
   animation: nowPlayingSlideDown 0.28s ease-in forwards;
 }
-.now-playing-close-chevron {
-  position: fixed;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--card);
-  color: var(--primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  box-shadow: var(--shadow-md);
-  z-index: 51;
-}
+.now-playing-back { align-self: flex-start; margin-bottom: 20px; }
 .now-playing-art {
   width: min(78vw, 320px);
   height: min(78vw, 320px);

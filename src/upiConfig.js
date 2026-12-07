@@ -4,9 +4,10 @@ export const UPI_ID = 'chaitanyakreddysomu@oksbi';
 export const UPI_PAYEE_NAME = 'Audio Stories';
 
 // Must match netlify/functions/upi-claim.js's UPI_PLANS.
+// Set to ₹1 for now to test the payment flow cheaply.
 export const UPI_PLANS = [
-  { id: '7', days: 7, amountInr: 29 },
-  { id: '30', days: 30, amountInr: 99 },
+  { id: '7', days: 7, amountInr: 1 },
+  { id: '30', days: 30, amountInr: 1 },
 ];
 
 export function buildUpiLink(amountInr, note) {

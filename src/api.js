@@ -9,7 +9,18 @@ export async function api(path, options = {}) {
     ...options,
     headers: { ...options.headers, 'X-Telegram-Init-Data': initData },
   });
-  if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const body = await res.json();
+      detail = body?.error || '';
+    } catch {
+      // response wasn't JSON (e.g. a raw Netlify crash page) - fall through with no detail
+    }
+    const err = new Error(detail || `${path} failed: ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
   return res.json();
 }
 
