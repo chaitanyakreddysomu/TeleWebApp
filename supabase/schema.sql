@@ -32,6 +32,10 @@ create table if not exists app_users (
   telegram_id text primary key,
   premium_until timestamptz,
   last_notice_at date,
+  last_plan_days integer,
+  first_name text,
+  last_name text,
+  username text,
   created_at timestamptz default now()
 );
 

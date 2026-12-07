@@ -1,4 +1,5 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
+const { rememberUser } = require('./_lib/access');
 
 // Prices are in Telegram Stars (currency "XTR") - the native in-app currency,
 // so no external payment provider/token is needed.
@@ -16,6 +17,8 @@ exports.handler = async (event) => {
   const { planId } = JSON.parse(event.body || '{}');
   const plan = PLANS[planId];
   if (!plan) return { statusCode: 400, body: JSON.stringify({ error: 'Unknown plan' }) };
+
+  await rememberUser(user);
 
   const res = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/createInvoiceLink`, {
     method: 'POST',

@@ -541,6 +541,66 @@ h2.playlist-header-title {
 .premium-pending-banner { background: var(--card); color: var(--text); border: 1px solid var(--border); }
 
 /* UPI payment screen */
+.pay-mode-toggle {
+  display: flex;
+  gap: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 4px;
+  margin-bottom: 12px;
+}
+.pay-mode-btn {
+  flex: 1;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  font-size: 0.85em;
+  font-weight: 700;
+  padding: 8px;
+  border-radius: calc(var(--radius) - 4px);
+}
+.pay-mode-btn.active { background: var(--primary); color: #fff; }
+.pay-mode-btn:disabled { opacity: 0.4; cursor: default; }
+.upi-night-notice {
+  font-size: 0.78em;
+  color: var(--muted);
+  text-align: center;
+  margin-bottom: 14px;
+  line-height: 1.4;
+}
+.premium-user-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.premium-user-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 12px 14px;
+}
+.premium-user-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.premium-user-info { flex: 1; min-width: 0; }
+.premium-user-name { font-weight: 700; font-size: 0.92em; }
+.premium-user-username { font-size: 0.78em; color: var(--muted); }
+.premium-user-meta { text-align: right; flex-shrink: 0; }
+.premium-user-plan { font-weight: 700; font-size: 0.82em; }
+.premium-user-until { font-size: 0.74em; color: var(--muted); }
 .upi-plan-tabs {
   display: flex;
   gap: 8px;
@@ -577,7 +637,7 @@ h2.playlist-header-title {
   text-decoration: none;
   margin-bottom: 10px;
 }
-.upi-paid-btn { width: 100%; }
+.upi-paid-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .upi-paid-btn:disabled { opacity: 0.6; cursor: default; }
 .upi-pending {
   background: var(--card);

@@ -47,10 +47,26 @@ async function grantPremiumDays(telegramId, days) {
   const premiumUntil = new Date(base.getTime() + days * 86400000);
   await sbFetch('app_users?on_conflict=telegram_id', {
     method: 'POST',
-    body: JSON.stringify({ telegram_id: telegramId, premium_until: premiumUntil.toISOString() }),
+    body: JSON.stringify({ telegram_id: telegramId, premium_until: premiumUntil.toISOString(), last_plan_days: days }),
     prefer: 'resolution=merge-duplicates,return=minimal',
   });
   return premiumUntil;
+}
+
+// Records/refreshes a user's display name so the admin premium-users list has
+// something to show - called whenever we see a Telegram user object (invoice
+// creation, UPI claim), not just once they're actually premium.
+async function rememberUser(user) {
+  await sbFetch('app_users?on_conflict=telegram_id', {
+    method: 'POST',
+    body: JSON.stringify({
+      telegram_id: String(user.id),
+      first_name: user.first_name || null,
+      last_name: user.last_name || null,
+      username: user.username || null,
+    }),
+    prefer: 'resolution=merge-duplicates,return=minimal',
+  });
 }
 
 async function getAdUnlockedIds(telegramId, episodeIds) {
@@ -70,4 +86,5 @@ module.exports = {
   syncDailyGrant,
   getAdUnlockedIds,
   grantPremiumDays,
+  rememberUser,
 };

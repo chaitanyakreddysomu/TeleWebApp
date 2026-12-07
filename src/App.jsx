@@ -12,6 +12,7 @@ import Loader from './components/Loader.jsx';
 import Profile from './components/Profile.jsx';
 import Paywall from './components/Paywall.jsx';
 import UpiPay from './components/UpiPay.jsx';
+import AdminPremiumUsers from './components/AdminPremiumUsers.jsx';
 
 // Ad-unlock is wired end-to-end but has no ad network plugged in yet - flip this
 // on once an Adsgram/Monetag block id is configured.
@@ -37,6 +38,7 @@ export default function App() {
   const [playingEpisodes, setPlayingEpisodes] = useState([]);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  const [showPremiumUsers, setShowPremiumUsers] = useState(false);
   const [editingPlaylist, setEditingPlaylist] = useState(null);
   const [showNowPlaying, setShowNowPlaying] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -189,7 +191,7 @@ export default function App() {
     })();
   }, []);
 
-  const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile && !showUpi;
+  const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile && !showUpi && !showPremiumUsers;
   const streamSrc = activeEpisode ? streamUrl(activeEpisode.id) : null;
   const resuming = !!resumeInfo && resumeInfo.episodeId === activeEpisode?.id;
   const player = useAudioPlayer(streamSrc, { autoPlay: !resuming });
@@ -238,7 +240,11 @@ export default function App() {
             claiming={claimingUpi}
             onClaim={handleUpiClaim}
             onBack={() => setShowUpi(false)}
+            onBuyPremium={handleBuyPremium}
+            buying={buyingPremium}
           />
+        ) : showPremiumUsers ? (
+          <AdminPremiumUsers onBack={() => setShowPremiumUsers(false)} />
         ) : showProfile ? (
           <Profile
             me={me}
@@ -247,9 +253,11 @@ export default function App() {
               setShowProfile(false);
               setShowAdmin(true);
             }}
-            onBuyPremium={handleBuyPremium}
-            buying={buyingPremium}
             onOpenUpi={openUpi}
+            onOpenPremiumUsers={() => {
+              setShowProfile(false);
+              setShowPremiumUsers(true);
+            }}
           />
         ) : showAdmin ? (
           <AdminUpload onUploaded={refreshCurrent} onBack={() => setShowAdmin(false)} />
