@@ -112,9 +112,12 @@ exports.handler = async (event) => {
           }),
         });
         clearSession(fromId);
-        await callBot('sendMessage', {
+        // Reply with the same audio (reusing its file_id costs no re-upload) so
+        // the admin can see exactly which file just got tagged with which author.
+        await callBot(message.voice ? 'sendVoice' : 'sendAudio', {
           chat_id: chatId,
-          text: `✅ Added "${audio.file_name || title || 'audio'}" with author "${authorName}".`,
+          [message.voice ? 'voice' : 'audio']: audio.file_id,
+          caption: `✅ Added with author "${authorName}"`,
         });
         return { statusCode: 200, body: 'episode added' };
       }
