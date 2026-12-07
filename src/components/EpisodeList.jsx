@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil } from 'lucide-react';
 
 function fmtDuration(s) {
   if (!s) return '';
@@ -18,12 +18,19 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onBack, activeId, playing, loading }) {
+export default function EpisodeList({ playlist, episodes, onPlay, onBack, activeId, playing, loading, isAdmin, onEdit }) {
   return (
     <section className="episodes">
-      <button type="button" className="round-btn" onClick={onBack} aria-label="Back to series">
-        <ArrowLeft size={20} />
-      </button>
+      <div className="episode-topbar">
+        <button type="button" className="round-btn" onClick={onBack} aria-label="Back to series">
+          <ArrowLeft size={20} />
+        </button>
+        {isAdmin && (
+          <button type="button" className="round-btn" onClick={() => onEdit(playlist)} aria-label="Edit series">
+            <Pencil size={18} />
+          </button>
+        )}
+      </div>
 
       <div className="playlist-header">
         {playlist.imageUrl && (
@@ -36,13 +43,16 @@ export default function EpisodeList({ playlist, episodes, onPlay, onBack, active
           />
         )}
         <h2 className="playlist-header-title">{playlist.title}</h2>
-        {playlist.status === 'completed' ? (
-          <div className="playlist-status playlist-status-completed">
-            <CheckCircle2 size={15} /> Completed
-          </div>
-        ) : (
-          <div className="playlist-status playlist-status-running">New Episodes Daily</div>
-        )}
+        <div className="playlist-meta-row">
+          {playlist.status === 'completed' ? (
+            <div className="playlist-status playlist-status-completed">
+              <CheckCircle2 size={15} /> Completed
+            </div>
+          ) : (
+            <div className="playlist-status playlist-status-running">New Episodes Daily</div>
+          )}
+          {playlist.genre && <div className="genre-pill">{playlist.genre}</div>}
+        </div>
         <div className="playlist-header-count">
           {episodes.length} episode{episodes.length === 1 ? '' : 's'}
         </div>

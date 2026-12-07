@@ -177,6 +177,8 @@ export default function App() {
               loading={player.loading}
               onPlay={playEpisode}
               onBack={() => setActivePlaylist(null)}
+              isAdmin={!!me?.isAdmin}
+              onEdit={setEditingPlaylist}
             />
           )
         ) : playlistsLoading ? (
@@ -185,8 +187,6 @@ export default function App() {
           <PlaylistGrid
             playlists={playlists}
             onSelect={openPlaylist}
-            isAdmin={!!me?.isAdmin}
-            onEdit={setEditingPlaylist}
           />
         )}
       </main>

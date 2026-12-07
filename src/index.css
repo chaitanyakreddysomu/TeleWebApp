@@ -235,46 +235,110 @@ h2.playlist-header-title {
   border-radius: 999px;
 }
 
-.tile-menu-wrap {
+.tile-count-badge {
   position: absolute;
   top: 8px;
   right: 8px;
   z-index: 1;
-}
-.tile-menu-btn {
-  width: 26px;
+  min-width: 26px;
   height: 26px;
-  border-radius: 50%;
-  background: rgba(15, 23, 42, 0.55);
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.6);
   color: #fff;
-  font-size: 16px;
-  line-height: 1;
-  padding: 0;
-  box-shadow: none;
+  font-size: 0.74em;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
-.tile-menu {
+.tile-completed-pill {
   position: absolute;
-  top: 30px;
-  right: 0;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: var(--shadow-md);
-  overflow: hidden;
-  min-width: 120px;
+  bottom: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 1;
+  background: #fff;
+  color: #000;
+  font-size: 0.72em;
+  font-weight: 700;
+  text-align: center;
+  padding: 5px 0;
+  border-radius: 999px;
 }
-.tile-menu button {
-  display: block;
+
+.search-row {
+  position: relative;
+  margin-bottom: 10px;
+}
+.search-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.series-search {
   width: 100%;
-  background: none;
+  box-sizing: border-box;
+  padding: 10px 11px 10px 34px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
   color: var(--text);
-  font-weight: 500;
-  font-size: 0.8em;
-  padding: 9px 12px;
-  border-radius: 0;
-  text-align: left;
+  font-size: 0.88em;
+  font-family: inherit;
 }
-.tile-menu button:hover { background: var(--primary-soft); filter: none; }
+.series-search:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.genre-pills {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 14px;
+}
+.genre-pill-btn {
+  flex-shrink: 0;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-size: 0.78em;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 999px;
+}
+.genre-pill-btn.active {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+
+.episode-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.playlist-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 2px;
+}
+.genre-pill {
+  font-size: 0.74em;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-soft);
+  padding: 3px 11px;
+  border-radius: 999px;
+}
 .tile-uploading {
   position: absolute;
   inset: 0;
@@ -438,6 +502,7 @@ button.secondary:disabled { opacity: 0.6; cursor: default; }
   bottom: 0;
   left: 0;
   right: 0;
+  z-index: 60;
   max-width: 480px;
   margin: 0 auto;
   display: flex;

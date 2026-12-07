@@ -5,6 +5,7 @@ import { initData } from '../api.js';
 export default function PlaylistEdit({ playlist, onSaved, onBack }) {
   const [title, setTitle] = useState(playlist.title);
   const [status, setStatus] = useState(playlist.status || 'running');
+  const [genre, setGenre] = useState(playlist.genre || '');
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(playlist.imageUrl);
   const [saving, setSaving] = useState(false);
@@ -25,6 +26,7 @@ export default function PlaylistEdit({ playlist, onSaved, onBack }) {
       form.append('playlistId', playlist.id);
       form.append('title', title.trim());
       form.append('status', status);
+      form.append('genre', genre.trim());
       if (file) form.append('image', file);
 
       const res = await fetch('/api/admin-update-playlist', {
@@ -79,6 +81,16 @@ export default function PlaylistEdit({ playlist, onSaved, onBack }) {
             <option value="running">Running</option>
             <option value="completed">Completed</option>
           </select>
+        </label>
+
+        <label>
+          Genre
+          <input
+            type="text"
+            value={genre}
+            onChange={(e) => setGenre(e.target.value)}
+            placeholder="e.g. Horror, Comedy, Drama"
+          />
         </label>
 
         <button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>

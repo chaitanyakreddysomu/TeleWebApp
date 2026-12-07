@@ -1,30 +1,70 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { Search } from 'lucide-react';
 
-export default function PlaylistGrid({ playlists, onSelect, isAdmin, onEdit }) {
-  const [openMenuId, setOpenMenuId] = useState(null);
+export default function PlaylistGrid({ playlists, onSelect }) {
   const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
-
-  function openMenu(e, id) {
-    e.stopPropagation();
-    setOpenMenuId((cur) => (cur === id ? null : id));
-  }
-
-  function handleEdit(e, playlist) {
-    e.stopPropagation();
-    setOpenMenuId(null);
-    onEdit(playlist);
-  }
+  const [search, setSearch] = useState('');
+  const [selectedGenre, setSelectedGenre] = useState(null);
 
   function handleImageError(playlistId) {
     setBrokenImageIds((cur) => new Set(cur).add(playlistId));
   }
 
+  const genres = useMemo(() => {
+    const set = new Set();
+    playlists.forEach((p) => { if (p.genre) set.add(p.genre); });
+    return Array.from(set);
+  }, [playlists]);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return playlists.filter((p) => {
+      if (selectedGenre && p.genre !== selectedGenre) return false;
+      if (q && !p.title.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [playlists, search, selectedGenre]);
+
   return (
     <section className="episodes">
       <h2>Series</h2>
-      {playlists.length === 0 && <p className="empty">No series yet. Check back soon.</p>}
+
+      <div className="search-row">
+        <Search size={16} className="search-icon" />
+        <input
+          type="search"
+          className="series-search"
+          placeholder="Search series..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      {genres.length > 0 && (
+        <div className="genre-pills">
+          <button
+            type="button"
+            className={`genre-pill-btn${selectedGenre === null ? ' active' : ''}`}
+            onClick={() => setSelectedGenre(null)}
+          >
+            All
+          </button>
+          {genres.map((g) => (
+            <button
+              type="button"
+              key={g}
+              className={`genre-pill-btn${selectedGenre === g ? ' active' : ''}`}
+              onClick={() => setSelectedGenre((cur) => (cur === g ? null : g))}
+            >
+              {g}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {filtered.length === 0 && <p className="empty">No series found.</p>}
       <div className="grid">
-        {playlists.map((p) => {
+        {filtered.map((p) => {
           const hasImage = p.imageUrl && !brokenImageIds.has(p.id);
           return (
             <div key={p.id} className="tile" onClick={() => onSelect(p)}>
@@ -38,24 +78,13 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onEdit }) {
                   onError={() => handleImageError(p.id)}
                 />
               )}
-              {isAdmin && (
-                <div className="tile-menu-wrap">
-                  <button type="button" className="tile-menu-btn" onClick={(e) => openMenu(e, p.id)}>
-                    &#8942;
-                  </button>
-                  {openMenuId === p.id && (
-                    <div className="tile-menu" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" onClick={(e) => handleEdit(e, p)}>Edit</button>
-                    </div>
-                  )}
-                </div>
-              )}
               {!hasImage && <div className="tile-icon">📚</div>}
               {!hasImage && <div className="tile-title">{p.title}</div>}
-              {!hasImage && (
-                <div className="tile-meta">
-                  {p.episodeCount} episode{p.episodeCount === 1 ? '' : 's'}
-                </div>
+
+              <div className="tile-count-badge">{p.episodeCount}</div>
+
+              {p.status === 'completed' && (
+                <div className="tile-completed-pill">Completed</div>
               )}
             </div>
           );

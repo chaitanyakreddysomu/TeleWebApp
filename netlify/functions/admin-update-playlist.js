@@ -34,7 +34,7 @@ exports.handler = async (event) => {
   }
 
   const { fields, fileBuffer, mimeType } = await parseMultipart(event);
-  const { playlistId, title, status } = fields;
+  const { playlistId, title, status, genre } = fields;
   if (!playlistId) {
     return { statusCode: 400, body: JSON.stringify({ error: 'playlistId is required' }) };
   }
@@ -45,6 +45,7 @@ exports.handler = async (event) => {
   const patch = {};
   if (title && title.trim()) patch.title = title.trim();
   if (status) patch.status = status;
+  if (genre !== undefined) patch.genre = genre.trim() || null;
 
   if (fileBuffer) {
     const form = new FormData();
