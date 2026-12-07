@@ -1,0 +1,82 @@
+const Busboy = require('busboy');
+const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
+const { sbFetch } = require('./_lib/supabase');
+
+const VALID_STATUSES = ['running', 'completed'];
+
+function parseMultipart(event) {
+  return new Promise((resolve, reject) => {
+    const busboy = Busboy({ headers: { 'content-type': event.headers['content-type'] || event.headers['Content-Type'] } });
+    const fields = {};
+    let fileBuffer = null;
+    let mimeType = '';
+
+    busboy.on('field', (name, value) => { fields[name] = value; });
+    busboy.on('file', (name, stream, info) => {
+      mimeType = info.mimeType;
+      const chunks = [];
+      stream.on('data', (chunk) => chunks.push(chunk));
+      stream.on('end', () => { fileBuffer = Buffer.concat(chunks); });
+    });
+    busboy.on('error', reject);
+    busboy.on('finish', () => resolve({ fields, fileBuffer, mimeType }));
+
+    busboy.end(Buffer.from(event.body, event.isBase64Encoded ? 'base64' : 'utf8'));
+  });
+}
+
+exports.handler = async (event) => {
+  if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'Method not allowed' };
+
+  const user = verifyInitData(getInitData(event), process.env.TELEGRAM_BOT_TOKEN);
+  if (!user || String(user.id) !== String(process.env.ADMIN_TELEGRAM_ID)) {
+    return { statusCode: 403, body: JSON.stringify({ error: 'Admin only' }) };
+  }
+
+  const { fields, fileBuffer, mimeType } = await parseMultipart(event);
+  const { playlistId, title, status } = fields;
+  if (!playlistId) {
+    return { statusCode: 400, body: JSON.stringify({ error: 'playlistId is required' }) };
+  }
+  if (status && !VALID_STATUSES.includes(status)) {
+    return { statusCode: 400, body: JSON.stringify({ error: 'status must be running or completed' }) };
+  }
+
+  const patch = {};
+  if (title && title.trim()) patch.title = title.trim();
+  if (status) patch.status = status;
+
+  if (fileBuffer) {
+    const form = new FormData();
+    form.append('chat_id', process.env.TELEGRAM_CHANNEL_ID);
+    form.append('photo', new Blob([fileBuffer], { type: mimeType || 'image/jpeg' }), 'cover.jpg');
+
+    const tgRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendPhoto`, {
+      method: 'POST',
+      body: form,
+    });
+    const tgJson = await tgRes.json();
+    if (!tgJson.ok) {
+      return { statusCode: 502, body: JSON.stringify({ error: 'Telegram upload failed', details: tgJson }) };
+    }
+    const sizes = tgJson.result.photo || [];
+    const largest = sizes[sizes.length - 1];
+    if (largest) patch.image_file_id = largest.file_id;
+  }
+
+  if (Object.keys(patch).length === 0) {
+    return { statusCode: 400, body: JSON.stringify({ error: 'Nothing to update' }) };
+  }
+
+  try {
+    await sbFetch(`playlists?id=eq.${encodeURIComponent(playlistId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+      prefer: 'return=minimal',
+    });
+  } catch (err) {
+    return { statusCode: 409, body: JSON.stringify({ error: err.message }) };
+  }
+
+  return { statusCode: 200, body: JSON.stringify({ ok: true }) };
+};

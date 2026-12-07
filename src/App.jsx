@@ -4,6 +4,7 @@ import { useAudioPlayer } from './useAudioPlayer.js';
 import PlaylistGrid from './components/PlaylistGrid.jsx';
 import EpisodeList from './components/EpisodeList.jsx';
 import AdminUpload from './components/AdminUpload.jsx';
+import PlaylistEdit from './components/PlaylistEdit.jsx';
 import Player from './components/Player.jsx';
 import NowPlaying from './components/NowPlaying.jsx';
 import Loader from './components/Loader.jsx';
@@ -20,6 +21,7 @@ export default function App() {
   const [playingPlaylist, setPlayingPlaylist] = useState(null);
   const [playingEpisodes, setPlayingEpisodes] = useState([]);
   const [showAdmin, setShowAdmin] = useState(false);
+  const [editingPlaylist, setEditingPlaylist] = useState(null);
   const [showNowPlaying, setShowNowPlaying] = useState(false);
 
   async function refreshPlaylists() {
@@ -78,7 +80,7 @@ export default function App() {
     })();
   }, []);
 
-  const showHeader = !activePlaylist;
+  const showHeader = !activePlaylist && !editingPlaylist;
   const streamSrc = activeEpisode ? `/api/stream?episodeId=${encodeURIComponent(activeEpisode.id)}` : null;
   const player = useAudioPlayer(streamSrc);
 
@@ -106,6 +108,12 @@ export default function App() {
       <main>
         {showAdmin ? (
           <AdminUpload onUploaded={refreshCurrent} onBack={() => setShowAdmin(false)} />
+        ) : editingPlaylist ? (
+          <PlaylistEdit
+            playlist={editingPlaylist}
+            onSaved={refreshPlaylists}
+            onBack={() => setEditingPlaylist(null)}
+          />
         ) : activePlaylist ? (
           episodesLoading ? (
             <Loader />
@@ -127,7 +135,7 @@ export default function App() {
             playlists={playlists}
             onSelect={openPlaylist}
             isAdmin={!!me?.isAdmin}
-            onImageChanged={refreshPlaylists}
+            onEdit={setEditingPlaylist}
           />
         )}
       </main>

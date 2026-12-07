@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 
 function fmtDuration(s) {
   if (!s) return '';
@@ -28,6 +28,13 @@ export default function EpisodeList({ playlist, episodes, onPlay, onBack, active
       <div className="playlist-header">
         {playlist.imageUrl && <img className="playlist-cover" src={playlist.imageUrl} alt="" />}
         <h2 className="playlist-header-title">{playlist.title}</h2>
+        {playlist.status === 'completed' ? (
+          <div className="playlist-status playlist-status-completed">
+            <CheckCircle2 size={15} /> Completed
+          </div>
+        ) : (
+          <div className="playlist-status playlist-status-running">New Episodes Daily</div>
+        )}
         <div className="playlist-header-count">
           {episodes.length} episode{episodes.length === 1 ? '' : 's'}
         </div>

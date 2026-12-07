@@ -5,6 +5,7 @@ create table if not exists playlists (
   title text not null unique,
   description text,
   image_file_id text,
+  status text not null default 'running',
   created_at timestamptz default now()
 );
 
