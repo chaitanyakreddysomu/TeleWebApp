@@ -9,6 +9,8 @@ import Player from './components/Player.jsx';
 import NowPlaying from './components/NowPlaying.jsx';
 import Loader from './components/Loader.jsx';
 
+const PLAYBACK_STORAGE_KEY = 'telemini_playback';
+
 export default function App() {
   const [me, setMe] = useState(null);
   const [authError, setAuthError] = useState(false);
@@ -23,6 +25,8 @@ export default function App() {
   const [showAdmin, setShowAdmin] = useState(false);
   const [editingPlaylist, setEditingPlaylist] = useState(null);
   const [showNowPlaying, setShowNowPlaying] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  const [resumeInfo, setResumeInfo] = useState(null);
 
   async function refreshPlaylists() {
     const { items } = await api('/api/playlists');
@@ -81,12 +85,55 @@ export default function App() {
       } finally {
         setPlaylistsLoading(false);
       }
+
+      try {
+        const saved = JSON.parse(localStorage.getItem(PLAYBACK_STORAGE_KEY) || 'null');
+        if (saved?.playlistId && saved?.episodeId) {
+          const [{ items: pls }, { items: eps }] = await Promise.all([
+            api('/api/playlists'),
+            api(`/api/episodes?playlistId=${encodeURIComponent(saved.playlistId)}`),
+          ]);
+          const pl = pls.find((p) => p.id === saved.playlistId);
+          const ep = eps.find((e) => e.id === saved.episodeId);
+          if (pl && ep) {
+            setPlayingPlaylist(pl);
+            setPlayingEpisodes(eps);
+            setActiveEpisode(ep);
+            setResumeInfo({ episodeId: ep.id, progress: saved.progress || 0 });
+          }
+        }
+      } catch {
+        // ignore a missing/invalid saved session
+      } finally {
+        setHydrated(true);
+      }
     })();
   }, []);
 
   const showHeader = !activePlaylist && !editingPlaylist;
   const streamSrc = activeEpisode ? `/api/stream?episodeId=${encodeURIComponent(activeEpisode.id)}` : null;
-  const player = useAudioPlayer(streamSrc);
+  const resuming = !!resumeInfo && resumeInfo.episodeId === activeEpisode?.id;
+  const player = useAudioPlayer(streamSrc, { autoPlay: !resuming });
+
+  useEffect(() => {
+    if (resuming && player.duration > 0) {
+      player.seek(resumeInfo.progress);
+      setResumeInfo(null);
+    }
+  }, [resuming, player.duration, resumeInfo, player]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!activeEpisode || !playingPlaylist) {
+      localStorage.removeItem(PLAYBACK_STORAGE_KEY);
+      return;
+    }
+    localStorage.setItem(PLAYBACK_STORAGE_KEY, JSON.stringify({
+      episodeId: activeEpisode.id,
+      playlistId: playingPlaylist.id,
+      progress: player.progress,
+    }));
+  }, [hydrated, activeEpisode, playingPlaylist, player.progress]);
 
   return (
     <div id="app">

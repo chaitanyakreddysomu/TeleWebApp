@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-export function useAudioPlayer(src) {
+export function useAudioPlayer(src, { autoPlay = true } = {}) {
   const audioRef = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -12,8 +12,13 @@ export function useAudioPlayer(src) {
     const audio = audioRef.current;
     if (!audio || !src) return;
     setProgress(0);
-    setLoading(true);
-    audio.play().catch(() => {});
+    if (autoPlay) {
+      setLoading(true);
+      audio.play().catch(() => {});
+    }
+    // autoPlay intentionally not in deps: it reflects the choice made at the
+    // moment this src was set (e.g. restoring a saved session paused).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
 
   useEffect(() => {
