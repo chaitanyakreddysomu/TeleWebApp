@@ -165,7 +165,7 @@ export default function App() {
           speed={player.speed}
           toggle={player.toggle}
           seek={player.seek}
-          cycleSpeed={player.cycleSpeed}
+          setSpeed={player.setSpeed}
           hasNext={playingEpisodes.findIndex((e) => e.id === activeEpisode.id) < playingEpisodes.length - 1}
           hasPrev={playingEpisodes.findIndex((e) => e.id === activeEpisode.id) > 0}
           onNext={() => playAtOffset(1)}

@@ -579,6 +579,33 @@ input.seek::-moz-range-thumb {
   flex-shrink: 0;
 }
 .speed-btn-spacer { width: 44px; flex-shrink: 0; }
+.speed-menu-wrap { position: relative; flex-shrink: 0; }
+.speed-menu-backdrop { position: fixed; inset: 0; z-index: 10; }
+.speed-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  z-index: 11;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-md);
+  padding: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2px;
+  min-width: 140px;
+}
+.speed-menu-item {
+  background: none;
+  color: var(--text);
+  font-size: 0.85em;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-radius: 8px;
+  text-align: center;
+}
+.speed-menu-item.active { background: var(--primary-soft); color: var(--primary); }
 
 /* Loading dots (buffering indicator) */
 .dots-loading {

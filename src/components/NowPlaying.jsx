@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { ArrowLeft, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+
+const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4];
 
 function fmt(s) {
   if (!isFinite(s) || s < 0) return '0:00';
@@ -22,7 +25,7 @@ export default function NowPlaying({
   speed,
   toggle,
   seek,
-  cycleSpeed,
+  setSpeed,
   hasNext,
   hasPrev,
   onNext,
@@ -30,6 +33,12 @@ export default function NowPlaying({
   onClose,
 }) {
   const pct = duration ? (progress / duration) * 100 : 0;
+  const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
+
+  function selectSpeed(rate) {
+    setSpeed(rate);
+    setSpeedMenuOpen(false);
+  }
 
   return (
     <div className="now-playing">
@@ -65,7 +74,7 @@ export default function NowPlaying({
       </div>
 
       <div className="now-playing-controls">
-        <button type="button" className="speed-btn" onClick={cycleSpeed}>{speed}x</button>
+        <div className="speed-btn-spacer" />
 
         <button type="button" className="skip-btn" onClick={onPrev} disabled={!hasPrev} aria-label="Previous">
           <SkipBack size={24} />
@@ -85,7 +94,26 @@ export default function NowPlaying({
           <SkipForward size={24} />
         </button>
 
-        <div className="speed-btn-spacer" />
+        <div className="speed-menu-wrap">
+          <button type="button" className="speed-btn" onClick={() => setSpeedMenuOpen((o) => !o)}>{speed}x</button>
+          {speedMenuOpen && (
+            <>
+              <div className="speed-menu-backdrop" onClick={() => setSpeedMenuOpen(false)} />
+              <div className="speed-menu">
+                {SPEED_OPTIONS.map((rate) => (
+                  <button
+                    type="button"
+                    key={rate}
+                    className={`speed-menu-item${rate === speed ? ' active' : ''}`}
+                    onClick={() => selectSpeed(rate)}
+                  >
+                    {rate}x
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

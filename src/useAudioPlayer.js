@@ -55,6 +55,7 @@ export function useAudioPlayer(src) {
     toggle,
     seek,
     cycleSpeed,
+    setSpeed,
     audioProps: {
       src,
       onTimeUpdate: (e) => setProgress(e.target.currentTime),
