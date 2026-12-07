@@ -3,6 +3,22 @@ import { ArrowLeft, Crown, QrCode } from 'lucide-react';
 import { UPI_PLANS, buildUpiLink, buildUpiQrImageUrl } from '../upiConfig.js';
 import { PREMIUM_PLANS } from './Paywall.jsx';
 
+// Telegram's Android WebView (Chromium) refuses to navigate straight to a raw
+// upi:// scheme - net::ERR_UNKNOWN_URL_SCHEME. Chromium has a separate, special
+// mechanism for exactly this case: an intent:// URL, which Android hands off to
+// any installed UPI app via its normal app chooser. iOS's WKWebView doesn't
+// understand intent:// at all, but does let plain custom-scheme navigation
+// through, so only rewrite the link on Android.
+function openUpiLink(upiLink) {
+  const platform = window.Telegram?.WebApp?.platform;
+  if (platform === 'android') {
+    const withoutScheme = upiLink.replace(/^upi:\/\//, '');
+    window.location.href = `intent://${withoutScheme}#Intent;scheme=upi;end`;
+  } else {
+    window.location.href = upiLink;
+  }
+}
+
 // UPI needs a human to approve it overnight - mirror the backend's block here
 // so the tab shows as disabled instead of letting someone tap into a 403.
 function isUpiNightBlocked() {
@@ -84,16 +100,7 @@ export default function UpiPay({ pendingClaim, onBack, onClaim, claiming, onBuyP
             <img src={buildUpiQrImageUrl(upiLink)} alt="UPI QR code" className="upi-qr" />
           </div>
 
-          <button
-            type="button"
-            className="upi-open-btn"
-            onClick={() => {
-              // Telegram's WebView intercepts <a href> taps and tries to load custom
-              // schemes (upi://) as a web page, showing an "Oops" error. Navigating
-              // via location.href instead lets the OS hand it to a real UPI app.
-              window.location.href = upiLink;
-            }}
-          >
+          <button type="button" className="upi-open-btn" onClick={() => openUpiLink(upiLink)}>
             <QrCode size={18} /> Open UPI App
           </button>
 
