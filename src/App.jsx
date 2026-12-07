@@ -1,18 +1,25 @@
 import { useEffect, useState } from 'react';
 import { api } from './api.js';
+import { useAudioPlayer } from './useAudioPlayer.js';
 import PlaylistGrid from './components/PlaylistGrid.jsx';
 import EpisodeList from './components/EpisodeList.jsx';
 import AdminUpload from './components/AdminUpload.jsx';
 import Player from './components/Player.jsx';
+import NowPlaying from './components/NowPlaying.jsx';
+import Loader from './components/Loader.jsx';
 
 export default function App() {
   const [me, setMe] = useState(null);
   const [authError, setAuthError] = useState(false);
   const [playlists, setPlaylists] = useState([]);
+  const [playlistsLoading, setPlaylistsLoading] = useState(true);
   const [activePlaylist, setActivePlaylist] = useState(null);
   const [episodes, setEpisodes] = useState([]);
+  const [episodesLoading, setEpisodesLoading] = useState(false);
   const [activeEpisode, setActiveEpisode] = useState(null);
+  const [playingPlaylist, setPlayingPlaylist] = useState(null);
   const [showAdmin, setShowAdmin] = useState(false);
+  const [showNowPlaying, setShowNowPlaying] = useState(false);
 
   async function refreshPlaylists() {
     const { items } = await api('/api/playlists');
@@ -21,13 +28,24 @@ export default function App() {
 
   async function openPlaylist(playlist) {
     setActivePlaylist(playlist);
-    const { items } = await api(`/api/episodes?playlistId=${encodeURIComponent(playlist.id)}`);
-    setEpisodes(items);
+    setEpisodes([]);
+    setEpisodesLoading(true);
+    try {
+      const { items } = await api(`/api/episodes?playlistId=${encodeURIComponent(playlist.id)}`);
+      setEpisodes(items);
+    } finally {
+      setEpisodesLoading(false);
+    }
   }
 
   async function refreshCurrent() {
     await refreshPlaylists();
     if (activePlaylist) await openPlaylist(activePlaylist);
+  }
+
+  function playEpisode(ep) {
+    setActiveEpisode(ep);
+    setPlayingPlaylist(activePlaylist);
   }
 
   useEffect(() => {
@@ -37,41 +55,57 @@ export default function App() {
       } catch {
         setAuthError(true);
       }
-      await refreshPlaylists();
+      try {
+        await refreshPlaylists();
+      } finally {
+        setPlaylistsLoading(false);
+      }
     })();
   }, []);
 
+  const showHeader = !activePlaylist;
+  const streamSrc = activeEpisode ? `/api/stream?episodeId=${encodeURIComponent(activeEpisode.id)}` : null;
+  const player = useAudioPlayer(streamSrc);
+
   return (
     <div id="app">
-      <header>
-        <div className="logo">🎧</div>
-        <div className="header-text">
-          <h1>Audio Stories</h1>
-          <div className="muted">
-            {authError
-              ? 'Could not verify Telegram session.'
-              : me && `Hi, ${me.firstName}${me.isAdmin ? ' · admin' : ''}`}
+      {showHeader && (
+        <header>
+          <div className="logo">🎧</div>
+          <div className="header-text">
+            <h1>Audio Stories</h1>
+            <div className="muted">
+              {authError
+                ? 'Could not verify Telegram session.'
+                : me && `Hi, ${me.firstName}${me.isAdmin ? ' · admin' : ''}`}
+            </div>
           </div>
-        </div>
-        {me?.isAdmin && !showAdmin && (
-          <button type="button" className="icon-btn" onClick={() => setShowAdmin(true)} aria-label="Admin">
-            +
-          </button>
-        )}
-      </header>
+          {me?.isAdmin && !showAdmin && (
+            <button type="button" className="icon-btn" onClick={() => setShowAdmin(true)} aria-label="Admin">
+              +
+            </button>
+          )}
+        </header>
+      )}
 
       <main>
         {showAdmin ? (
           <AdminUpload onUploaded={refreshCurrent} onBack={() => setShowAdmin(false)} />
         ) : activePlaylist ? (
-          <EpisodeList
-            playlist={activePlaylist}
-            episodes={episodes}
-            activeId={activeEpisode?.id}
-            playing={!!activeEpisode}
-            onPlay={setActiveEpisode}
-            onBack={() => setActivePlaylist(null)}
-          />
+          episodesLoading ? (
+            <Loader />
+          ) : (
+            <EpisodeList
+              playlist={activePlaylist}
+              episodes={episodes}
+              activeId={activeEpisode?.id}
+              playing={!!activeEpisode}
+              onPlay={playEpisode}
+              onBack={() => setActivePlaylist(null)}
+            />
+          )
+        ) : playlistsLoading ? (
+          <Loader />
         ) : (
           <PlaylistGrid
             playlists={playlists}
@@ -82,10 +116,30 @@ export default function App() {
         )}
       </main>
 
+      {activeEpisode && <audio ref={player.audioRef} {...player.audioProps} />}
+
       <Player
         episode={activeEpisode}
-        src={activeEpisode ? `/api/stream?episodeId=${encodeURIComponent(activeEpisode.id)}` : null}
+        playing={player.playing}
+        progress={player.progress}
+        duration={player.duration}
+        toggle={player.toggle}
+        seek={player.seek}
+        onOpenFull={() => setShowNowPlaying(true)}
       />
+
+      {showNowPlaying && activeEpisode && (
+        <NowPlaying
+          episode={activeEpisode}
+          playlist={playingPlaylist}
+          playing={player.playing}
+          progress={player.progress}
+          duration={player.duration}
+          toggle={player.toggle}
+          seek={player.seek}
+          onClose={() => setShowNowPlaying(false)}
+        />
+      )}
     </div>
   );
 }

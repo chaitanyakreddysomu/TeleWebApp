@@ -1,3 +1,5 @@
+import { ArrowLeft } from 'lucide-react';
+
 function fmtDuration(s) {
   if (!s) return '';
   const m = Math.floor(s / 60);
@@ -19,7 +21,9 @@ function stripExtension(name) {
 export default function EpisodeList({ playlist, episodes, onPlay, onBack, activeId, playing }) {
   return (
     <section className="episodes">
-      <button type="button" className="back-btn" onClick={onBack}>&larr; Series</button>
+      <button type="button" className="round-btn" onClick={onBack} aria-label="Back to series">
+        <ArrowLeft size={20} />
+      </button>
 
       <div className="playlist-header">
         {playlist.imageUrl && <img className="playlist-cover" src={playlist.imageUrl} alt="" />}
