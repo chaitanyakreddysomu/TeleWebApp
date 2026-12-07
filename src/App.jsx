@@ -220,7 +220,7 @@ export default function App() {
     <div id="app">
       {showHeader && (
         <header>
-          <div className="logo">🎧</div>
+          <img src="/logo.jpg" alt="" className="logo" />
           <div className="header-text">
             <h1>Audio Stories</h1>
             <div className="muted">
