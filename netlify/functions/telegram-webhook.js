@@ -42,6 +42,34 @@ function clearEpisodeSession(telegramId) {
   episodeSessions.delete(telegramId);
 }
 
+// 3 buttons per row, 5 rows per page = 15 playlists per page, alphabetical
+// (playlists arrive pre-sorted by title.asc), plus a nav row when there's more
+// than one page.
+const PLAYLIST_PAGE_SIZE = 15;
+const PLAYLIST_COLS = 3;
+
+function buildPlaylistKeyboard(playlists, page) {
+  const totalPages = Math.max(1, Math.ceil(playlists.length / PLAYLIST_PAGE_SIZE));
+  const clampedPage = Math.min(Math.max(page, 0), totalPages - 1);
+  const start = clampedPage * PLAYLIST_PAGE_SIZE;
+  const pageItems = playlists.slice(start, start + PLAYLIST_PAGE_SIZE);
+
+  const rows = [];
+  for (let i = 0; i < pageItems.length; i += PLAYLIST_COLS) {
+    rows.push(pageItems.slice(i, i + PLAYLIST_COLS).map((p) => ({ text: p.title, callback_data: `pick_playlist:${p.id}` })));
+  }
+
+  if (totalPages > 1) {
+    const navRow = [];
+    if (clampedPage > 0) navRow.push({ text: '◀ Prev', callback_data: `episodes_page:${clampedPage - 1}` });
+    navRow.push({ text: `${clampedPage + 1}/${totalPages}`, callback_data: 'noop' });
+    if (clampedPage < totalPages - 1) navRow.push({ text: 'Next ▶', callback_data: `episodes_page:${clampedPage + 1}` });
+    rows.push(navRow);
+  }
+
+  return rows;
+}
+
 exports.handler = async (event) => {
   const update = JSON.parse(event.body || '{}');
 
@@ -105,9 +133,7 @@ exports.handler = async (event) => {
         await callBot('sendMessage', {
           chat_id: chatId,
           text: 'Pick a playlist to add episodes to:',
-          reply_markup: {
-            inline_keyboard: playlists.map((p) => [{ text: p.title, callback_data: `pick_playlist:${p.id}` }]),
-          },
+          reply_markup: { inline_keyboard: buildPlaylistKeyboard(playlists, 0) },
         });
         return { statusCode: 200, body: 'playlist menu' };
       }
@@ -212,6 +238,22 @@ exports.handler = async (event) => {
     }
 
     const [action, dataId] = (cb.data || '').split(':');
+
+    if (action === 'noop') {
+      await callBot('answerCallbackQuery', { callback_query_id: cb.id });
+      return { statusCode: 200, body: 'noop' };
+    }
+
+    if (action === 'episodes_page') {
+      const playlists = await sbFetch('playlists?select=id,title&order=title.asc');
+      await callBot('answerCallbackQuery', { callback_query_id: cb.id });
+      await callBot('editMessageReplyMarkup', {
+        chat_id: cb.message.chat.id,
+        message_id: cb.message.message_id,
+        reply_markup: { inline_keyboard: buildPlaylistKeyboard(playlists, parseInt(dataId, 10) || 0) },
+      });
+      return { statusCode: 200, body: 'page changed' };
+    }
 
     if (action === 'pick_playlist') {
       const rows = await sbFetch(`playlists?select=id,title&id=eq.${encodeURIComponent(dataId)}`);
