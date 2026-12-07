@@ -20,7 +20,15 @@ export default function EpisodeList({ playlist, episodes, onPlay, onBack, active
   return (
     <section className="episodes">
       <button type="button" className="back-btn" onClick={onBack}>&larr; Series</button>
-      <h2>{playlist.title}</h2>
+
+      <div className="playlist-header">
+        {playlist.imageUrl && <img className="playlist-cover" src={playlist.imageUrl} alt="" />}
+        <h2 className="playlist-header-title">{playlist.title}</h2>
+        <div className="playlist-header-count">
+          {episodes.length} episode{episodes.length === 1 ? '' : 's'}
+        </div>
+      </div>
+
       {episodes.length === 0 && <p className="empty">No episodes yet. Check back soon.</p>}
       <div className="list">
         {episodes.map((ep) => {
