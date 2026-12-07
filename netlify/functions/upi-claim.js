@@ -34,10 +34,13 @@ exports.handler = async (event) => {
   });
 
   const name = [user.first_name, user.last_name].filter(Boolean).join(' ');
+  const payId = `pay_${claim.claim_no}`;
   const text = [
     '💰 UPI payment claim',
-    `From: ${name}${user.username ? ` (@${user.username})` : ''} [${telegramId}]`,
-    `Plan: ${plan.days} days - ₹${plan.amountInr}`,
+    '',
+    `Name: ${name}${user.username ? ` (@${user.username})` : ''}`,
+    `Plan: ${plan.days} Days - ₹${plan.amountInr}`,
+    `Id: ${payId}`,
     '',
     'Check your bank/UPI app for this payment, then tap a button below.',
   ].join('\n');

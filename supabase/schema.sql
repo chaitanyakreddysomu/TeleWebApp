@@ -54,6 +54,7 @@ create table if not exists episode_ad_unlocks (
 -- manual confirmation).
 create table if not exists payment_claims (
   id uuid primary key default gen_random_uuid(),
+  claim_no bigserial,
   telegram_id text not null,
   plan_days integer not null,
   amount_inr numeric not null,

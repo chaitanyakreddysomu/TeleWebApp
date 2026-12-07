@@ -12,6 +12,12 @@ function callBot(method, body) {
   });
 }
 
+function formatDate(d) {
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  const month = d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
+  return `${day} - ${month} - ${d.getUTCFullYear()}`;
+}
+
 exports.handler = async (event) => {
   const update = JSON.parse(event.body || '{}');
 
@@ -50,7 +56,7 @@ exports.handler = async (event) => {
     }
 
     if (action === 'approve_claim') {
-      await grantPremiumDays(claim.telegram_id, claim.plan_days);
+      const premiumUntil = await grantPremiumDays(claim.telegram_id, claim.plan_days);
       await sbFetch(`payment_claims?id=eq.${encodeURIComponent(claimId)}`, {
         method: 'PATCH',
         body: JSON.stringify({ status: 'approved', resolved_at: new Date().toISOString() }),
@@ -58,7 +64,14 @@ exports.handler = async (event) => {
       });
       await callBot('sendMessage', {
         chat_id: claim.telegram_id,
-        text: `🎉 Payment confirmed! Premium is active for ${claim.plan_days} days.`,
+        text: [
+          '✅ Payment confirmed',
+          '',
+          `Plan: ${claim.plan_days} Days`,
+          `Expire on: ${formatDate(premiumUntil)}`,
+          '',
+          'Enjoy your premium 🎉',
+        ].join('\n'),
       });
       await callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Approved' });
       await callBot('editMessageText', {
