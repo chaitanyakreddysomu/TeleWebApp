@@ -31,6 +31,7 @@ create index if not exists episodes_playlist_id_idx on episodes (playlist_id, so
 create table if not exists app_users (
   telegram_id text primary key,
   premium_until timestamptz,
+  last_notice_at date,
   created_at timestamptz default now()
 );
 

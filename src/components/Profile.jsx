@@ -5,6 +5,9 @@ import { UPI_ID } from '../upiConfig.js';
 export default function Profile({ me, onBack, onOpenAdmin, onBuyPremium, buying, onOpenUpi }) {
   const fullName = [me?.firstName, me?.lastName].filter(Boolean).join(' ') || 'Guest';
   const initial = (me?.firstName || '?').charAt(0).toUpperCase();
+  const daysLeft = me?.premiumUntil
+    ? Math.max(0, Math.ceil((new Date(me.premiumUntil).getTime() - Date.now()) / 86400000))
+    : null;
 
   return (
     <section className="episodes">
@@ -30,7 +33,7 @@ export default function Profile({ me, onBack, onOpenAdmin, onBuyPremium, buying,
       {me?.premiumActive ? (
         <div className="premium-active-banner">
           <Crown size={18} />
-          Premium active until {new Date(me.premiumUntil).toLocaleDateString()}
+          Premium active · {daysLeft}d left (until {new Date(me.premiumUntil).toLocaleDateString()})
         </div>
       ) : me?.pendingUpiClaim ? (
         <div className="premium-active-banner premium-pending-banner">

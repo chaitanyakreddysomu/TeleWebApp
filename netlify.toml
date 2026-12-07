@@ -22,3 +22,6 @@
 [[edge_functions]]
   path = "/api/playlist-image"
   function = "playlist-image"
+
+[functions."premium-reminders"]
+  schedule = "0 3 * * *"
