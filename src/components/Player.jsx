@@ -80,6 +80,9 @@ export default function Player({ episode, playing, loading, progress, duration, 
           <span className="player-time">{fmt(duration)}</span>
         </div>
       </div>
+      <button className="player-close-btn" onClick={(e) => { e.stopPropagation(); onDismiss(); }} aria-label="Close player">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
     </div>
   );
 }

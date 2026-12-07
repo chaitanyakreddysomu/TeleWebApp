@@ -29,7 +29,7 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onBack, activeId, playing, loading, isAdmin, onEdit, access, onLockedTap }) {
+export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, access, onLockedTap }) {
   const [range, setRange] = useState(null); // null = show all
 
   // Episodes already come back in play order (numbered-by-filename first, then
@@ -124,7 +124,7 @@ export default function EpisodeList({ playlist, episodes, onPlay, onBack, active
             <div
               key={ep.id}
               className="card"
-              onClick={() => (ep.locked ? onLockedTap(ep) : onPlay(ep))}
+              onClick={() => (ep.locked ? onLockedTap(ep) : (isActive ? onToggle() : onPlay(ep)))}
             >
               <div className={`pill${isActive ? ' active' : ''}${ep.locked ? ' locked' : ''}`}>
                 <div className="pill-icon">

@@ -837,6 +837,18 @@ button.secondary:disabled { opacity: 0.6; cursor: default; }
   box-shadow: var(--shadow);
 }
 .player-body { flex: 1; min-width: 0; cursor: pointer; }
+.player-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+}
 .player-title {
   font-size: 0.85em;
   font-weight: 700;

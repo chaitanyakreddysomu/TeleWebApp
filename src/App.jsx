@@ -278,6 +278,7 @@ export default function App() {
               playing={player.playing}
               loading={player.loading}
               onPlay={playEpisode}
+              onToggle={player.toggle}
               onBack={() => setActivePlaylist(null)}
               isAdmin={!!me?.isAdmin}
               onEdit={setEditingPlaylist}
