@@ -117,7 +117,6 @@ exports.handler = async (event) => {
         await callBot(message.voice ? 'sendVoice' : 'sendAudio', {
           chat_id: chatId,
           [message.voice ? 'voice' : 'audio']: audio.file_id,
-          caption: `✅ Added with author "${authorName}"`,
         });
         return { statusCode: 200, body: 'episode added' };
       }
