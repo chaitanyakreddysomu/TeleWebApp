@@ -569,6 +569,7 @@ h2.playlist-header-title {
   padding: 10px;
 }
 .upi-open-btn {
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: center;

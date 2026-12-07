@@ -17,8 +17,11 @@ async function sbFetch(path, options = {}) {
     const text = await res.text();
     throw new Error(`Supabase ${options.method || 'GET'} ${path} failed: ${res.status} ${text}`);
   }
-  if (res.status === 204) return null;
-  return res.json();
+  // Prefer: return=minimal comes back with an empty body on success - sometimes
+  // as 204, sometimes as 200/201 depending on the operation - so check the body
+  // itself rather than trusting the status code to know when to skip res.json().
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
 }
 
 module.exports = { sbFetch };

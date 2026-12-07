@@ -48,9 +48,18 @@ export default function UpiPay({ pendingClaim, onBack, onClaim, claiming }) {
         <img src={buildUpiQrImageUrl(upiLink)} alt="UPI QR code" className="upi-qr" />
       </div>
 
-      <a className="upi-open-btn" href={upiLink}>
+      <button
+        type="button"
+        className="upi-open-btn"
+        onClick={() => {
+          // Telegram's WebView intercepts <a href> taps and tries to load custom
+          // schemes (upi://) as a web page, showing an "Oops" error. Navigating
+          // via location.href instead lets the OS hand it to a real UPI app.
+          window.location.href = upiLink;
+        }}
+      >
         <QrCode size={18} /> Open UPI App
-      </a>
+      </button>
 
       <button type="button" className="upi-paid-btn" disabled={claiming} onClick={() => onClaim(planId)}>
         {claiming ? 'Submitting…' : 'I have paid'}
