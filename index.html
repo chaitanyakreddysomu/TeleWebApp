@@ -12,5 +12,26 @@
 <body>
   <div id="root"></div>
   <script type="module" src="/src/main.jsx"></script>
+  <script>
+    (function () {
+      function isNetlifyBadge(el) {
+        if (!(el instanceof Element)) return false;
+        var href = el.getAttribute && el.getAttribute('href');
+        var src = el.getAttribute && el.getAttribute('src');
+        return (href && href.indexOf('netlify.com') !== -1 && el.id !== 'root') ||
+               (src && src.indexOf('netlify') !== -1 && el.tagName === 'IFRAME');
+      }
+      function hideBadges() {
+        document.querySelectorAll('a, iframe').forEach(function (el) {
+          if (isNetlifyBadge(el)) {
+            var target = el.closest('div') || el;
+            target.style.setProperty('display', 'none', 'important');
+          }
+        });
+      }
+      hideBadges();
+      new MutationObserver(hideBadges).observe(document.body, { childList: true, subtree: true });
+    })();
+  </script>
 </body>
 </html>
