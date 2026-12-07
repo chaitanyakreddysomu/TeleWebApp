@@ -166,27 +166,19 @@ exports.handler = async (event) => {
         return { statusCode: 200, body: 'playlist created' };
       }
 
-      if (session?.awaiting === 'count' && text) {
+      // Saying how many episodes are coming is optional - typing a number here
+      // just sets the "N/total" denominator; sending audio works immediately
+      // either way (first audio starts the progress message).
+      if ((session?.awaiting === 'count' || session?.awaiting === 'audio') && text && /^\d+$/.test(text)) {
         const total = parseInt(text, 10);
-        if (!Number.isFinite(total) || total <= 0) {
-          await callBot('sendMessage', { chat_id: chatId, text: 'Send a valid number of episodes.' });
-          return { statusCode: 200, body: 'invalid count' };
+        if (total > 0) {
+          setEpisodeSession(fromId, { ...session, awaiting: 'audio', total });
+          return { statusCode: 200, body: 'count set' };
         }
-        const sent = await callBot('sendMessage', { chat_id: chatId, text: `0/${total} completed` });
-        const sentJson = await sent.json();
-        setEpisodeSession(fromId, {
-          awaiting: 'audio',
-          playlistId: session.playlistId,
-          playlistTitle: session.playlistTitle,
-          total,
-          count: 0,
-          progressMessageId: sentJson.result.message_id,
-        });
-        return { statusCode: 200, body: 'count set' };
       }
 
       const audio = message.audio || message.voice;
-      if (session?.awaiting === 'audio' && audio) {
+      if ((session?.awaiting === 'count' || session?.awaiting === 'audio') && audio) {
         // Push a copy into the private channel too, same as posting there directly.
         await callBot('copyMessage', {
           chat_id: process.env.TELEGRAM_CHANNEL_ID,
@@ -209,13 +201,19 @@ exports.handler = async (event) => {
           }),
         });
 
-        const count = session.count + 1;
-        setEpisodeSession(fromId, { ...session, count });
-        await callBot('editMessageText', {
-          chat_id: chatId,
-          message_id: session.progressMessageId,
-          text: `${count}/${session.total} completed`,
-        });
+        const count = (session.count || 0) + 1;
+        const progressText = session.total ? `${count}/${session.total} completed` : `${count} completed`;
+
+        let progressMessageId = session.progressMessageId;
+        if (!progressMessageId) {
+          const sent = await callBot('sendMessage', { chat_id: chatId, text: progressText });
+          const sentJson = await sent.json();
+          progressMessageId = sentJson.result.message_id;
+        } else {
+          await callBot('editMessageText', { chat_id: chatId, message_id: progressMessageId, text: progressText });
+        }
+
+        setEpisodeSession(fromId, { ...session, awaiting: 'audio', count, progressMessageId });
         return { statusCode: 200, body: 'episode added' };
       }
 
@@ -271,7 +269,7 @@ exports.handler = async (event) => {
       await callBot('editMessageText', {
         chat_id: cb.message.chat.id,
         message_id: cb.message.message_id,
-        text: `Selected "${playlist.title}". How many episodes will you send?`,
+        text: `Selected "${playlist.title}". Optionally send a number for the total, or just start sending audio files.`,
       });
       return { statusCode: 200, body: 'playlist picked' };
     }
