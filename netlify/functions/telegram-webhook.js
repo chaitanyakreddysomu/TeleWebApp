@@ -195,7 +195,7 @@ exports.handler = async (event) => {
         // Unlike that bot, we've got no backlog to lag behind (one channel, no
         // rate-limit pacing), so "arrived" and "done" are always the same number.
         const count = (session.count || 0) + 1;
-        const progressText = `Uploading... ${count} completed`;
+        const progressText = `${count} uploaded`;
 
         let progressMessageId = session.progressMessageId;
         if (!progressMessageId) {
