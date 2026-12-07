@@ -1,33 +1,17 @@
-import { useEffect, useState } from 'react';
-import { api, initData } from '../api.js';
+import { useState } from 'react';
+import { initData } from '../api.js';
 
-export default function AdminUpload({ playlists, onPlaylistCreated }) {
-  const [playlistId, setPlaylistId] = useState(playlists[0]?.id || '');
-  const [newPlaylistTitle, setNewPlaylistTitle] = useState('');
+export default function AdminUpload({ onUploaded, onBack }) {
   const [title, setTitle] = useState('');
   const [file, setFile] = useState(null);
   const [status, setStatus] = useState('');
-
-  useEffect(() => {
-    if (!playlistId && playlists.length) setPlaylistId(playlists[0].id);
-  }, [playlists, playlistId]);
-
-  async function createPlaylist() {
-    if (!newPlaylistTitle.trim()) return;
-    const created = await api('/api/admin-create-playlist', {
-      method: 'POST',
-      body: JSON.stringify({ title: newPlaylistTitle.trim() }),
-    });
-    setNewPlaylistTitle('');
-    await onPlaylistCreated();
-    setPlaylistId(created.id);
-  }
+  const [refreshStatus, setRefreshStatus] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
 
   async function handleSubmit(e) {
     e.preventDefault();
     setStatus('Uploading...');
     const form = new FormData();
-    form.append('playlistId', playlistId);
     form.append('title', title.trim());
     form.append('audio', file);
     try {
@@ -41,35 +25,38 @@ export default function AdminUpload({ playlists, onPlaylistCreated }) {
       setTitle('');
       setFile(null);
       e.target.reset();
+      await onUploaded();
     } catch (err) {
       setStatus(`Failed: ${err.message}`);
     }
   }
 
+  async function handleRefresh() {
+    setRefreshing(true);
+    setRefreshStatus('Checking episodes against Telegram...');
+    try {
+      const res = await fetch('/api/admin-refresh-episodes', {
+        method: 'POST',
+        headers: { 'X-Telegram-Init-Data': initData },
+      });
+      if (!res.ok) throw new Error(await res.text());
+      const { checked, removed } = await res.json();
+      setRefreshStatus(`Checked ${checked}, removed ${removed} no longer on Telegram.`);
+      await onUploaded();
+    } catch (err) {
+      setRefreshStatus(`Failed: ${err.message}`);
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
   return (
-    <section>
+    <section className="admin">
+      <button type="button" className="back-btn" onClick={onBack}>&larr; Back</button>
       <h2>Admin: Upload Episode</h2>
       <form onSubmit={handleSubmit}>
         <label>
-          Playlist
-          <select value={playlistId} onChange={(e) => setPlaylistId(e.target.value)} required>
-            {playlists.map((p) => (
-              <option key={p.id} value={p.id}>{p.title}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Or create new playlist
-          <input
-            type="text"
-            value={newPlaylistTitle}
-            onChange={(e) => setNewPlaylistTitle(e.target.value)}
-            placeholder="New playlist title"
-          />
-          <button type="button" onClick={createPlaylist}>Create</button>
-        </label>
-        <label>
-          Episode title
+          Title (sent as the Telegram caption)
           <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} required />
         </label>
         <label>
@@ -80,9 +67,19 @@ export default function AdminUpload({ playlists, onPlaylistCreated }) {
       </form>
       <p className="muted">
         Short clips only (~6MB). For longer episodes, post the audio directly into the private
-        channel with caption "Playlist Title | Episode Title" — it's indexed automatically.
+        channel — it's indexed automatically.
       </p>
-      <div>{status}</div>
+      <div className="status">{status}</div>
+
+      <hr className="divider" />
+      <button type="button" className="secondary" onClick={handleRefresh} disabled={refreshing}>
+        {refreshing ? 'Refreshing…' : 'Refresh episodes'}
+      </button>
+      <p className="muted">
+        Checks every episode against Telegram and removes any whose audio was deleted from the
+        channel (Telegram doesn't notify the app automatically when you delete a channel post).
+      </p>
+      <div className="status">{refreshStatus}</div>
     </section>
   );
 }

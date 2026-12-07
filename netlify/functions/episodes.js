@@ -1,6 +1,14 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
 
+// Picks out a leading episode number from the file name (e.g. "Ep 152 - X.m4a" -> 152)
+// so episodes sort in numeric order instead of upload order.
+function episodeNumber(fileName) {
+  if (!fileName) return null;
+  const match = fileName.match(/(\d+)/);
+  return match ? parseInt(match[1], 10) : null;
+}
+
 exports.handler = async (event) => {
   const user = verifyInitData(getInitData(event), process.env.TELEGRAM_BOT_TOKEN);
   if (!user) return { statusCode: 401, body: JSON.stringify({ error: 'Invalid or missing Telegram session' }) };
@@ -9,7 +17,20 @@ exports.handler = async (event) => {
   if (!playlistId) return { statusCode: 400, body: JSON.stringify({ error: 'playlistId is required' }) };
 
   const episodes = await sbFetch(
-    `episodes?select=id,title,duration_seconds,sort_order&playlist_id=eq.${encodeURIComponent(playlistId)}&order=sort_order,created_at`
+    `episodes?select=id,title,performer,file_name,file_size,duration_seconds,created_at&playlist_id=eq.${encodeURIComponent(playlistId)}&order=created_at.asc`
   );
-  return { statusCode: 200, body: JSON.stringify({ items: episodes }) };
+
+  // Numbered episodes sort first by that number; anything without a detectable
+  // number keeps its original (upload-order) position at the end.
+  const numbered = [];
+  const unnumbered = [];
+  for (const ep of episodes) {
+    const n = episodeNumber(ep.file_name);
+    if (n === null) unnumbered.push(ep);
+    else numbered.push({ ...ep, _n: n });
+  }
+  numbered.sort((a, b) => a._n - b._n);
+  const items = [...numbered.map(({ _n, ...ep }) => ep), ...unnumbered];
+
+  return { statusCode: 200, body: JSON.stringify({ items }) };
 };

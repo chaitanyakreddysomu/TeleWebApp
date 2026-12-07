@@ -1,0 +1,62 @@
+const { sbFetch } = require('./supabase');
+
+// Some audio files carry a literal placeholder tag instead of no tag at all
+// (e.g. ID3 artist = "Unknown Artist"). Treat those as if they were empty.
+const PLACEHOLDER_NAMES = /^unknown artist$/i;
+
+// Strips emoji/pictograph icons, keeping letters (any script), numbers and spaces.
+function stripIcons(str) {
+  return str.replace(/[\u{1F000}-\u{1FFFF}\u{2190}-\u{2BFF}\u{2600}-\u{27BF}️]/gu, '').trim();
+}
+
+function significantWords(str) {
+  return stripIcons(str)
+    .toLowerCase()
+    .split(/[\s|/,\-–—]+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length >= 2);
+}
+
+function overlapCount(wordsA, wordsB) {
+  const setB = new Set(wordsB);
+  return wordsA.filter((w) => setB.has(w)).length;
+}
+
+// A candidate "matches" an existing playlist name when enough of their significant
+// words overlap: short names (1-2 words) need just one shared word, longer names
+// need at least 2, so near-duplicate captions/titles land in the same playlist
+// without requiring an exact string match.
+function isFuzzyMatch(candidateWords, otherWords) {
+  if (!candidateWords.length || !otherWords.length) return false;
+  const shared = overlapCount(candidateWords, otherWords);
+  const threshold = candidateWords.length >= 3 ? 2 : 1;
+  return shared >= threshold;
+}
+
+// Groups an episode into a playlist by performer and/or title: checks both names
+// (performer first) against existing playlists using fuzzy word overlap (icons
+// stripped, near-duplicate wording tolerated), reuses a match if found, otherwise
+// creates a new playlist named after whichever of the two is available. Falls back
+// to "Uncategorized" when neither gives a usable name.
+async function resolvePlaylistId(performer, title) {
+  const candidates = [performer, title]
+    .map((v) => v?.trim())
+    .filter((v) => v && !PLACEHOLDER_NAMES.test(v));
+
+  if (candidates.length) {
+    const allPlaylists = await sbFetch('playlists?select=id,title');
+    const playlistsWithWords = allPlaylists.map((p) => ({ ...p, words: significantWords(p.title) }));
+
+    for (const name of candidates) {
+      const candidateWords = significantWords(name);
+      const match = playlistsWithWords.find((p) => isFuzzyMatch(candidateWords, p.words));
+      if (match) return match.id;
+    }
+  }
+
+  const name = stripIcons(candidates[0] || 'Uncategorized') || 'Uncategorized';
+  const [created] = await sbFetch('playlists', { method: 'POST', body: JSON.stringify({ title: name }) });
+  return created.id;
+}
+
+module.exports = { resolvePlaylistId };

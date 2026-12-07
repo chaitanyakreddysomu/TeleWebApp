@@ -1,14 +1,52 @@
-export default function EpisodeList({ playlist, episodes, onBack, onPlay }) {
+function fmtDuration(s) {
+  if (!s) return '';
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60).toString().padStart(2, '0');
+  return `${m}:${sec}`;
+}
+
+function fmtSize(bytes) {
+  if (!bytes) return '';
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+}
+
+function stripExtension(name) {
+  if (!name) return '';
+  return name.replace(/\.[^./\\]+$/, '');
+}
+
+export default function EpisodeList({ playlist, episodes, onPlay, onBack, activeId, playing }) {
   return (
-    <section>
-      <button id="backBtn" onClick={onBack}>&larr; Back</button>
+    <section className="episodes">
+      <button type="button" className="back-btn" onClick={onBack}>&larr; Series</button>
       <h2>{playlist.title}</h2>
+      {episodes.length === 0 && <p className="empty">No episodes yet. Check back soon.</p>}
       <div className="list">
-        {episodes.map((ep) => (
-          <div key={ep.id} className="item" onClick={() => onPlay(ep.id)}>
-            {ep.title}
-          </div>
-        ))}
+        {episodes.map((ep) => {
+          const isActive = ep.id === activeId;
+          const meta = [fmtDuration(ep.duration_seconds), fmtSize(ep.file_size)].filter(Boolean).join(' · ');
+          return (
+            <div key={ep.id} className="card" onClick={() => onPlay(ep)}>
+              <div className={`pill${isActive ? ' active' : ''}`}>
+                <div className="pill-icon">
+                  {isActive && playing ? (
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+                  ) : (
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7 5v14l12-7z" /></svg>
+                  )}
+                </div>
+                <div className="pill-body">
+                  {/* top line: audio file name, extension stripped */}
+                  {ep.file_name && <div className="pill-title">{stripExtension(ep.file_name)}</div>}
+                  {/* author/artist */}
+                  <div className="pill-performer">{ep.performer || 'Unknown Artist'}</div>
+                  {meta && <div className="pill-meta">{meta}</div>}
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </section>
   );

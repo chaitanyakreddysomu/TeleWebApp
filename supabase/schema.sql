@@ -10,8 +10,11 @@ create table if not exists playlists (
 create table if not exists episodes (
   id uuid primary key default gen_random_uuid(),
   playlist_id uuid not null references playlists(id) on delete cascade,
-  title text not null,
+  title text,
+  performer text,
+  file_name text,
   file_id text not null,
+  file_size bigint,
   duration_seconds integer,
   sort_order integer default 0,
   source text default 'app_upload',

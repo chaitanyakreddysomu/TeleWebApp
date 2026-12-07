@@ -1,6 +1,7 @@
 const Busboy = require('busboy');
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
+const { resolvePlaylistId } = require('./_lib/resolve-playlist');
 
 // NOTE: Netlify Functions cap request bodies at ~6MB, so this path only works for short
 // clips. For longer episodes, post the audio directly into the private Telegram channel
@@ -38,9 +39,9 @@ exports.handler = async (event) => {
   }
 
   const { fields, fileBuffer, fileName, mimeType } = await parseMultipart(event);
-  const { playlistId, title } = fields;
-  if (!playlistId || !title?.trim() || !fileBuffer) {
-    return { statusCode: 400, body: JSON.stringify({ error: 'playlistId, title and an audio file are required' }) };
+  const { title } = fields;
+  if (!title?.trim() || !fileBuffer) {
+    return { statusCode: 400, body: JSON.stringify({ error: 'title and an audio file are required' }) };
   }
 
   const form = new FormData();
@@ -58,12 +59,16 @@ exports.handler = async (event) => {
   }
 
   const audio = tgJson.result.audio || tgJson.result.document;
+  const playlistId = await resolvePlaylistId(audio.performer, title.trim());
   const [episode] = await sbFetch('episodes', {
     method: 'POST',
     body: JSON.stringify({
       playlist_id: playlistId,
       title: title.trim(),
+      performer: audio.performer || null,
+      file_name: audio.file_name || fileName || null,
       file_id: audio.file_id,
+      file_size: audio.file_size || null,
       duration_seconds: audio.duration || null,
       source: 'app_upload',
     }),

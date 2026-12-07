@@ -15,6 +15,6 @@
   to = "/.netlify/functions/:splat"
   status = 200
 
-#[[edge_functions]]
-#  path = "/api/stream"
-#  function = "stream"
+[[edge_functions]]
+  path = "/api/stream"
+  function = "stream"

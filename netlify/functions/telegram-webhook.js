@@ -1,15 +1,5 @@
 const { sbFetch } = require('./_lib/supabase');
-
-// Caption convention for audio posted directly into the channel:
-//   "Playlist Title | Episode Title"
-// If there's no "|", the whole caption is the episode title and it goes into "Uncategorized".
-async function resolvePlaylistId(playlistTitle) {
-  const title = playlistTitle.trim();
-  const existing = await sbFetch(`playlists?select=id&title=eq.${encodeURIComponent(title)}`);
-  if (existing.length) return existing[0].id;
-  const [created] = await sbFetch('playlists', { method: 'POST', body: JSON.stringify({ title }) });
-  return created.id;
-}
+const { resolvePlaylistId } = require('./_lib/resolve-playlist');
 
 exports.handler = async (event) => {
   const update = JSON.parse(event.body || '{}');
@@ -23,22 +13,19 @@ exports.handler = async (event) => {
   const audio = post.audio || post.voice;
   if (!audio) return { statusCode: 200, body: 'ignored: not audio' };
 
-  const caption = (post.caption || '').trim();
-  let playlistTitle = 'Uncategorized';
-  let episodeTitle = caption || audio.file_name || `Episode ${post.message_id}`;
-  if (caption.includes('|')) {
-    const [playlistPart, episodePart] = caption.split('|');
-    playlistTitle = playlistPart.trim() || playlistTitle;
-    episodeTitle = episodePart.trim() || episodeTitle;
-  }
-
-  const playlistId = await resolvePlaylistId(playlistTitle);
+  // title = the message caption (what you actually typed when posting the audio).
+  // No fallback: stays null if the post has no caption.
+  const title = (post.caption || '').trim() || null;
+  const playlistId = await resolvePlaylistId(audio.performer, title);
   await sbFetch('episodes', {
     method: 'POST',
     body: JSON.stringify({
       playlist_id: playlistId,
-      title: episodeTitle,
+      title,
+      performer: audio.performer || null,
+      file_name: audio.file_name || null,
       file_id: audio.file_id,
+      file_size: audio.file_size || null,
       duration_seconds: audio.duration || null,
       source: 'channel_post',
     }),
