@@ -11,6 +11,7 @@ import NowPlaying from './components/NowPlaying.jsx';
 import Loader from './components/Loader.jsx';
 import Profile from './components/Profile.jsx';
 import Paywall from './components/Paywall.jsx';
+import UpiPay from './components/UpiPay.jsx';
 
 // Ad-unlock is wired end-to-end but has no ad network plugged in yet - flip this
 // on once an Adsgram/Monetag block id is configured.
@@ -29,6 +30,8 @@ export default function App() {
   const [episodesAccess, setEpisodesAccess] = useState(null);
   const [lockedEpisode, setLockedEpisode] = useState(null);
   const [buyingPremium, setBuyingPremium] = useState(false);
+  const [showUpi, setShowUpi] = useState(false);
+  const [claimingUpi, setClaimingUpi] = useState(false);
   const [activeEpisode, setActiveEpisode] = useState(null);
   const [playingPlaylist, setPlayingPlaylist] = useState(null);
   const [playingEpisodes, setPlayingEpisodes] = useState([]);
@@ -132,6 +135,23 @@ export default function App() {
     }
   }
 
+  function openUpi() {
+    setLockedEpisode(null);
+    setShowUpi(true);
+  }
+
+  async function handleUpiClaim(planId) {
+    setClaimingUpi(true);
+    try {
+      await api('/api/upi-claim', { method: 'POST', body: JSON.stringify({ planId }) });
+      setMe(await api('/api/whoami'));
+    } catch (err) {
+      alert(`Could not submit payment claim: ${err.message}`);
+    } finally {
+      setClaimingUpi(false);
+    }
+  }
+
   useEffect(() => {
     (async () => {
       try {
@@ -169,7 +189,7 @@ export default function App() {
     })();
   }, []);
 
-  const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile;
+  const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile && !showUpi;
   const streamSrc = activeEpisode ? streamUrl(activeEpisode.id) : null;
   const resuming = !!resumeInfo && resumeInfo.episodeId === activeEpisode?.id;
   const player = useAudioPlayer(streamSrc, { autoPlay: !resuming });
@@ -214,7 +234,14 @@ export default function App() {
       )}
 
       <main>
-        {showProfile ? (
+        {showUpi ? (
+          <UpiPay
+            pendingClaim={me?.pendingUpiClaim}
+            claiming={claimingUpi}
+            onClaim={handleUpiClaim}
+            onBack={() => setShowUpi(false)}
+          />
+        ) : showProfile ? (
           <Profile
             me={me}
             onBack={() => setShowProfile(false)}
@@ -224,6 +251,7 @@ export default function App() {
             }}
             onBuyPremium={handleBuyPremium}
             buying={buyingPremium}
+            onOpenUpi={openUpi}
           />
         ) : showAdmin ? (
           <AdminUpload onUploaded={refreshCurrent} onBack={() => setShowAdmin(false)} />
@@ -263,17 +291,19 @@ export default function App() {
 
       {activeEpisode && <audio ref={player.audioRef} {...player.audioProps} />}
 
-      <Player
-        episode={activeEpisode}
-        playing={player.playing}
-        loading={player.loading}
-        progress={player.progress}
-        duration={player.duration}
-        toggle={player.toggle}
-        seek={player.seek}
-        onOpenFull={() => setShowNowPlaying(true)}
-        onDismiss={dismissPlayer}
-      />
+      {!showNowPlaying && (
+        <Player
+          episode={activeEpisode}
+          playing={player.playing}
+          loading={player.loading}
+          progress={player.progress}
+          duration={player.duration}
+          toggle={player.toggle}
+          seek={player.seek}
+          onOpenFull={() => setShowNowPlaying(true)}
+          onDismiss={dismissPlayer}
+        />
+      )}
 
       {showNowPlaying && activeEpisode && (
         <NowPlaying
@@ -306,6 +336,7 @@ export default function App() {
         buying={buyingPremium}
         onWatchAd={handleWatchAd}
         onBuyPremium={handleBuyPremium}
+        onOpenUpi={openUpi}
         onClose={() => setLockedEpisode(null)}
       />
     </div>

@@ -1,11 +1,12 @@
-import { Lock, PlayCircle, Crown } from 'lucide-react';
+import { Lock, PlayCircle, Crown, QrCode } from 'lucide-react';
+import { UPI_ID } from '../upiConfig.js';
 
 export const PREMIUM_PLANS = [
   { id: '7', amount: 20, days: 7 },
   { id: '30', amount: 60, days: 30 },
 ];
 
-export default function Paywall({ episode, adAvailable, buying, onWatchAd, onBuyPremium, onClose }) {
+export default function Paywall({ episode, adAvailable, buying, onWatchAd, onBuyPremium, onOpenUpi, onClose }) {
   if (!episode) return null;
 
   return (
@@ -36,6 +37,12 @@ export default function Paywall({ episode, adAvailable, buying, onWatchAd, onBuy
             </button>
           ))}
         </div>
+
+        {UPI_ID && (
+          <button type="button" className="paywall-upi-btn" disabled={buying} onClick={onOpenUpi}>
+            <QrCode size={16} /> Pay via UPI
+          </button>
+        )}
 
         <button type="button" className="paywall-cancel" onClick={onClose} disabled={buying}>Not now</button>
       </div>

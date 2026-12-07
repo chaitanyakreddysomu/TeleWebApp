@@ -1,4 +1,5 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
+const { sbFetch } = require('./_lib/supabase');
 const { getPremiumUntil, isPremiumActive } = require('./_lib/access');
 
 exports.handler = async (event) => {
@@ -7,8 +8,12 @@ exports.handler = async (event) => {
   if (!user) {
     return { statusCode: 401, body: JSON.stringify({ error: 'Invalid or missing Telegram session' }) };
   }
-  const isAdmin = String(user.id) === String(process.env.ADMIN_TELEGRAM_ID);
-  const premiumUntil = await getPremiumUntil(String(user.id));
+  const telegramId = String(user.id);
+  const isAdmin = telegramId === String(process.env.ADMIN_TELEGRAM_ID);
+  const premiumUntil = await getPremiumUntil(telegramId);
+  const pendingClaims = await sbFetch(
+    `payment_claims?select=plan_days,amount_inr,created_at&telegram_id=eq.${encodeURIComponent(telegramId)}&status=eq.pending`
+  );
   return {
     statusCode: 200,
     body: JSON.stringify({
@@ -19,6 +24,7 @@ exports.handler = async (event) => {
       isAdmin,
       premiumActive: isPremiumActive(premiumUntil),
       premiumUntil: premiumUntil ? premiumUntil.toISOString() : null,
+      pendingUpiClaim: pendingClaims[0] || null,
     }),
   };
 };

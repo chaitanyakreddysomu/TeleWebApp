@@ -1,7 +1,8 @@
-import { ArrowLeft, Plus, Crown } from 'lucide-react';
+import { ArrowLeft, Plus, Crown, QrCode } from 'lucide-react';
 import { PREMIUM_PLANS } from './Paywall.jsx';
+import { UPI_ID } from '../upiConfig.js';
 
-export default function Profile({ me, onBack, onOpenAdmin, onBuyPremium, buying }) {
+export default function Profile({ me, onBack, onOpenAdmin, onBuyPremium, buying, onOpenUpi }) {
   const fullName = [me?.firstName, me?.lastName].filter(Boolean).join(' ') || 'Guest';
   const initial = (me?.firstName || '?').charAt(0).toUpperCase();
 
@@ -31,22 +32,35 @@ export default function Profile({ me, onBack, onOpenAdmin, onBuyPremium, buying 
           <Crown size={18} />
           Premium active until {new Date(me.premiumUntil).toLocaleDateString()}
         </div>
-      ) : (
-        <div className="premium-cards">
-          {PREMIUM_PLANS.map((plan) => (
-            <button
-              type="button"
-              key={plan.id}
-              className="premium-card premium-card-btn"
-              disabled={buying}
-              onClick={() => onBuyPremium(plan.id)}
-            >
-              <Crown size={18} className="premium-card-icon" />
-              <div className="premium-card-amount">{plan.amount}⭐</div>
-              <div className="premium-card-duration">{plan.days} days</div>
-            </button>
-          ))}
+      ) : me?.pendingUpiClaim ? (
+        <div className="premium-active-banner premium-pending-banner">
+          <QrCode size={18} />
+          UPI payment of ₹{me.pendingUpiClaim.amount_inr} awaiting confirmation
         </div>
+      ) : (
+        <>
+          <div className="premium-cards">
+            {PREMIUM_PLANS.map((plan) => (
+              <button
+                type="button"
+                key={plan.id}
+                className="premium-card premium-card-btn"
+                disabled={buying}
+                onClick={() => onBuyPremium(plan.id)}
+              >
+                <Crown size={18} className="premium-card-icon" />
+                <div className="premium-card-amount">{plan.amount}⭐</div>
+                <div className="premium-card-duration">{plan.days} days</div>
+              </button>
+            ))}
+          </div>
+
+          {UPI_ID && (
+            <button type="button" className="profile-upi-action" onClick={onOpenUpi}>
+              <QrCode size={16} /> Or pay via UPI
+            </button>
+          )}
+        </>
       )}
     </section>
   );

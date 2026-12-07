@@ -41,6 +41,18 @@ async function syncDailyGrant(telegramId, playlistId) {
   return newCount;
 }
 
+async function grantPremiumDays(telegramId, days) {
+  const current = await getPremiumUntil(telegramId);
+  const base = current && current.getTime() > Date.now() ? current : new Date();
+  const premiumUntil = new Date(base.getTime() + days * 86400000);
+  await sbFetch('app_users?on_conflict=telegram_id', {
+    method: 'POST',
+    body: JSON.stringify({ telegram_id: telegramId, premium_until: premiumUntil.toISOString() }),
+    prefer: 'resolution=merge-duplicates,return=minimal',
+  });
+  return premiumUntil;
+}
+
 async function getAdUnlockedIds(telegramId, episodeIds) {
   if (episodeIds.length === 0) return new Set();
   const rows = await sbFetch(
@@ -57,4 +69,5 @@ module.exports = {
   getProgress,
   syncDailyGrant,
   getAdUnlockedIds,
+  grantPremiumDays,
 };

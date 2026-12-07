@@ -49,6 +49,19 @@ create table if not exists episode_ad_unlocks (
   primary key (telegram_id, episode_id)
 );
 
+-- Manual UPI payment claims: user says "I've paid", admin approves/rejects from
+-- Telegram (no payment gateway webhook exists for UPI, so this is honor-system +
+-- manual confirmation).
+create table if not exists payment_claims (
+  id uuid primary key default gen_random_uuid(),
+  telegram_id text not null,
+  plan_days integer not null,
+  amount_inr numeric not null,
+  status text not null default 'pending',
+  created_at timestamptz default now(),
+  resolved_at timestamptz
+);
+
 -- Functions use the Supabase service role key and bypass RLS.
 -- Leave RLS enabled with no public policies so the anon key (never used here) grants no access.
 alter table playlists enable row level security;
@@ -56,3 +69,4 @@ alter table episodes enable row level security;
 alter table app_users enable row level security;
 alter table playlist_progress enable row level security;
 alter table episode_ad_unlocks enable row level security;
+alter table payment_claims enable row level security;

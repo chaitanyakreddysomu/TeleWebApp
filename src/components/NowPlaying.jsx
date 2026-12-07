@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import { ChevronDown, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4];
 
@@ -36,18 +36,22 @@ export default function NowPlaying({
 }) {
   const pct = duration ? (progress / duration) * 100 : 0;
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
 
   function selectSpeed(rate) {
     setSpeed(rate);
     setSpeedMenuOpen(false);
   }
 
-  return (
-    <div className="now-playing">
-      <button type="button" className="round-btn now-playing-back" onClick={onClose} aria-label="Close">
-        <ArrowLeft size={20} />
-      </button>
+  function handleClose() {
+    setClosing(true);
+  }
 
+  return (
+    <div
+      className={`now-playing${closing ? ' now-playing-closing' : ''}`}
+      onAnimationEnd={() => { if (closing) onClose(); }}
+    >
       <div className="now-playing-art">
         {playlist?.imageUrl ? (
           <img src={playlist.imageUrl} alt="" draggable={false} onContextMenu={(e) => e.preventDefault()} />
@@ -131,6 +135,10 @@ export default function NowPlaying({
           ))}
         </div>
       )}
+
+      <button type="button" className="now-playing-close-chevron" onClick={handleClose} aria-label="Close">
+        <ChevronDown size={24} />
+      </button>
     </div>
   );
 }

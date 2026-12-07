@@ -515,6 +515,79 @@ h2.playlist-header-title {
   margin-top: 6px;
   padding: 8px;
 }
+.paywall-upi-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: none;
+  color: var(--primary);
+  border: 1px solid var(--border);
+  margin-top: 2px;
+}
+
+.profile-upi-action {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: none;
+  color: var(--primary);
+  border: 1px solid var(--border);
+  margin-top: 10px;
+}
+.premium-pending-banner { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+
+/* UPI payment screen */
+.upi-plan-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.upi-plan-tab {
+  flex: 1;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-size: 0.82em;
+  font-weight: 700;
+}
+.upi-plan-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.upi-qr-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+.upi-qr {
+  width: 220px;
+  height: 220px;
+  border-radius: var(--radius);
+  background: #fff;
+  box-shadow: var(--shadow);
+  padding: 10px;
+}
+.upi-open-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+  margin-bottom: 10px;
+}
+.upi-paid-btn { width: 100%; }
+.upi-paid-btn:disabled { opacity: 0.6; cursor: default; }
+.upi-pending {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 20px;
+  text-align: center;
+}
+.upi-pending-title { font-weight: 700; font-size: 1.02em; margin-bottom: 8px; }
+.upi-pending-text { font-size: 0.85em; color: var(--muted); line-height: 1.5; }
 .tile-uploading {
   position: absolute;
   inset: 0;
@@ -744,6 +817,14 @@ input.seek::-moz-range-thumb {
 }
 
 /* Full-screen Now Playing (Spotify-style) */
+@keyframes nowPlayingSlideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes nowPlayingSlideDown {
+  from { transform: translateY(0); }
+  to { transform: translateY(100%); }
+}
 .now-playing {
   position: fixed;
   inset: 0;
@@ -752,12 +833,32 @@ input.seek::-moz-range-thumb {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 20px 24px 40px;
+  padding: 20px 24px 76px;
   max-width: 480px;
   margin: 0 auto;
   overflow-y: auto;
+  animation: nowPlayingSlideUp 0.28s ease-out;
 }
-.now-playing-back { align-self: flex-start; margin-bottom: 20px; }
+.now-playing.now-playing-closing {
+  animation: nowPlayingSlideDown 0.28s ease-in forwards;
+}
+.now-playing-close-chevron {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  box-shadow: var(--shadow-md);
+  z-index: 51;
+}
 .now-playing-art {
   width: min(78vw, 320px);
   height: min(78vw, 320px);
