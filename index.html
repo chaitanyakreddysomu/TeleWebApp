@@ -16,21 +16,39 @@
     (function () {
       function isNetlifyBadge(el) {
         if (!(el instanceof Element)) return false;
-        var href = el.getAttribute && el.getAttribute('href');
-        var src = el.getAttribute && el.getAttribute('src');
-        return (href && href.indexOf('netlify.com') !== -1 && el.id !== 'root') ||
-               (src && src.indexOf('netlify') !== -1 && el.tagName === 'IFRAME');
+        var href = el.getAttribute && (el.getAttribute('href') || '');
+        var src = el.getAttribute && (el.getAttribute('src') || '');
+        var id = el.id || '';
+        var cls = el.className && el.className.toString ? el.className.toString() : '';
+        return (
+          /netlify\.(com|app)/i.test(href) ||
+          /netlify/i.test(src) ||
+          /netlify.?badge/i.test(id) ||
+          /netlify.?badge/i.test(cls)
+        );
       }
-      function hideBadges() {
-        document.querySelectorAll('a, iframe').forEach(function (el) {
-          if (isNetlifyBadge(el)) {
-            var target = el.closest('div') || el;
-            target.style.setProperty('display', 'none', 'important');
-          }
+
+      function sweep(root) {
+        if (!root || !root.querySelectorAll) return;
+        root.querySelectorAll('a, iframe, div').forEach(function (el) {
+          if (isNetlifyBadge(el)) el.remove();
         });
       }
-      hideBadges();
-      new MutationObserver(hideBadges).observe(document.body, { childList: true, subtree: true });
+
+      sweep(document);
+
+      var observer = new MutationObserver(function (mutations) {
+        mutations.forEach(function (mutation) {
+          mutation.addedNodes.forEach(function (node) {
+            if (isNetlifyBadge(node)) {
+              node.remove();
+              return;
+            }
+            sweep(node);
+          });
+        });
+      });
+      observer.observe(document.documentElement, { childList: true, subtree: true });
     })();
   </script>
 </body>
