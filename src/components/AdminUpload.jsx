@@ -40,8 +40,11 @@ export default function AdminUpload({ onUploaded, onBack }) {
         headers: { 'X-Telegram-Init-Data': initData },
       });
       if (!res.ok) throw new Error(await res.text());
-      const { checked, removed } = await res.json();
-      setRefreshStatus(`Checked ${checked}, removed ${removed} no longer on Telegram.`);
+      const { checked, removed, imagesCleared } = await res.json();
+      setRefreshStatus(
+        `Checked ${checked}, removed ${removed} no longer on Telegram` +
+          (imagesCleared ? `, cleared ${imagesCleared} broken playlist image${imagesCleared === 1 ? '' : 's'}.` : '.')
+      );
       await onUploaded();
     } catch (err) {
       setRefreshStatus(`Failed: ${err.message}`);

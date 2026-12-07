@@ -24,5 +24,21 @@ exports.handler = async (event) => {
     }
   }
 
-  return { statusCode: 200, body: JSON.stringify({ checked: episodes.length, removed }) };
+  const playlists = await sbFetch('playlists?select=id,image_file_id&image_file_id=not.is.null');
+  let imagesCleared = 0;
+
+  for (const pl of playlists) {
+    const res = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${pl.image_file_id}`);
+    const json = await res.json();
+    if (!json.ok) {
+      await sbFetch(`playlists?id=eq.${pl.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ image_file_id: null }),
+        prefer: 'return=minimal',
+      });
+      imagesCleared++;
+    }
+  }
+
+  return { statusCode: 200, body: JSON.stringify({ checked: episodes.length, removed, imagesCleared }) };
 };

@@ -4,6 +4,7 @@ import { initData } from '../api.js';
 export default function PlaylistGrid({ playlists, onSelect, isAdmin, onImageChanged }) {
   const [openMenuId, setOpenMenuId] = useState(null);
   const [uploadingId, setUploadingId] = useState(null);
+  const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
   const fileInputRef = useRef(null);
   const pendingPlaylistId = useRef(null);
 
@@ -36,12 +37,21 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onImageChan
         body: form,
       });
       if (!res.ok) throw new Error(await res.text());
+      setBrokenImageIds((cur) => {
+        const next = new Set(cur);
+        next.delete(playlistId);
+        return next;
+      });
       await onImageChanged();
     } catch (err) {
       alert(`Image upload failed: ${err.message}`);
     } finally {
       setUploadingId(null);
     }
+  }
+
+  function handleImageError(playlistId) {
+    setBrokenImageIds((cur) => new Set(cur).add(playlistId));
   }
 
   return (
@@ -56,37 +66,43 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onImageChan
         onChange={handleFileSelected}
       />
       <div className="grid">
-        {playlists.map((p) => (
-          <div
-            key={p.id}
-            className="tile"
-            style={p.imageUrl ? { backgroundImage: `url(${p.imageUrl})` } : undefined}
-            onClick={() => onSelect(p)}
-          >
-            {isAdmin && (
-              <div className="tile-menu-wrap">
-                <button type="button" className="tile-menu-btn" onClick={(e) => openMenu(e, p.id)}>
-                  &#8942;
-                </button>
-                {openMenuId === p.id && (
-                  <div className="tile-menu" onClick={(e) => e.stopPropagation()}>
-                    <button type="button" onClick={(e) => triggerChangeImage(e, p.id)}>
-                      {p.imageUrl ? 'Change image' : 'Add image'}
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-            {uploadingId === p.id && <div className="tile-uploading">Uploading…</div>}
-            {!p.imageUrl && <div className="tile-icon">📚</div>}
-            {!p.imageUrl && <div className="tile-title">{p.title}</div>}
-            {!p.imageUrl && (
-              <div className="tile-meta">
-                {p.episodeCount} episode{p.episodeCount === 1 ? '' : 's'}
-              </div>
-            )}
-          </div>
-        ))}
+        {playlists.map((p) => {
+          const hasImage = p.imageUrl && !brokenImageIds.has(p.id);
+          return (
+            <div key={p.id} className="tile" onClick={() => onSelect(p)}>
+              {hasImage && (
+                <img
+                  className="tile-image"
+                  src={p.imageUrl}
+                  alt=""
+                  onError={() => handleImageError(p.id)}
+                />
+              )}
+              {isAdmin && (
+                <div className="tile-menu-wrap">
+                  <button type="button" className="tile-menu-btn" onClick={(e) => openMenu(e, p.id)}>
+                    &#8942;
+                  </button>
+                  {openMenuId === p.id && (
+                    <div className="tile-menu" onClick={(e) => e.stopPropagation()}>
+                      <button type="button" onClick={(e) => triggerChangeImage(e, p.id)}>
+                        {hasImage ? 'Change image' : 'Add image'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+              {uploadingId === p.id && <div className="tile-uploading">Uploading…</div>}
+              {!hasImage && <div className="tile-icon">📚</div>}
+              {!hasImage && <div className="tile-title">{p.title}</div>}
+              {!hasImage && (
+                <div className="tile-meta">
+                  {p.episodeCount} episode{p.episodeCount === 1 ? '' : 's'}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     </section>
   );
