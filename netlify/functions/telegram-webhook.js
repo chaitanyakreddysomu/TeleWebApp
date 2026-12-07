@@ -192,8 +192,10 @@ exports.handler = async (event) => {
 
         // Self-counted, like the Python auto-forward bot's queue: no upfront
         // total to type in, just a running count of what's actually been added.
+        // Unlike that bot, we've got no backlog to lag behind (one channel, no
+        // rate-limit pacing), so "arrived" and "done" are always the same number.
         const count = (session.count || 0) + 1;
-        const progressText = `${count} completed`;
+        const progressText = `Uploading... ${count} completed`;
 
         let progressMessageId = session.progressMessageId;
         if (!progressMessageId) {
