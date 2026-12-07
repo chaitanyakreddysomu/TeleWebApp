@@ -12,3 +12,9 @@ export async function api(path, options = {}) {
   if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
   return res.json();
 }
+
+// <audio> elements can't send custom headers, so the stream endpoint takes
+// Telegram initData as a query param instead of the usual auth header.
+export function streamUrl(episodeId) {
+  return `/api/stream?episodeId=${encodeURIComponent(episodeId)}&auth=${encodeURIComponent(initData)}`;
+}

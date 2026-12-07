@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { api } from './api.js';
+import { User } from 'lucide-react';
+import { api, streamUrl } from './api.js';
 import { useAudioPlayer } from './useAudioPlayer.js';
 import PlaylistGrid from './components/PlaylistGrid.jsx';
 import EpisodeList from './components/EpisodeList.jsx';
@@ -8,6 +9,12 @@ import PlaylistEdit from './components/PlaylistEdit.jsx';
 import Player from './components/Player.jsx';
 import NowPlaying from './components/NowPlaying.jsx';
 import Loader from './components/Loader.jsx';
+import Profile from './components/Profile.jsx';
+import Paywall from './components/Paywall.jsx';
+
+// Ad-unlock is wired end-to-end but has no ad network plugged in yet - flip this
+// on once an Adsgram/Monetag block id is configured.
+const AD_UNLOCK_AVAILABLE = false;
 
 const PLAYBACK_STORAGE_KEY = 'telemini_playback';
 
@@ -19,10 +26,14 @@ export default function App() {
   const [activePlaylist, setActivePlaylist] = useState(null);
   const [episodes, setEpisodes] = useState([]);
   const [episodesLoading, setEpisodesLoading] = useState(false);
+  const [episodesAccess, setEpisodesAccess] = useState(null);
+  const [lockedEpisode, setLockedEpisode] = useState(null);
+  const [buyingPremium, setBuyingPremium] = useState(false);
   const [activeEpisode, setActiveEpisode] = useState(null);
   const [playingPlaylist, setPlayingPlaylist] = useState(null);
   const [playingEpisodes, setPlayingEpisodes] = useState([]);
   const [showAdmin, setShowAdmin] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
   const [editingPlaylist, setEditingPlaylist] = useState(null);
   const [showNowPlaying, setShowNowPlaying] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -36,10 +47,12 @@ export default function App() {
   async function openPlaylist(playlist) {
     setActivePlaylist(playlist);
     setEpisodes([]);
+    setEpisodesAccess(null);
     setEpisodesLoading(true);
     try {
-      const { items } = await api(`/api/episodes?playlistId=${encodeURIComponent(playlist.id)}`);
+      const { items, access } = await api(`/api/episodes?playlistId=${encodeURIComponent(playlist.id)}`);
       setEpisodes(items);
+      setEpisodesAccess(access);
     } finally {
       setEpisodesLoading(false);
     }
@@ -57,6 +70,10 @@ export default function App() {
   }
 
   function playFromQueue(ep) {
+    if (ep.locked) {
+      setLockedEpisode(ep);
+      return;
+    }
     setActiveEpisode(ep);
   }
 
@@ -65,12 +82,54 @@ export default function App() {
     const idx = playingEpisodes.findIndex((e) => e.id === activeEpisode.id);
     if (idx === -1) return;
     const next = playingEpisodes[idx + offset];
-    if (next) setActiveEpisode(next);
+    if (!next) return;
+    if (next.locked) {
+      setLockedEpisode(next);
+      return;
+    }
+    setActiveEpisode(next);
   }
 
   function dismissPlayer() {
     setActiveEpisode(null);
     setShowNowPlaying(false);
+  }
+
+  function handleLockedTap(ep) {
+    setLockedEpisode(ep);
+  }
+
+  async function handleWatchAd() {
+    if (!lockedEpisode) return;
+    try {
+      await api('/api/unlock-ad', { method: 'POST', body: JSON.stringify({ episodeId: lockedEpisode.id }) });
+      const ep = lockedEpisode;
+      setLockedEpisode(null);
+      if (activePlaylist) await openPlaylist(activePlaylist);
+      playEpisode(ep);
+    } catch (err) {
+      alert(`Could not unlock episode: ${err.message}`);
+    }
+  }
+
+  async function handleBuyPremium(planId) {
+    setBuyingPremium(true);
+    try {
+      const { link } = await api('/api/create-invoice', { method: 'POST', body: JSON.stringify({ planId }) });
+      const tg = window.Telegram?.WebApp;
+      if (!tg?.openInvoice) throw new Error('Payments only work inside Telegram');
+      tg.openInvoice(link, async (status) => {
+        setBuyingPremium(false);
+        if (status === 'paid') {
+          setMe(await api('/api/whoami'));
+          if (activePlaylist) await openPlaylist(activePlaylist);
+          setLockedEpisode(null);
+        }
+      });
+    } catch (err) {
+      setBuyingPremium(false);
+      alert(`Could not start purchase: ${err.message}`);
+    }
   }
 
   useEffect(() => {
@@ -110,8 +169,8 @@ export default function App() {
     })();
   }, []);
 
-  const showHeader = !activePlaylist && !editingPlaylist;
-  const streamSrc = activeEpisode ? `/api/stream?episodeId=${encodeURIComponent(activeEpisode.id)}` : null;
+  const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile;
+  const streamSrc = activeEpisode ? streamUrl(activeEpisode.id) : null;
   const resuming = !!resumeInfo && resumeInfo.episodeId === activeEpisode?.id;
   const player = useAudioPlayer(streamSrc, { autoPlay: !resuming });
 
@@ -148,16 +207,25 @@ export default function App() {
                 : me && `Hi, ${me.firstName}${me.isAdmin ? ' · admin' : ''}`}
             </div>
           </div>
-          {me?.isAdmin && !showAdmin && (
-            <button type="button" className="icon-btn" onClick={() => setShowAdmin(true)} aria-label="Admin">
-              +
-            </button>
-          )}
+          <button type="button" className="icon-btn" onClick={() => setShowProfile(true)} aria-label="Profile">
+            <User size={18} />
+          </button>
         </header>
       )}
 
       <main>
-        {showAdmin ? (
+        {showProfile ? (
+          <Profile
+            me={me}
+            onBack={() => setShowProfile(false)}
+            onOpenAdmin={() => {
+              setShowProfile(false);
+              setShowAdmin(true);
+            }}
+            onBuyPremium={handleBuyPremium}
+            buying={buyingPremium}
+          />
+        ) : showAdmin ? (
           <AdminUpload onUploaded={refreshCurrent} onBack={() => setShowAdmin(false)} />
         ) : editingPlaylist ? (
           <PlaylistEdit
@@ -179,6 +247,8 @@ export default function App() {
               onBack={() => setActivePlaylist(null)}
               isAdmin={!!me?.isAdmin}
               onEdit={setEditingPlaylist}
+              access={episodesAccess}
+              onLockedTap={handleLockedTap}
             />
           )
         ) : playlistsLoading ? (
@@ -229,6 +299,15 @@ export default function App() {
           onPlayFromQueue={playFromQueue}
         />
       )}
+
+      <Paywall
+        episode={lockedEpisode}
+        adAvailable={AD_UNLOCK_AVAILABLE}
+        buying={buyingPremium}
+        onWatchAd={handleWatchAd}
+        onBuyPremium={handleBuyPremium}
+        onClose={() => setLockedEpisode(null)}
+      />
     </div>
   );
 }

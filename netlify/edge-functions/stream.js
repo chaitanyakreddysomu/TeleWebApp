@@ -1,13 +1,29 @@
 // Edge Function (Deno runtime): streams audio bytes straight through from Telegram,
 // so there's no response-size cap like standard Netlify Functions have.
+import { verifyInitData, checkEpisodeAccess } from './_shared/access.js';
+
 export default async (request, context) => {
   const url = new URL(request.url);
   const episodeId = url.searchParams.get('episodeId');
+  const auth = url.searchParams.get('auth');
   if (!episodeId) return new Response('episodeId is required', { status: 400 });
 
   const SUPABASE_URL = Netlify.env.get('SUPABASE_URL');
   const SUPABASE_KEY = Netlify.env.get('SUPABASE_SERVICE_ROLE_KEY');
   const BOT_TOKEN = Netlify.env.get('TELEGRAM_BOT_TOKEN');
+
+  // <audio> elements can't send custom headers, so the Telegram initData travels
+  // as a query param here instead of the usual X-Telegram-Init-Data header.
+  const user = await verifyInitData(auth, BOT_TOKEN);
+  if (!user) return new Response('Unauthorized', { status: 401 });
+
+  const allowed = await checkEpisodeAccess({
+    supabaseUrl: SUPABASE_URL,
+    supabaseKey: SUPABASE_KEY,
+    telegramId: String(user.id),
+    episodeId,
+  });
+  if (!allowed) return new Response('Episode locked', { status: 403 });
 
   const sbRes = await fetch(
     `${SUPABASE_URL}/rest/v1/episodes?select=file_id&id=eq.${encodeURIComponent(episodeId)}`,

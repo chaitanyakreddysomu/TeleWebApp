@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, Pencil } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil, Lock } from 'lucide-react';
 
 function fmtDuration(s) {
   if (!s) return '';
@@ -18,7 +18,7 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onBack, activeId, playing, loading, isAdmin, onEdit }) {
+export default function EpisodeList({ playlist, episodes, onPlay, onBack, activeId, playing, loading, isAdmin, onEdit, access, onLockedTap }) {
   return (
     <section className="episodes">
       <div className="episode-topbar">
@@ -56,6 +56,13 @@ export default function EpisodeList({ playlist, episodes, onPlay, onBack, active
         <div className="playlist-header-count">
           {episodes.length} episode{episodes.length === 1 ? '' : 's'}
         </div>
+        {access && (
+          <div className="access-summary">
+            {access.premiumActive
+              ? '✨ Premium active'
+              : `${Math.min(access.unlockedCount, episodes.length)} of ${episodes.length} unlocked`}
+          </div>
+        )}
       </div>
 
       {episodes.length === 0 && <p className="empty">No episodes yet. Check back soon.</p>}
@@ -64,10 +71,16 @@ export default function EpisodeList({ playlist, episodes, onPlay, onBack, active
           const isActive = ep.id === activeId;
           const meta = [fmtDuration(ep.duration_seconds), fmtSize(ep.file_size)].filter(Boolean).join(' · ');
           return (
-            <div key={ep.id} className="card" onClick={() => onPlay(ep)}>
-              <div className={`pill${isActive ? ' active' : ''}`}>
+            <div
+              key={ep.id}
+              className="card"
+              onClick={() => (ep.locked ? onLockedTap(ep) : onPlay(ep))}
+            >
+              <div className={`pill${isActive ? ' active' : ''}${ep.locked ? ' locked' : ''}`}>
                 <div className="pill-icon">
-                  {isActive && loading ? (
+                  {ep.locked ? (
+                    <Lock size={16} />
+                  ) : isActive && loading ? (
                     <span className="dots-loading"><span /><span /><span /></span>
                   ) : isActive && playing ? (
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
@@ -83,7 +96,7 @@ export default function EpisodeList({ playlist, episodes, onPlay, onBack, active
                       {loading ? 'Loading…' : 'Now playing'}
                     </div>
                   ) : (
-                    <div className="pill-performer">{ep.performer || 'Unknown Artist'}</div>
+                    <div className="pill-performer">{ep.locked ? 'Locked' : (ep.performer || 'Unknown Artist')}</div>
                   )}
                   {meta && <div className="pill-meta">{meta}</div>}
                 </div>

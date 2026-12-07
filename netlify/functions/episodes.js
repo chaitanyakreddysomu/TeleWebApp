@@ -1,5 +1,6 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
+const { FREE_EPISODE_LIMIT, getPremiumUntil, isPremiumActive, syncDailyGrant, getAdUnlockedIds } = require('./_lib/access');
 
 // Picks out a leading episode number from the file name (e.g. "Ep 152 - X.m4a" -> 152)
 // so episodes sort in numeric order instead of upload order.
@@ -32,5 +33,32 @@ exports.handler = async (event) => {
   numbered.sort((a, b) => a._n - b._n);
   const items = [...numbered.map(({ _n, ...ep }) => ep), ...unnumbered];
 
-  return { statusCode: 200, body: JSON.stringify({ items }) };
+  const telegramId = String(user.id);
+  const premiumUntil = await getPremiumUntil(telegramId);
+  const premiumActive = isPremiumActive(premiumUntil);
+
+  let unlockedCount = FREE_EPISODE_LIMIT;
+  let adUnlockedIds = new Set();
+  if (!premiumActive) {
+    unlockedCount = await syncDailyGrant(telegramId, playlistId);
+    adUnlockedIds = await getAdUnlockedIds(telegramId, items.map((e) => e.id));
+  }
+
+  const annotated = items.map((ep, i) => ({
+    ...ep,
+    locked: !premiumActive && i >= unlockedCount && !adUnlockedIds.has(ep.id),
+  }));
+
+  return {
+    statusCode: 200,
+    body: JSON.stringify({
+      items: annotated,
+      access: {
+        premiumActive,
+        premiumUntil: premiumUntil ? premiumUntil.toISOString() : null,
+        unlockedCount,
+        freeLimit: FREE_EPISODE_LIMIT,
+      },
+    }),
+  };
 };

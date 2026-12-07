@@ -26,7 +26,33 @@ create table if not exists episodes (
 
 create index if not exists episodes_playlist_id_idx on episodes (playlist_id, sort_order);
 
+-- Access control: free tier (first N episodes) + 1 extra unlock/day per series,
+-- ad-based single-episode unlocks, and paid premium (unlimited, time-boxed).
+create table if not exists app_users (
+  telegram_id text primary key,
+  premium_until timestamptz,
+  created_at timestamptz default now()
+);
+
+create table if not exists playlist_progress (
+  telegram_id text not null,
+  playlist_id uuid not null references playlists(id) on delete cascade,
+  unlocked_count integer not null default 20,
+  last_unlock_date date,
+  primary key (telegram_id, playlist_id)
+);
+
+create table if not exists episode_ad_unlocks (
+  telegram_id text not null,
+  episode_id uuid not null references episodes(id) on delete cascade,
+  unlocked_at timestamptz default now(),
+  primary key (telegram_id, episode_id)
+);
+
 -- Functions use the Supabase service role key and bypass RLS.
 -- Leave RLS enabled with no public policies so the anon key (never used here) grants no access.
 alter table playlists enable row level security;
 alter table episodes enable row level security;
+alter table app_users enable row level security;
+alter table playlist_progress enable row level security;
+alter table episode_ad_unlocks enable row level security;
