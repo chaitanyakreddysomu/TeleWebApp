@@ -2,6 +2,13 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, Crown } from 'lucide-react';
 import { api } from '../api.js';
 
+function formatDate(iso) {
+  const d = new Date(iso);
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = d.toLocaleString('en-US', { month: 'short' });
+  return `${day} - ${month} - ${d.getFullYear()}`;
+}
+
 export default function AdminPremiumUsers({ onBack }) {
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
@@ -40,7 +47,7 @@ export default function AdminPremiumUsers({ onBack }) {
               </div>
               <div className="premium-user-meta">
                 <div className="premium-user-plan">{u.last_plan_days ?? '?'} day plan</div>
-                <div className="premium-user-until">until {new Date(u.premium_until).toLocaleDateString()}</div>
+                <div className="premium-user-until">Expire on: {formatDate(u.premium_until)}</div>
               </div>
             </div>
           );
