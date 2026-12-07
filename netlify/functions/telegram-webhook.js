@@ -166,17 +166,6 @@ exports.handler = async (event) => {
         return { statusCode: 200, body: 'playlist created' };
       }
 
-      // Saying how many episodes are coming is optional - typing a number here
-      // just sets the "N/total" denominator; sending audio works immediately
-      // either way (first audio starts the progress message).
-      if ((session?.awaiting === 'count' || session?.awaiting === 'audio') && text && /^\d+$/.test(text)) {
-        const total = parseInt(text, 10);
-        if (total > 0) {
-          setEpisodeSession(fromId, { ...session, awaiting: 'audio', total });
-          return { statusCode: 200, body: 'count set' };
-        }
-      }
-
       const audio = message.audio || message.voice;
       if ((session?.awaiting === 'count' || session?.awaiting === 'audio') && audio) {
         // Push a copy into the private channel too, same as posting there directly.
@@ -201,8 +190,10 @@ exports.handler = async (event) => {
           }),
         });
 
+        // Self-counted, like the Python auto-forward bot's queue: no upfront
+        // total to type in, just a running count of what's actually been added.
         const count = (session.count || 0) + 1;
-        const progressText = session.total ? `${count}/${session.total} completed` : `${count} completed`;
+        const progressText = `${count} completed`;
 
         let progressMessageId = session.progressMessageId;
         if (!progressMessageId) {
@@ -269,7 +260,7 @@ exports.handler = async (event) => {
       await callBot('editMessageText', {
         chat_id: cb.message.chat.id,
         message_id: cb.message.message_id,
-        text: `Selected "${playlist.title}". Optionally send a number for the total, or just start sending audio files.`,
+        text: `Selected "${playlist.title}". Start sending audio files.`,
       });
       return { statusCode: 200, body: 'playlist picked' };
     }
