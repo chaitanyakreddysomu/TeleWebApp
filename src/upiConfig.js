@@ -1,6 +1,6 @@
 // Fill these in to turn on the "Pay via UPI" option - until UPI_ID is set,
 // that option stays hidden (see Paywall.jsx / Profile.jsx).
-export const UPI_ID = ''; // e.g. 'yourname@upi'
+export const UPI_ID = 'chaitanyakreddysomu@oksbi';
 export const UPI_PAYEE_NAME = 'Audio Stories';
 
 // Must match netlify/functions/upi-claim.js's UPI_PLANS.
