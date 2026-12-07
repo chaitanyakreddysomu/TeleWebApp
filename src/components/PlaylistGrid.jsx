@@ -80,9 +80,11 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onImageChan
             {uploadingId === p.id && <div className="tile-uploading">Uploading…</div>}
             {!p.imageUrl && <div className="tile-icon">📚</div>}
             {!p.imageUrl && <div className="tile-title">{p.title}</div>}
-            <div className={`tile-meta${p.imageUrl ? ' tile-meta-overlay' : ''}`}>
-              {p.episodeCount} episode{p.episodeCount === 1 ? '' : 's'}
-            </div>
+            {!p.imageUrl && (
+              <div className="tile-meta">
+                {p.episodeCount} episode{p.episodeCount === 1 ? '' : 's'}
+              </div>
+            )}
           </div>
         ))}
       </div>
