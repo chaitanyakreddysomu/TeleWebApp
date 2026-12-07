@@ -222,7 +222,7 @@ export default function App() {
         <header>
           <img src="/logo.jpg" alt="" className="logo" />
           <div className="header-text">
-            <h1>Audio Stories</h1>
+            <h1>Telugu Podcast</h1>
             <div className="muted">
               {authError || (me && `Hi, ${me.firstName}${me.isAdmin ? ' · admin' : ''}`)}
             </div>
