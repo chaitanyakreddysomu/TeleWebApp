@@ -38,6 +38,10 @@ function setEpisodeSession(telegramId, data) {
   episodeSessions.set(telegramId, { ...data, lastActive: Date.now() });
 }
 
+function clearEpisodeSession(telegramId) {
+  episodeSessions.delete(telegramId);
+}
+
 exports.handler = async (event) => {
   const update = JSON.parse(event.body || '{}');
 
@@ -55,9 +59,13 @@ exports.handler = async (event) => {
     return { statusCode: 200, body: 'premium granted' };
   }
 
-  // Admin's /episodes flow: /episodes -> tap a playlist button -> forward/send
-  // audio files -> each one is copied into the private channel (same backup
-  // behaviour as posting there directly) and saved against that playlist.
+  // Admin's two bot-driven flows:
+  //  /add      -> fill in a few lines of text -> new playlist created
+  //  /episodes -> pick a playlist -> say how many files are coming -> forward/
+  //               send them; each one is copied into the private channel (same
+  //               backup behaviour as posting there directly) and saved against
+  //               that playlist, with one running "N/total completed" message
+  //               instead of a reply per file.
   const message = update.message;
   if (message && !message.successful_payment && message.chat.type === 'private') {
     const fromId = String(message.from.id);
@@ -65,10 +73,33 @@ exports.handler = async (event) => {
       const chatId = message.chat.id;
       const text = (message.text || '').trim();
 
+      if (text === '/start') {
+        await callBot('sendMessage', {
+          chat_id: chatId,
+          text: ['Admin commands:', '/add - create a new playlist', '/episodes - upload episodes to a playlist'].join('\n'),
+        });
+        return { statusCode: 200, body: 'start' };
+      }
+
+      if (text === '/add') {
+        setEpisodeSession(fromId, { awaiting: 'playlist_create' });
+        await callBot('sendMessage', {
+          chat_id: chatId,
+          text: [
+            'Send the new playlist details in this format:',
+            '',
+            'Title: <required>',
+            'Genre: <optional>',
+            'Status: running or completed (optional, default running)',
+          ].join('\n'),
+        });
+        return { statusCode: 200, body: 'add prompt' };
+      }
+
       if (text === '/episodes') {
         const playlists = await sbFetch('playlists?select=id,title&order=title.asc');
         if (playlists.length === 0) {
-          await callBot('sendMessage', { chat_id: chatId, text: 'No playlists yet.' });
+          await callBot('sendMessage', { chat_id: chatId, text: 'No playlists yet. Use /add to create one.' });
           return { statusCode: 200, body: 'no playlists' };
         }
         await callBot('sendMessage', {
@@ -81,14 +112,55 @@ exports.handler = async (event) => {
         return { statusCode: 200, body: 'playlist menu' };
       }
 
-      const audio = message.audio || message.voice;
-      if (audio) {
-        const session = getEpisodeSession(fromId);
-        if (!session) {
-          await callBot('sendMessage', { chat_id: chatId, text: 'Send /episodes first and pick a playlist.' });
-          return { statusCode: 200, body: 'no playlist selected' };
-        }
+      const session = getEpisodeSession(fromId);
 
+      if (session?.awaiting === 'playlist_create' && text) {
+        const titleMatch = text.match(/^\s*title\s*:\s*(.+)$/im);
+        const title = titleMatch?.[1]?.trim();
+        if (!title) {
+          await callBot('sendMessage', { chat_id: chatId, text: 'Missing Title - send it again with a "Title: ..." line.' });
+          return { statusCode: 200, body: 'missing title' };
+        }
+        const genreMatch = text.match(/^\s*genre\s*:\s*(.+)$/im);
+        const statusMatch = text.match(/^\s*status\s*:\s*(running|completed)\s*$/im);
+
+        const [created] = await sbFetch('playlists', {
+          method: 'POST',
+          body: JSON.stringify({
+            title,
+            genre: genreMatch?.[1]?.trim() || null,
+            status: statusMatch?.[1]?.toLowerCase() || 'running',
+          }),
+        });
+        clearEpisodeSession(fromId);
+        await callBot('sendMessage', {
+          chat_id: chatId,
+          text: `✅ Playlist "${created.title}" created. Use /episodes to upload audio to it.`,
+        });
+        return { statusCode: 200, body: 'playlist created' };
+      }
+
+      if (session?.awaiting === 'count' && text) {
+        const total = parseInt(text, 10);
+        if (!Number.isFinite(total) || total <= 0) {
+          await callBot('sendMessage', { chat_id: chatId, text: 'Send a valid number of episodes.' });
+          return { statusCode: 200, body: 'invalid count' };
+        }
+        const sent = await callBot('sendMessage', { chat_id: chatId, text: `0/${total} completed` });
+        const sentJson = await sent.json();
+        setEpisodeSession(fromId, {
+          awaiting: 'audio',
+          playlistId: session.playlistId,
+          playlistTitle: session.playlistTitle,
+          total,
+          count: 0,
+          progressMessageId: sentJson.result.message_id,
+        });
+        return { statusCode: 200, body: 'count set' };
+      }
+
+      const audio = message.audio || message.voice;
+      if (session?.awaiting === 'audio' && audio) {
         // Push a copy into the private channel too, same as posting there directly.
         await callBot('copyMessage', {
           chat_id: process.env.TELEGRAM_CHANNEL_ID,
@@ -111,8 +183,19 @@ exports.handler = async (event) => {
           }),
         });
 
-        await callBot('sendMessage', { chat_id: chatId, text: `✅ Added to "${session.playlistTitle}"` });
+        const count = session.count + 1;
+        setEpisodeSession(fromId, { ...session, count });
+        await callBot('editMessageText', {
+          chat_id: chatId,
+          message_id: session.progressMessageId,
+          text: `${count}/${session.total} completed`,
+        });
         return { statusCode: 200, body: 'episode added' };
+      }
+
+      if (audio) {
+        await callBot('sendMessage', { chat_id: chatId, text: 'Send /episodes first and pick a playlist.' });
+        return { statusCode: 200, body: 'no playlist selected' };
       }
 
       return { statusCode: 200, body: 'ignored' };
@@ -137,12 +220,16 @@ exports.handler = async (event) => {
         await callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Playlist not found' });
         return { statusCode: 200, body: 'playlist not found' };
       }
-      setEpisodeSession(String(cb.from.id), { playlistId: playlist.id, playlistTitle: playlist.title });
+      setEpisodeSession(String(cb.from.id), {
+        awaiting: 'count',
+        playlistId: playlist.id,
+        playlistTitle: playlist.title,
+      });
       await callBot('answerCallbackQuery', { callback_query_id: cb.id });
       await callBot('editMessageText', {
         chat_id: cb.message.chat.id,
         message_id: cb.message.message_id,
-        text: `Send "${playlist.title}" episodes now (forward or send the audio files).`,
+        text: `Selected "${playlist.title}". How many episodes will you send?`,
       });
       return { statusCode: 200, body: 'playlist picked' };
     }
