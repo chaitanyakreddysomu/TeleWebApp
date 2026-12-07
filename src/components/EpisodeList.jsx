@@ -32,17 +32,21 @@ function stripExtension(name) {
 export default function EpisodeList({ playlist, episodes, onPlay, onBack, activeId, playing, loading, isAdmin, onEdit, access, onLockedTap }) {
   const [range, setRange] = useState(null); // null = show all
 
-  const numbers = episodes.map((ep) => episodeNumber(ep.file_name)).filter((n) => n !== null);
-  const maxNumber = numbers.length ? Math.max(...numbers) : 0;
+  // Episodes already come back in play order (numbered-by-filename first, then
+  // upload order for anything unnumbered - see episodes.js). Bot-uploaded audio
+  // often has no number in its file name at all, so fall back to position in
+  // that order - every playlist still gets pills, not just ones named "Ep 12...".
+  const effectiveNumbers = episodes.map((ep, i) => episodeNumber(ep.file_name) ?? i + 1);
+  const maxNumber = effectiveNumbers.length ? Math.max(...effectiveNumbers) : 0;
   const ranges = [];
   for (let start = 1; start <= maxNumber; start += RANGE_SIZE) {
     ranges.push([start, Math.min(start + RANGE_SIZE - 1, maxNumber)]);
   }
 
   const visibleEpisodes = range
-    ? episodes.filter((ep) => {
-        const n = episodeNumber(ep.file_name);
-        return n !== null && n >= range[0] && n <= range[1];
+    ? episodes.filter((_ep, i) => {
+        const n = effectiveNumbers[i];
+        return n >= range[0] && n <= range[1];
       })
     : episodes;
 
