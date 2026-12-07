@@ -52,6 +52,10 @@ export default function App() {
     setPlayingEpisodes(episodes);
   }
 
+  function playFromQueue(ep) {
+    setActiveEpisode(ep);
+  }
+
   function playAtOffset(offset) {
     if (!activeEpisode || playingEpisodes.length === 0) return;
     const idx = playingEpisodes.findIndex((e) => e.id === activeEpisode.id);
@@ -171,6 +175,11 @@ export default function App() {
           onNext={() => playAtOffset(1)}
           onPrev={() => playAtOffset(-1)}
           onClose={() => setShowNowPlaying(false)}
+          upNext={playingEpisodes.slice(
+            playingEpisodes.findIndex((e) => e.id === activeEpisode.id) + 1,
+            playingEpisodes.findIndex((e) => e.id === activeEpisode.id) + 3
+          )}
+          onPlayFromQueue={playFromQueue}
         />
       )}
     </div>

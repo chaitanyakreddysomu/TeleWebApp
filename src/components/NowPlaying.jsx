@@ -31,6 +31,8 @@ export default function NowPlaying({
   onNext,
   onPrev,
   onClose,
+  upNext,
+  onPlayFromQueue,
 }) {
   const pct = duration ? (progress / duration) * 100 : 0;
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
@@ -115,6 +117,20 @@ export default function NowPlaying({
           )}
         </div>
       </div>
+
+      {upNext && upNext.length > 0 && (
+        <div className="up-next">
+          <div className="up-next-heading">Up next</div>
+          {upNext.map((ep) => (
+            <div key={ep.id} className="up-next-item" onClick={() => onPlayFromQueue(ep)}>
+              <div className="up-next-icon">
+                <Play size={14} />
+              </div>
+              <div className="up-next-title">{stripExtension(ep.file_name) || ep.title || 'Untitled'}</div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
