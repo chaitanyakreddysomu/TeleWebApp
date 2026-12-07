@@ -112,11 +112,13 @@ exports.handler = async (event) => {
           }),
         });
         clearSession(fromId);
-        // Reply with the same audio (reusing its file_id costs no re-upload) so
-        // the admin can see exactly which file just got tagged with which author.
+        // Reply with the same audio (reusing its file_id costs no re-upload),
+        // dropping whatever caption it came in with and replacing it with just
+        // the author name, so the admin can see at a glance what got tagged.
         await callBot(message.voice ? 'sendVoice' : 'sendAudio', {
           chat_id: chatId,
           [message.voice ? 'voice' : 'audio']: audio.file_id,
+          caption: authorName,
         });
         return { statusCode: 200, body: 'episode added' };
       }
