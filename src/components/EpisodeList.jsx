@@ -26,7 +26,15 @@ export default function EpisodeList({ playlist, episodes, onPlay, onBack, active
       </button>
 
       <div className="playlist-header">
-        {playlist.imageUrl && <img className="playlist-cover" src={playlist.imageUrl} alt="" />}
+        {playlist.imageUrl && (
+          <img
+            className="playlist-cover"
+            src={playlist.imageUrl}
+            alt=""
+            draggable={false}
+            onContextMenu={(e) => e.preventDefault()}
+          />
+        )}
         <h2 className="playlist-header-title">{playlist.title}</h2>
         {playlist.status === 'completed' ? (
           <div className="playlist-status playlist-status-completed">

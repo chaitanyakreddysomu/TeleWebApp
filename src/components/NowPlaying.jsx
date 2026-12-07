@@ -50,7 +50,7 @@ export default function NowPlaying({
 
       <div className="now-playing-art">
         {playlist?.imageUrl ? (
-          <img src={playlist.imageUrl} alt="" />
+          <img src={playlist.imageUrl} alt="" draggable={false} onContextMenu={(e) => e.preventDefault()} />
         ) : (
           <div className="now-playing-art-fallback">🎧</div>
         )}

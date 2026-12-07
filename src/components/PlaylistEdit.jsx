@@ -53,7 +53,15 @@ export default function PlaylistEdit({ playlist, onSaved, onBack }) {
         <label>
           Cover image
           <div className="edit-image-row">
-            {preview ? <img className="edit-image-preview" src={preview} alt="" /> : (
+            {preview ? (
+              <img
+                className="edit-image-preview"
+                src={preview}
+                alt=""
+                draggable={false}
+                onContextMenu={(e) => e.preventDefault()}
+              />
+            ) : (
               <div className="edit-image-preview edit-image-placeholder">📚</div>
             )}
             <input type="file" accept="image/*" onChange={handleFileChange} />

@@ -33,6 +33,15 @@ button, .tile, .card, .pill, a {
   -webkit-touch-callout: none;
 }
 
+img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  user-drag: none;
+  pointer-events: auto;
+}
+
 #app {
   max-width: 480px;
   margin: 0 auto;

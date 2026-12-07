@@ -33,6 +33,8 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onEdit }) {
                   className="tile-image"
                   src={p.imageUrl}
                   alt=""
+                  draggable={false}
+                  onContextMenu={(e) => e.preventDefault()}
                   onError={() => handleImageError(p.id)}
                 />
               )}
