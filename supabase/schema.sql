@@ -54,6 +54,16 @@ create table if not exists episode_ad_unlocks (
   primary key (telegram_id, episode_id)
 );
 
+-- Remembers the admin's last-picked /episodes playlist, so a new batch forwarded
+-- after a cold start (in-memory session lost) keeps going to the same playlist
+-- instead of demanding /episodes again.
+create table if not exists bot_admin_state (
+  telegram_id text primary key,
+  last_playlist_id uuid,
+  last_playlist_title text,
+  updated_at timestamptz default now()
+);
+
 -- Manual UPI payment claims: user says "I've paid", admin approves/rejects from
 -- Telegram (no payment gateway webhook exists for UPI, so this is honor-system +
 -- manual confirmation).
@@ -76,3 +86,4 @@ alter table app_users enable row level security;
 alter table playlist_progress enable row level security;
 alter table episode_ad_unlocks enable row level security;
 alter table payment_claims enable row level security;
+alter table bot_admin_state enable row level security;

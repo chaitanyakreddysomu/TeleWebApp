@@ -1,4 +1,15 @@
+import { useState } from 'react';
 import { ArrowLeft, CheckCircle2, Pencil, Lock } from 'lucide-react';
+
+// Same leading-number extraction episodes.js uses to sort/rank episodes, so
+// the range pills line up with what the server already treats as the order.
+function episodeNumber(fileName) {
+  if (!fileName) return null;
+  const match = fileName.match(/(\d+)/);
+  return match ? parseInt(match[1], 10) : null;
+}
+
+const RANGE_SIZE = 100;
 
 function fmtDuration(s) {
   if (!s) return '';
@@ -19,6 +30,22 @@ function stripExtension(name) {
 }
 
 export default function EpisodeList({ playlist, episodes, onPlay, onBack, activeId, playing, loading, isAdmin, onEdit, access, onLockedTap }) {
+  const [range, setRange] = useState(null); // null = show all
+
+  const numbers = episodes.map((ep) => episodeNumber(ep.file_name)).filter((n) => n !== null);
+  const maxNumber = numbers.length ? Math.max(...numbers) : 0;
+  const ranges = [];
+  for (let start = 1; start <= maxNumber; start += RANGE_SIZE) {
+    ranges.push([start, Math.min(start + RANGE_SIZE - 1, maxNumber)]);
+  }
+
+  const visibleEpisodes = range
+    ? episodes.filter((ep) => {
+        const n = episodeNumber(ep.file_name);
+        return n !== null && n >= range[0] && n <= range[1];
+      })
+    : episodes;
+
   return (
     <section className="episodes">
       <div className="episode-topbar">
@@ -65,9 +92,28 @@ export default function EpisodeList({ playlist, episodes, onPlay, onBack, active
         )}
       </div>
 
+      {ranges.length > 1 && (
+        <div className="genre-pills">
+          <button type="button" className={`genre-pill-btn${!range ? ' active' : ''}`} onClick={() => setRange(null)}>
+            All
+          </button>
+          {ranges.map(([start, end]) => (
+            <button
+              type="button"
+              key={start}
+              className={`genre-pill-btn${range?.[0] === start ? ' active' : ''}`}
+              onClick={() => setRange([start, end])}
+            >
+              {start}-{end}
+            </button>
+          ))}
+        </div>
+      )}
+
       {episodes.length === 0 && <p className="empty">No episodes yet. Check back soon.</p>}
+      {episodes.length > 0 && visibleEpisodes.length === 0 && <p className="empty">No episodes in this range.</p>}
       <div className="list">
-        {episodes.map((ep) => {
+        {visibleEpisodes.map((ep) => {
           const isActive = ep.id === activeId;
           const meta = [fmtDuration(ep.duration_seconds), fmtSize(ep.file_size)].filter(Boolean).join(' · ');
           return (
