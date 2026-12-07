@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { Search, CheckCircle2 } from 'lucide-react';
 
 export default function PlaylistGrid({ playlists, onSelect }) {
   const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
@@ -81,11 +81,14 @@ export default function PlaylistGrid({ playlists, onSelect }) {
               {!hasImage && <div className="tile-icon">📚</div>}
               {!hasImage && <div className="tile-title">{p.title}</div>}
 
-              <div className="tile-count-badge">{p.episodeCount}</div>
-
-              {p.status === 'completed' && (
-                <div className="tile-completed-pill">Completed</div>
-              )}
+              <div className="tile-badges">
+                {p.status === 'completed' && (
+                  <div className="tile-completed-badge" aria-label="Completed">
+                    <CheckCircle2 size={15} color="#15803d" />
+                  </div>
+                )}
+                <div className="tile-count-badge">{p.episodeCount}</div>
+              </div>
             </div>
           );
         })}
