@@ -18,32 +18,6 @@ function formatDate(d) {
   return `${day} - ${month} - ${d.getUTCFullYear()}`;
 }
 
-// Tracks the admin's /artist conversation step by step. Kept in memory only
-// (no DB table) - this only needs to survive a few seconds between messages,
-// and a warm function instance holds onto it fine; if it's ever lost (cold
-// start) or just stale, the 1h TTL below makes that look the same as timing
-// out, so the admin gets a clear "start over" prompt either way.
-const sessions = new Map();
-const SESSION_TTL_MS = 60 * 60 * 1000;
-
-function getSession(telegramId) {
-  const s = sessions.get(telegramId);
-  if (!s) return null;
-  if (Date.now() - s.lastActive > SESSION_TTL_MS) {
-    sessions.delete(telegramId);
-    return null;
-  }
-  return s;
-}
-
-function setSession(telegramId, { awaiting, authorName }) {
-  sessions.set(telegramId, { awaiting, authorName, lastActive: Date.now() });
-}
-
-function clearSession(telegramId) {
-  sessions.delete(telegramId);
-}
-
 exports.handler = async (event) => {
   const update = JSON.parse(event.body || '{}');
 
@@ -59,84 +33,6 @@ exports.handler = async (event) => {
     const { telegramId, days } = JSON.parse(payment.invoice_payload || '{}');
     if (telegramId && days) await grantPremiumDays(telegramId, days);
     return { statusCode: 200, body: 'premium granted' };
-  }
-
-  // Admin's private /artist conversation: /artist -> send artist name -> send
-  // audio -> episode saved under that artist. Only the configured admin gets this;
-  // everyone else's private messages are ignored (channel posting still works too).
-  const message = update.message;
-  if (message && !message.successful_payment && message.chat.type === 'private') {
-    const fromId = String(message.from.id);
-    if (fromId === String(process.env.ADMIN_TELEGRAM_ID)) {
-      const chatId = message.chat.id;
-      const text = (message.text || '').trim();
-
-      if (text === '/start') {
-        await callBot('sendMessage', {
-          chat_id: chatId,
-          text: 'Welcome! Use /artist to add a new episode: send the artist/series name first, then send the audio file.',
-        });
-        return { statusCode: 200, body: 'start' };
-      }
-
-      if (text === '/artist') {
-        setSession(fromId, { awaiting: 'author_name', authorName: null });
-        await callBot('sendMessage', { chat_id: chatId, text: 'Send the artist/series name.' });
-        return { statusCode: 200, body: 'artist prompt' };
-      }
-
-      const session = getSession(fromId);
-      const audio = message.audio || message.voice;
-
-      if (session?.awaiting === 'author_name' && text) {
-        setSession(fromId, { awaiting: 'audio', authorName: text });
-        await callBot('sendMessage', { chat_id: chatId, text: `Saved artist "${text}". Now send the audio file.` });
-        return { statusCode: 200, body: 'artist saved' };
-      }
-
-      if (session?.awaiting === 'audio' && audio) {
-        const authorName = session.authorName;
-        const title = (message.caption || '').trim() || null;
-        const playlistId = await resolvePlaylistId(authorName, title);
-        await sbFetch('episodes', {
-          method: 'POST',
-          body: JSON.stringify({
-            playlist_id: playlistId,
-            title,
-            performer: authorName,
-            file_name: audio.file_name || null,
-            file_id: audio.file_id,
-            file_size: audio.file_size || null,
-            duration_seconds: audio.duration || null,
-            source: 'bot_upload',
-          }),
-        });
-        clearSession(fromId);
-        // Reply with the same audio (reusing its file_id costs no re-upload). For
-        // sendAudio, "performer" is Telegram's actual artist tag shown in the
-        // player UI (e.g. replacing a file's "Unknown Artist") - not the caption,
-        // which we leave empty. Voice messages have no artist tag to set.
-        if (message.voice) {
-          await callBot('sendVoice', { chat_id: chatId, voice: audio.file_id });
-        } else {
-          await callBot('sendAudio', { chat_id: chatId, audio: audio.file_id, performer: authorName });
-        }
-        return { statusCode: 200, body: 'episode added' };
-      }
-
-      // No (or expired) session but they sent something expecting one to still
-      // be running - 1h of inactivity (or a cold start) looks the same from
-      // here, so just ask them to kick the flow off again.
-      if (!session && (text || audio) && text !== '/start') {
-        await callBot('sendMessage', {
-          chat_id: chatId,
-          text: 'That session timed out. Send /artist to start again.',
-        });
-        return { statusCode: 200, body: 'session expired' };
-      }
-
-      return { statusCode: 200, body: 'ignored: no pending flow' };
-    }
   }
 
   // Admin tapping "Approve"/"Reject" on a UPI payment-claim message.
