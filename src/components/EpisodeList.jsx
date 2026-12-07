@@ -18,7 +18,7 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onBack, activeId, playing }) {
+export default function EpisodeList({ playlist, episodes, onPlay, onBack, activeId, playing, loading }) {
   return (
     <section className="episodes">
       <button type="button" className="round-btn" onClick={onBack} aria-label="Back to series">
@@ -42,7 +42,9 @@ export default function EpisodeList({ playlist, episodes, onPlay, onBack, active
             <div key={ep.id} className="card" onClick={() => onPlay(ep)}>
               <div className={`pill${isActive ? ' active' : ''}`}>
                 <div className="pill-icon">
-                  {isActive && playing ? (
+                  {isActive && loading ? (
+                    <span className="dots-loading"><span /><span /><span /></span>
+                  ) : isActive && playing ? (
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
                   ) : (
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7 5v14l12-7z" /></svg>
@@ -51,8 +53,13 @@ export default function EpisodeList({ playlist, episodes, onPlay, onBack, active
                 <div className="pill-body">
                   {/* top line: audio file name, extension stripped */}
                   {ep.file_name && <div className="pill-title">{stripExtension(ep.file_name)}</div>}
-                  {/* author/artist */}
-                  <div className="pill-performer">{ep.performer || 'Unknown Artist'}</div>
+                  {isActive ? (
+                    <div className="pill-performer pill-now-playing">
+                      {loading ? 'Loading…' : 'Now playing'}
+                    </div>
+                  ) : (
+                    <div className="pill-performer">{ep.performer || 'Unknown Artist'}</div>
+                  )}
                   {meta && <div className="pill-meta">{meta}</div>}
                 </div>
               </div>

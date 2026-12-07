@@ -1,4 +1,4 @@
-import { ArrowLeft, Pause, Play } from 'lucide-react';
+import { ArrowLeft, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 
 function fmt(s) {
   if (!isFinite(s) || s < 0) return '0:00';
@@ -12,7 +12,23 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
-export default function NowPlaying({ episode, playlist, playing, progress, duration, toggle, seek, onClose }) {
+export default function NowPlaying({
+  episode,
+  playlist,
+  playing,
+  loading,
+  progress,
+  duration,
+  speed,
+  toggle,
+  seek,
+  cycleSpeed,
+  hasNext,
+  hasPrev,
+  onNext,
+  onPrev,
+  onClose,
+}) {
   const pct = duration ? (progress / duration) * 100 : 0;
 
   return (
@@ -48,9 +64,29 @@ export default function NowPlaying({ episode, playlist, playing, progress, durat
         <span className="player-time">{fmt(duration)}</span>
       </div>
 
-      <button type="button" className="now-playing-play" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>
-        {playing ? <Pause size={28} /> : <Play size={28} />}
-      </button>
+      <div className="now-playing-controls">
+        <button type="button" className="speed-btn" onClick={cycleSpeed}>{speed}x</button>
+
+        <button type="button" className="skip-btn" onClick={onPrev} disabled={!hasPrev} aria-label="Previous">
+          <SkipBack size={24} />
+        </button>
+
+        <button type="button" className="now-playing-play" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>
+          {loading ? (
+            <span className="dots-loading dots-loading-light"><span /><span /><span /></span>
+          ) : playing ? (
+            <Pause size={28} />
+          ) : (
+            <Play size={28} />
+          )}
+        </button>
+
+        <button type="button" className="skip-btn" onClick={onNext} disabled={!hasNext} aria-label="Next">
+          <SkipForward size={24} />
+        </button>
+
+        <div className="speed-btn-spacer" />
+      </div>
     </div>
   );
 }

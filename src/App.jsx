@@ -18,6 +18,7 @@ export default function App() {
   const [episodesLoading, setEpisodesLoading] = useState(false);
   const [activeEpisode, setActiveEpisode] = useState(null);
   const [playingPlaylist, setPlayingPlaylist] = useState(null);
+  const [playingEpisodes, setPlayingEpisodes] = useState([]);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showNowPlaying, setShowNowPlaying] = useState(false);
 
@@ -46,6 +47,20 @@ export default function App() {
   function playEpisode(ep) {
     setActiveEpisode(ep);
     setPlayingPlaylist(activePlaylist);
+    setPlayingEpisodes(episodes);
+  }
+
+  function playAtOffset(offset) {
+    if (!activeEpisode || playingEpisodes.length === 0) return;
+    const idx = playingEpisodes.findIndex((e) => e.id === activeEpisode.id);
+    if (idx === -1) return;
+    const next = playingEpisodes[idx + offset];
+    if (next) setActiveEpisode(next);
+  }
+
+  function dismissPlayer() {
+    setActiveEpisode(null);
+    setShowNowPlaying(false);
   }
 
   useEffect(() => {
@@ -99,7 +114,8 @@ export default function App() {
               playlist={activePlaylist}
               episodes={episodes}
               activeId={activeEpisode?.id}
-              playing={!!activeEpisode}
+              playing={player.playing}
+              loading={player.loading}
               onPlay={playEpisode}
               onBack={() => setActivePlaylist(null)}
             />
@@ -121,11 +137,13 @@ export default function App() {
       <Player
         episode={activeEpisode}
         playing={player.playing}
+        loading={player.loading}
         progress={player.progress}
         duration={player.duration}
         toggle={player.toggle}
         seek={player.seek}
         onOpenFull={() => setShowNowPlaying(true)}
+        onDismiss={dismissPlayer}
       />
 
       {showNowPlaying && activeEpisode && (
@@ -133,10 +151,17 @@ export default function App() {
           episode={activeEpisode}
           playlist={playingPlaylist}
           playing={player.playing}
+          loading={player.loading}
           progress={player.progress}
           duration={player.duration}
+          speed={player.speed}
           toggle={player.toggle}
           seek={player.seek}
+          cycleSpeed={player.cycleSpeed}
+          hasNext={playingEpisodes.findIndex((e) => e.id === activeEpisode.id) < playingEpisodes.length - 1}
+          hasPrev={playingEpisodes.findIndex((e) => e.id === activeEpisode.id) > 0}
+          onNext={() => playAtOffset(1)}
+          onPrev={() => playAtOffset(-1)}
           onClose={() => setShowNowPlaying(false)}
         />
       )}
