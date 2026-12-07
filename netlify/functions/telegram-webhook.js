@@ -18,31 +18,30 @@ function formatDate(d) {
   return `${day} - ${month} - ${d.getUTCFullYear()}`;
 }
 
-// Tracks the admin's /author conversation step by step (webhook calls are
-// stateless, so this has to live in the DB between messages).
-async function getSession(telegramId) {
-  const rows = await sbFetch(`bot_sessions?select=awaiting,author_name&telegram_id=eq.${encodeURIComponent(telegramId)}`);
-  return rows[0] || null;
+// Tracks the admin's /author conversation step by step. Kept in memory only
+// (no DB table) - this only needs to survive a few seconds between messages,
+// and a warm function instance holds onto it fine; if it's ever lost (cold
+// start) or just stale, the 1h TTL below makes that look the same as timing
+// out, so the admin gets a clear "start over" prompt either way.
+const sessions = new Map();
+const SESSION_TTL_MS = 60 * 60 * 1000;
+
+function getSession(telegramId) {
+  const s = sessions.get(telegramId);
+  if (!s) return null;
+  if (Date.now() - s.lastActive > SESSION_TTL_MS) {
+    sessions.delete(telegramId);
+    return null;
+  }
+  return s;
 }
 
-async function setSession(telegramId, { awaiting, authorName }) {
-  await sbFetch('bot_sessions?on_conflict=telegram_id', {
-    method: 'POST',
-    body: JSON.stringify({
-      telegram_id: telegramId,
-      awaiting,
-      author_name: authorName ?? null,
-      updated_at: new Date().toISOString(),
-    }),
-    prefer: 'resolution=merge-duplicates,return=minimal',
-  });
+function setSession(telegramId, { awaiting, authorName }) {
+  sessions.set(telegramId, { awaiting, authorName, lastActive: Date.now() });
 }
 
-async function clearSession(telegramId) {
-  await sbFetch(`bot_sessions?telegram_id=eq.${encodeURIComponent(telegramId)}`, {
-    method: 'DELETE',
-    prefer: 'return=minimal',
-  });
+function clearSession(telegramId) {
+  sessions.delete(telegramId);
 }
 
 exports.handler = async (event) => {
@@ -81,22 +80,22 @@ exports.handler = async (event) => {
       }
 
       if (text === '/author') {
-        await setSession(fromId, { awaiting: 'author_name', authorName: null });
+        setSession(fromId, { awaiting: 'author_name', authorName: null });
         await callBot('sendMessage', { chat_id: chatId, text: 'Send the author/series name.' });
         return { statusCode: 200, body: 'author prompt' };
       }
 
-      const session = await getSession(fromId);
+      const session = getSession(fromId);
+      const audio = message.audio || message.voice;
 
       if (session?.awaiting === 'author_name' && text) {
-        await setSession(fromId, { awaiting: 'audio', authorName: text });
+        setSession(fromId, { awaiting: 'audio', authorName: text });
         await callBot('sendMessage', { chat_id: chatId, text: `Saved author "${text}". Now send the audio file.` });
         return { statusCode: 200, body: 'author saved' };
       }
 
-      const audio = message.audio || message.voice;
       if (session?.awaiting === 'audio' && audio) {
-        const authorName = session.author_name;
+        const authorName = session.authorName;
         const title = (message.caption || '').trim() || null;
         const playlistId = await resolvePlaylistId(authorName, title);
         await sbFetch('episodes', {
@@ -112,12 +111,23 @@ exports.handler = async (event) => {
             source: 'bot_upload',
           }),
         });
-        await clearSession(fromId);
+        clearSession(fromId);
         await callBot('sendMessage', {
           chat_id: chatId,
           text: `✅ Added "${audio.file_name || title || 'audio'}" with author "${authorName}".`,
         });
         return { statusCode: 200, body: 'episode added' };
+      }
+
+      // No (or expired) session but they sent something expecting one to still
+      // be running - 1h of inactivity (or a cold start) looks the same from
+      // here, so just ask them to kick the flow off again.
+      if (!session && (text || audio) && text !== '/start') {
+        await callBot('sendMessage', {
+          chat_id: chatId,
+          text: 'That session timed out. Send /author to start again.',
+        });
+        return { statusCode: 200, body: 'session expired' };
       }
 
       return { statusCode: 200, body: 'ignored: no pending flow' };
