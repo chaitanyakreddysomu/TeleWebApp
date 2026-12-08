@@ -29,7 +29,7 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, access, onLockedTap }) {
+export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, onLockedTap }) {
   const [range, setRange] = useState(null); // null = show all
 
   // Episodes already come back in play order (numbered-by-filename first, then
@@ -87,11 +87,6 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
         <div className="playlist-header-count">
           {episodes.length} episode{episodes.length === 1 ? '' : 's'}
         </div>
-        {access && !access.premiumActive && (
-          <div className="access-summary">
-            {Math.min(access.unlockedCount, episodes.length)} of {episodes.length} unlocked
-          </div>
-        )}
       </div>
 
       {ranges.length > 1 && (

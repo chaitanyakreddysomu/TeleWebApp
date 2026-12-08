@@ -28,7 +28,6 @@ export default function App() {
   const [activePlaylist, setActivePlaylist] = useState(null);
   const [episodes, setEpisodes] = useState([]);
   const [episodesLoading, setEpisodesLoading] = useState(false);
-  const [episodesAccess, setEpisodesAccess] = useState(null);
   const [lockedEpisode, setLockedEpisode] = useState(null);
   const [buyingPremium, setBuyingPremium] = useState(false);
   const [showUpi, setShowUpi] = useState(false);
@@ -52,12 +51,10 @@ export default function App() {
   async function openPlaylist(playlist) {
     setActivePlaylist(playlist);
     setEpisodes([]);
-    setEpisodesAccess(null);
     setEpisodesLoading(true);
     try {
-      const { items, access } = await api(`/api/episodes?playlistId=${encodeURIComponent(playlist.id)}`);
+      const { items } = await api(`/api/episodes?playlistId=${encodeURIComponent(playlist.id)}`);
       setEpisodes(items);
-      setEpisodesAccess(access);
     } finally {
       setEpisodesLoading(false);
     }
@@ -309,7 +306,6 @@ export default function App() {
               isAdmin={!!me?.isAdmin}
               onEdit={setEditingPlaylist}
               onDelete={deleteEpisode}
-              access={episodesAccess}
               onLockedTap={handleLockedTap}
             />
           )
