@@ -25,8 +25,11 @@ exports.handler = async (event) => {
     }
   }
 
+  const selectFields = isAdmin
+    ? 'id,title,performer,file_name,file_size,duration_seconds,created_at,r2_key'
+    : 'id,title,performer,file_name,file_size,duration_seconds,created_at';
   const episodes = await sbFetch(
-    `episodes?select=id,title,performer,file_name,file_size,duration_seconds,created_at&playlist_id=eq.${encodeURIComponent(playlistId)}&order=created_at.asc`
+    `episodes?select=${selectFields}&playlist_id=eq.${encodeURIComponent(playlistId)}&order=created_at.asc`
   );
 
   // Numbered episodes sort first by that number; anything without a detectable

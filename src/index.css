@@ -938,6 +938,11 @@ h2.playlist-header-title {
   background: #fee2e2;
   border-color: #dc2626;
 }
+/* Admin-only marker: this episode already has r2_key set (migrated off Telegram) */
+.card-on-r2 {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 1px #16a34a;
+}
 .episode-admin-actions {
   position: absolute;
   top: -8px;

@@ -346,7 +346,7 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
           return (
             <div
               key={ep.id}
-              className={`card${playlist.active === false ? ' card-inactive' : ''}`}
+              className={`card${playlist.active === false ? ' card-inactive' : ''}${ep.r2_key ? ' card-on-r2' : ''}`}
               onClick={() => (ep.locked ? onLockedTap(ep) : (isActive ? onToggle() : onPlay(ep)))}
             >
               {isAdmin && (
