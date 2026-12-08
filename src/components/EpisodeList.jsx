@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, CheckCircle2, Pencil, Lock } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil, Lock, X } from 'lucide-react';
 
 // Same leading-number extraction episodes.js uses to sort/rank episodes, so
 // the range pills line up with what the server already treats as the order.
@@ -29,7 +29,7 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, access, onLockedTap }) {
+export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, access, onLockedTap }) {
   const [range, setRange] = useState(null); // null = show all
 
   // Episodes already come back in play order (numbered-by-filename first, then
@@ -74,7 +74,7 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
           />
         )}
         <h2 className="playlist-header-title">{playlist.title}</h2>
-        <div className="playlist-meta-row">
+        <div className={`playlist-meta-row${playlist.genre ? '' : ' playlist-meta-row-centered'}`}>
           {playlist.status === 'completed' ? (
             <div className="playlist-status playlist-status-completed">
               <CheckCircle2 size={15} /> Completed
@@ -87,11 +87,9 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
         <div className="playlist-header-count">
           {episodes.length} episode{episodes.length === 1 ? '' : 's'}
         </div>
-        {access && (
+        {access && !access.premiumActive && (
           <div className="access-summary">
-            {access.premiumActive
-              ? '✨ Premium active'
-              : `${Math.min(access.unlockedCount, episodes.length)} of ${episodes.length} unlocked`}
+            {Math.min(access.unlockedCount, episodes.length)} of {episodes.length} unlocked
           </div>
         )}
       </div>
@@ -126,6 +124,21 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
               className="card"
               onClick={() => (ep.locked ? onLockedTap(ep) : (isActive ? onToggle() : onPlay(ep)))}
             >
+              {isAdmin && (
+                <button
+                  type="button"
+                  className="episode-delete-btn"
+                  aria-label="Delete episode"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (window.confirm(`Delete "${ep.file_name || ep.title || 'this episode'}"?`)) {
+                      onDelete(ep.id);
+                    }
+                  }}
+                >
+                  <X size={14} />
+                </button>
+              )}
               <div className={`pill${isActive ? ' active' : ''}${ep.locked ? ' locked' : ''}`}>
                 <div className="pill-icon">
                   {ep.locked ? (

@@ -270,6 +270,20 @@ h2.playlist-header-title {
   justify-content: center;
   box-shadow: var(--shadow);
 }
+.tile-updating-pill {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: 1;
+  padding: 4px 0;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 0.68em;
+  font-weight: 700;
+  text-align: center;
+}
 
 .search-row {
   position: relative;
@@ -334,6 +348,9 @@ h2.playlist-header-title {
   justify-content: space-between;
   width: 100%;
   margin-top: 2px;
+}
+.playlist-meta-row-centered {
+  justify-content: center;
 }
 .genre-pill {
   font-size: 0.74em;
@@ -665,6 +682,7 @@ h2.playlist-header-title {
 }
 
 .card {
+  position: relative;
   cursor: pointer;
   background: var(--card);
   border: 1px solid var(--border);
@@ -674,6 +692,24 @@ h2.playlist-header-title {
   transition: box-shadow 0.12s ease;
 }
 .card:hover { box-shadow: var(--shadow-md); }
+.episode-delete-btn {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: #fff;
+  color: #ef4444;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+}
 
 /* Telegram-style audio pill */
 .pill {

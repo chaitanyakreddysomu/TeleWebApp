@@ -1,7 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Search, CheckCircle2 } from 'lucide-react';
 
-export default function PlaylistGrid({ playlists, onSelect }) {
+// A playlist counts as "updating" while a new episode is still landing live
+// from a channel post - treated as recent for a couple minutes after it shows up.
+const UPDATING_WINDOW_MS = 2 * 60 * 1000;
+
+function isUpdating(playlist) {
+  if (!playlist.latestEpisodeAt) return false;
+  return Date.now() - new Date(playlist.latestEpisodeAt).getTime() < UPDATING_WINDOW_MS;
+}
+
+export default function PlaylistGrid({ playlists, onSelect, isAdmin }) {
   const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
   const [search, setSearch] = useState('');
   const [selectedGenre, setSelectedGenre] = useState(null);
@@ -89,6 +98,8 @@ export default function PlaylistGrid({ playlists, onSelect }) {
                 )}
                 <div className="tile-count-badge">{p.episodeCount}</div>
               </div>
+
+              {isAdmin && isUpdating(p) && <div className="tile-updating-pill">Uploading...</div>}
             </div>
           );
         })}

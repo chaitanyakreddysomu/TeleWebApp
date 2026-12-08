@@ -68,6 +68,23 @@ export default function App() {
     if (activePlaylist) await openPlaylist(activePlaylist);
   }
 
+  async function deleteEpisode(episodeId) {
+    await api('/api/admin-delete-episode', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ episodeId }),
+    });
+    await refreshCurrent();
+  }
+
+  // While the home grid is visible, poll for new episodes landing live (e.g. a
+  // channel post syncing in) so the "Uploading..." pill reflects real progress.
+  useEffect(() => {
+    if (activePlaylist || !hydrated) return;
+    const id = setInterval(() => { refreshPlaylists(); }, 8000);
+    return () => clearInterval(id);
+  }, [activePlaylist, hydrated]);
+
   function playEpisode(ep) {
     setActiveEpisode(ep);
     setPlayingPlaylist(activePlaylist);
@@ -282,6 +299,7 @@ export default function App() {
               onBack={() => setActivePlaylist(null)}
               isAdmin={!!me?.isAdmin}
               onEdit={setEditingPlaylist}
+              onDelete={deleteEpisode}
               access={episodesAccess}
               onLockedTap={handleLockedTap}
             />
@@ -292,6 +310,7 @@ export default function App() {
           <PlaylistGrid
             playlists={playlists}
             onSelect={openPlaylist}
+            isAdmin={!!me?.isAdmin}
           />
         )}
       </main>
