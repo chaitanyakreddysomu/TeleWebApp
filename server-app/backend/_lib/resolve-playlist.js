@@ -47,26 +47,30 @@ function isFuzzyMatch(candidateWords, otherWords) {
 // Groups an episode into a playlist by performer, title and/or file name: checks
 // each name (performer first, then caption, then the series name embedded in the
 // file name) against existing playlists using fuzzy word overlap (icons stripped,
-// near-duplicate wording tolerated), reuses a match if found, otherwise creates a
-// new playlist named after whichever of the three is available. Falls back to
-// "Uncategorized" when none gives a usable name.
+// near-duplicate wording tolerated), reusing a match if found. The file name is
+// match-only, never used to name a brand-new playlist - it's too unreliable a
+// source for that (any numbered filename would otherwise spawn its own series).
+// A new playlist is only auto-created from performer/title; anything that matches
+// nothing and has no performer/title falls back to "Uncategorized".
 async function resolvePlaylistId(performer, title, fileName) {
-  const candidates = [performer, title, extractNameFromFileName(fileName)]
+  const createCandidates = [performer, title]
     .map((v) => v?.trim())
     .filter((v) => v && !PLACEHOLDER_NAMES.test(v));
+  const matchCandidates = [...createCandidates, extractNameFromFileName(fileName)?.trim()]
+    .filter((v) => v && !PLACEHOLDER_NAMES.test(v));
 
-  if (candidates.length) {
+  if (matchCandidates.length) {
     const allPlaylists = await sbFetch('playlists?select=id,title');
     const playlistsWithWords = allPlaylists.map((p) => ({ ...p, words: significantWords(p.title) }));
 
-    for (const name of candidates) {
+    for (const name of matchCandidates) {
       const candidateWords = significantWords(name);
       const match = playlistsWithWords.find((p) => isFuzzyMatch(candidateWords, p.words));
       if (match) return match.id;
     }
   }
 
-  const name = stripIcons(candidates[0] || 'Uncategorized') || 'Uncategorized';
+  const name = stripIcons(createCandidates[0] || 'Uncategorized') || 'Uncategorized';
   // Upsert, not a plain insert: when nothing has a usable tag (no performer, no
   // caption), every such episode falls back to this same "Uncategorized" name,
   // so a plain insert only ever succeeds once - every post after the first

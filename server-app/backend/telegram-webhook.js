@@ -517,7 +517,8 @@ exports.handler = async (event) => {
   if (!audio) return { statusCode: 200, body: 'ignored: not audio' };
 
   // title = the message caption (what you actually typed when posting the audio).
-  // No fallback: stays null if the post has no caption.
+  // No fallback: stays null if the post has no caption. Stored as-is - the UI is
+  // what decides to always show the file name instead, not the insert here.
   const title = (post.caption || '').trim() || null;
   const playlistId = await resolvePlaylistId(audio.performer, title, audio.file_name);
   await sbFetch('episodes', {

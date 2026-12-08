@@ -244,9 +244,9 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                   )}
                 </div>
                 <div className="pill-body">
-                  {/* top line: admin-edited title if set, else the audio file name */}
-                  {(ep.title || ep.file_name) && (
-                    <div className="pill-title">{ep.title || stripExtension(ep.file_name)}</div>
+                  {/* top line: always the audio file name, even when a title is stored */}
+                  {(ep.file_name || ep.title) && (
+                    <div className="pill-title">{ep.file_name ? stripExtension(ep.file_name) : ep.title}</div>
                   )}
                   {isActive ? (
                     <div className="pill-performer pill-now-playing">
