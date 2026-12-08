@@ -169,9 +169,12 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                       disabled={pushingToR2}
                       onClick={async () => {
                         setShowMenu(false);
-                        setPushingToR2(true);
+                        setPushingToR2('Pushing to R2…');
                         try {
-                          const res = await onPushToR2(playlist.id);
+                          const episodeIds = episodes.map((ep) => ep.id);
+                          const res = await onPushToR2(episodeIds, (i, total) => {
+                            setPushingToR2(`Pushing ${i + 1}/${total}…`);
+                          });
                           const ok = res.results.filter((r) => r.ok).length;
                           const failed = res.results.filter((r) => !r.ok);
                           const failMsg = failed.length
@@ -185,7 +188,7 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                         }
                       }}
                     >
-                      {pushingToR2 ? 'Pushing to R2…' : 'Push to R2 (test)'}
+                      {pushingToR2 || 'Push to R2 (test)'}
                     </button>
                   )}
                 </div>
