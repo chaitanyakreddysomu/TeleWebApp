@@ -68,14 +68,16 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
           <ArrowLeft size={20} />
         </button>
         {isAdmin && (
-          <button type="button" className="round-btn" onClick={() => onEdit(playlist)} aria-label="Edit series">
-            <Pencil size={18} />
-          </button>
-        )}
-        {isAdmin && (
-          <button type="button" className="round-btn" onClick={() => setShowMissing(true)} aria-label="Missing episodes">
-            <ListChecks size={18} />
-          </button>
+          <div className="topbar-right-group">
+            <button type="button" className="round-btn" onClick={() => onEdit(playlist)} aria-label="Edit series">
+              <Pencil size={18} />
+            </button>
+            {missingNumbers.length > 0 && (
+              <button type="button" className="round-btn" onClick={() => setShowMissing(true)} aria-label="Missing episodes">
+                <ListChecks size={18} />
+              </button>
+            )}
+          </div>
         )}
       </div>
 

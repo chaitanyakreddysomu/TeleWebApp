@@ -391,6 +391,17 @@ h2.playlist-header-title {
   align-items: center;
   justify-content: space-between;
 }
+.topbar-right-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.topbar-right-group .round-btn {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 0;
+}
 .playlist-meta-row {
   display: flex;
   align-items: center;
