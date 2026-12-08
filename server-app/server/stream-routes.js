@@ -5,6 +5,7 @@
 const { verifyInitData } = require('../backend/_lib/telegram-auth');
 const { sbFetch } = require('../backend/_lib/supabase');
 const { checkEpisodeAccess } = require('./stream-access');
+const { getFromR2 } = require('../backend/_lib/r2');
 const { Readable } = require('stream');
 
 async function streamHandler(req, res) {
@@ -20,8 +21,31 @@ async function streamHandler(req, res) {
   const allowed = await checkEpisodeAccess({ telegramId: String(user.id), episodeId });
   if (!allowed) return res.status(403).send('Episode locked');
 
-  const rows = await sbFetch(`episodes?select=file_id&id=eq.${encodeURIComponent(episodeId)}`);
-  const fileId = rows[0]?.file_id;
+  const rows = await sbFetch(`episodes?select=file_id,r2_key&id=eq.${encodeURIComponent(episodeId)}`);
+  const episode = rows[0];
+  if (!episode) return res.status(404).send('Episode not found');
+
+  const range = req.headers.range;
+
+  // Once migrated, playback never touches Telegram again - avoids competing
+  // with background R2 migrations for the same bot token's rate limit, and
+  // is the whole point of the migration in the first place.
+  if (episode.r2_key) {
+    try {
+      const r2Res = await getFromR2(episode.r2_key, range);
+      res.status(r2Res.statusCode);
+      res.setHeader('content-type', r2Res.contentType);
+      res.setHeader('accept-ranges', 'bytes');
+      if (r2Res.contentLength != null) res.setHeader('content-length', r2Res.contentLength);
+      if (r2Res.contentRange) res.setHeader('content-range', r2Res.contentRange);
+      r2Res.body.pipe(res);
+      return;
+    } catch (err) {
+      return res.status(502).send(`Could not read file from R2: ${err.message}`);
+    }
+  }
+
+  const fileId = episode.file_id;
   if (!fileId) return res.status(404).send('Episode not found');
 
   // Telegram's bot API is shared with the background R2-migration work
@@ -41,7 +65,6 @@ async function streamHandler(req, res) {
   if (!fileInfo.ok) return res.status(502).send('Could not resolve file from Telegram');
 
   const fileUrl = `https://api.telegram.org/file/bot${process.env.TELEGRAM_BOT_TOKEN}/${fileInfo.result.file_path}`;
-  const range = req.headers.range;
   try {
     tgRes = await fetch(fileUrl, { headers: range ? { range } : {}, signal: AbortSignal.timeout(15000) });
   } catch (err) {
