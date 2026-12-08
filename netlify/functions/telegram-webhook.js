@@ -265,12 +265,22 @@ exports.handler = async (event) => {
 
       const activeSession = getEpisodeSession(fromId);
       if ((activeSession?.awaiting === 'count' || activeSession?.awaiting === 'audio') && audio) {
-        // Push a copy into the private channel too, same as posting there directly.
-        await callBot('copyMessage', {
+        // Re-send (not copyMessage) into the private channel: copyMessage only
+        // ever returns a bare message id, with no way to read back the file_id
+        // it created. Sending the same file_id through sendAudio/sendVoice gives
+        // the channel its own copy (no "forwarded" tag, same as copyMessage) and
+        // returns the full message - so we can store the channel's own file_id
+        // as the source of truth, not the one from this private DM.
+        const isVoice = !!message.voice;
+        const channelRes = await callBot(isVoice ? 'sendVoice' : 'sendAudio', {
           chat_id: process.env.TELEGRAM_CHANNEL_ID,
-          from_chat_id: chatId,
-          message_id: message.message_id,
+          [isVoice ? 'voice' : 'audio']: audio.file_id,
+          caption: message.caption || undefined,
+          performer: audio.performer || undefined,
+          title: audio.title || undefined,
         });
+        const channelJson = await channelRes.json();
+        const channelAudio = channelJson.result?.audio || channelJson.result?.voice || audio;
 
         const title = (message.caption || '').trim() || null;
         await sbFetch('episodes', {
@@ -278,11 +288,11 @@ exports.handler = async (event) => {
           body: JSON.stringify({
             playlist_id: activeSession.playlistId,
             title,
-            performer: audio.performer || null,
-            file_name: audio.file_name || null,
-            file_id: audio.file_id,
-            file_size: audio.file_size || null,
-            duration_seconds: audio.duration || null,
+            performer: channelAudio.performer || null,
+            file_name: channelAudio.file_name || null,
+            file_id: channelAudio.file_id,
+            file_size: channelAudio.file_size || null,
+            duration_seconds: channelAudio.duration || null,
             source: 'bot_episodes',
           }),
         });
