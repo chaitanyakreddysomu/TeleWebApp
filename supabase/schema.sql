@@ -7,6 +7,9 @@ create table if not exists playlists (
   image_file_id text,
   status text not null default 'running',
   genre text,
+  -- null = "Auto" (show the live count of uploaded episodes); a number here
+  -- overrides the displayed count (e.g. a planned total ahead of uploads).
+  episode_count_override integer,
   created_at timestamptz default now()
 );
 

@@ -6,7 +6,7 @@ exports.handler = async (event) => {
   if (!user) return { statusCode: 401, body: JSON.stringify({ error: 'Invalid or missing Telegram session' }) };
 
   const [playlists, recentEpisodes] = await Promise.all([
-    sbFetch('playlists?select=id,title,description,image_file_id,status,genre,episodes(count)&order=title'),
+    sbFetch('playlists?select=id,title,description,image_file_id,status,genre,episode_count_override,episodes(count)&order=title'),
     sbFetch('episodes?select=playlist_id,created_at&order=created_at.desc'),
   ]);
 
@@ -25,7 +25,8 @@ exports.handler = async (event) => {
       : null,
     status: p.status || 'running',
     genre: p.genre || null,
-    episodeCount: p.episodes?.[0]?.count ?? 0,
+    episodeCount: p.episode_count_override ?? (p.episodes?.[0]?.count ?? 0),
+    episodeCountOverride: p.episode_count_override,
     latestEpisodeAt: latestByPlaylist.get(p.id) || null,
   }));
   return { statusCode: 200, body: JSON.stringify({ items }) };

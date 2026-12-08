@@ -6,6 +6,12 @@ export default function PlaylistEdit({ playlist, onSaved, onBack }) {
   const [title, setTitle] = useState(playlist.title);
   const [status, setStatus] = useState(playlist.status || 'running');
   const [genre, setGenre] = useState(playlist.genre || '');
+  const [episodeCountMode, setEpisodeCountMode] = useState(
+    playlist.episodeCountOverride == null ? 'auto' : 'manual'
+  );
+  const [episodeCountValue, setEpisodeCountValue] = useState(
+    playlist.episodeCountOverride == null ? '' : String(playlist.episodeCountOverride)
+  );
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(playlist.imageUrl);
   const [saving, setSaving] = useState(false);
@@ -27,6 +33,7 @@ export default function PlaylistEdit({ playlist, onSaved, onBack }) {
       form.append('title', title.trim());
       form.append('status', status);
       form.append('genre', genre.trim());
+      form.append('episodeCountOverride', episodeCountMode === 'manual' ? episodeCountValue.trim() : '');
       if (file) form.append('image', file);
 
       const res = await fetch('/api/admin-update-playlist', {
@@ -92,6 +99,27 @@ export default function PlaylistEdit({ playlist, onSaved, onBack }) {
             placeholder="e.g. Horror, Comedy, Drama"
           />
         </label>
+
+        <label>
+          Episode count
+          <select value={episodeCountMode} onChange={(e) => setEpisodeCountMode(e.target.value)}>
+            <option value="auto">Auto (count of uploaded episodes)</option>
+            <option value="manual">Manual</option>
+          </select>
+        </label>
+
+        {episodeCountMode === 'manual' && (
+          <label>
+            Episode count value
+            <input
+              type="number"
+              min="0"
+              value={episodeCountValue}
+              onChange={(e) => setEpisodeCountValue(e.target.value)}
+              placeholder="e.g. 150"
+            />
+          </label>
+        )}
 
         <button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
       </form>
