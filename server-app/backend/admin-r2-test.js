@@ -19,6 +19,12 @@ async function pushOne(episode) {
   const key = `test/${episode.id}-${episode.file_name || 'episode.mp3'}`;
   await uploadToR2(key, buffer, fileRes.headers.get('content-type') || 'audio/mpeg');
 
+  await sbFetch(`episodes?id=eq.${encodeURIComponent(episode.id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ r2_key: key }),
+    prefer: 'return=minimal',
+  });
+
   return { episodeId: episode.id, ok: true, key, bytes: buffer.length };
 }
 
