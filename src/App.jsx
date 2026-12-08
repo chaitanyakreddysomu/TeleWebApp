@@ -82,6 +82,15 @@ export default function App() {
     await refreshCurrent();
   }
 
+  async function moveEpisode(episodeId, playlistId) {
+    await api('/api/admin-move-episode', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ episodeId, playlistId }),
+    });
+    await refreshCurrent();
+  }
+
   async function createPlaylist(title) {
     await api('/api/admin-create-playlist', {
       method: 'POST',
@@ -343,6 +352,8 @@ export default function App() {
               onEdit={setEditingPlaylist}
               onDelete={deleteEpisode}
               onEditEpisode={updateEpisodeTitle}
+              onMoveEpisode={moveEpisode}
+              allPlaylists={playlists}
               onLockedTap={handleLockedTap}
             />
           )

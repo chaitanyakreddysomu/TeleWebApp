@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, CheckCircle2, Pencil, Lock, X, ListChecks } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil, Lock, X, ListChecks, FolderInput } from 'lucide-react';
 
 // Same leading-number extraction episodes.js uses to sort/rank episodes, so
 // the range pills line up with what the server already treats as the order.
@@ -29,9 +29,10 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, onEditEpisode, onLockedTap }) {
+export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, onEditEpisode, onMoveEpisode, allPlaylists, onLockedTap }) {
   const [range, setRange] = useState(null); // null = show all
   const [showMissing, setShowMissing] = useState(false);
+  const [movingEpisode, setMovingEpisode] = useState(null);
 
   // Episodes already come back in play order (numbered-by-filename first, then
   // upload order for anything unnumbered - see episodes.js). Bot-uploaded audio
@@ -95,6 +96,37 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
             )}
             <button type="button" className="modal-close-btn" onClick={() => setShowMissing(false)}>
               Close
+            </button>
+          </div>
+        </div>
+      )}
+
+      {movingEpisode && (
+        <div className="modal-overlay" onClick={() => setMovingEpisode(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3>Move episode</h3>
+            <p className="modal-summary">
+              {movingEpisode.title || stripExtension(movingEpisode.file_name) || 'This episode'}
+            </p>
+            <div className="modal-playlist-list">
+              {(allPlaylists || [])
+                .filter((p) => p.id !== playlist.id)
+                .map((p) => (
+                  <button
+                    type="button"
+                    key={p.id}
+                    className="modal-playlist-option"
+                    onClick={() => {
+                      onMoveEpisode(movingEpisode.id, p.id);
+                      setMovingEpisode(null);
+                    }}
+                  >
+                    {p.title}
+                  </button>
+                ))}
+            </div>
+            <button type="button" className="modal-close-btn" onClick={() => setMovingEpisode(null)}>
+              Cancel
             </button>
           </div>
         </div>
@@ -172,6 +204,17 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                     }}
                   >
                     <Pencil size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    className="episode-edit-btn"
+                    aria-label="Move episode to another playlist"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setMovingEpisode(ep);
+                    }}
+                  >
+                    <FolderInput size={12} />
                   </button>
                   <button
                     type="button"

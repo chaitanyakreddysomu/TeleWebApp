@@ -153,6 +153,26 @@ main { display: flex; flex-direction: column; gap: 22px; }
   padding: 8px 16px;
 }
 
+.modal-playlist-list {
+  overflow-y: auto;
+  max-height: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.modal-playlist-option {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.modal-playlist-option:active {
+  background: var(--border);
+}
+
 .loader-wrap {
   display: flex;
   align-items: center;
