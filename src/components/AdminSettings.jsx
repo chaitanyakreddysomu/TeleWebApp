@@ -51,8 +51,8 @@ export default function AdminSettings({ onClose }) {
                 <div className="settings-row-title">Premium only mode</div>
                 <div className="settings-row-desc">
                   {premiumOnlyMode
-                    ? 'Only Premium unlocks episodes - no free daily quota, no ads.'
-                    : 'Free daily quota and ads are active as normal.'}
+                    ? 'Need premium to listen to episodes.'
+                    : 'Episodes are free to listen.'}
                 </div>
               </div>
               <button
@@ -71,8 +71,8 @@ export default function AdminSettings({ onClose }) {
                 <div className="settings-row-title">Ads enabled</div>
                 <div className="settings-row-desc">
                   {adsEnabled
-                    ? 'Users can watch an ad to unlock one extra episode.'
-                    : 'Paywall shows "Ads coming soon" - no ad option offered.'}
+                    ? 'Users can select ads to unlock episodes.'
+                    : 'Ads option is disabled.'}
                 </div>
               </div>
               <button
