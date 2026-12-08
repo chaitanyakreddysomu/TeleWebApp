@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search, CheckCircle2, Plus, Settings } from 'lucide-react';
+import { Search, CheckCircle2, Plus, Settings, Ban } from 'lucide-react';
 
 // A playlist counts as "updating" while a new episode is still landing live
 // from a channel post - treated as recent for a couple minutes after it shows up.
@@ -43,63 +43,66 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePla
     <section className="episodes">
       <h2>Series</h2>
 
-      <div className="search-row">
-        <Search size={16} className="search-icon" />
-        <input
-          type="search"
-          className="series-search"
-          placeholder="Search series..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        {isAdmin && (
-          <button
-            type="button"
-            className="round-btn"
-            aria-label="New playlist"
-            onClick={() => {
-              const title = window.prompt('New playlist name');
-              if (title && title.trim()) onCreatePlaylist(title.trim());
-            }}
-          >
-            <Plus size={18} />
-          </button>
-        )}
-        {isAdmin && (
-          <button type="button" className="round-btn" aria-label="App settings" onClick={onOpenSettings}>
-            <Settings size={18} />
-          </button>
-        )}
-      </div>
-
-      {genres.length > 0 && (
-        <div className="genre-pills">
-          <button
-            type="button"
-            className={`genre-pill-btn${selectedGenre === null ? ' active' : ''}`}
-            onClick={() => setSelectedGenre(null)}
-          >
-            All
-          </button>
-          {genres.map((g) => (
+      <div className="playlist-sticky-bar">
+        <div className="search-row">
+          <Search size={16} className="search-icon" />
+          <input
+            type="search"
+            className="series-search"
+            placeholder="Search series..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {isAdmin && (
             <button
               type="button"
-              key={g}
-              className={`genre-pill-btn${selectedGenre === g ? ' active' : ''}`}
-              onClick={() => setSelectedGenre((cur) => (cur === g ? null : g))}
+              className="round-btn"
+              aria-label="New playlist"
+              onClick={() => {
+                const title = window.prompt('New playlist name');
+                if (title && title.trim()) onCreatePlaylist(title.trim());
+              }}
             >
-              {g}
+              <Plus size={18} />
             </button>
-          ))}
+          )}
+          {isAdmin && (
+            <button type="button" className="round-btn" aria-label="App settings" onClick={onOpenSettings}>
+              <Settings size={18} />
+            </button>
+          )}
         </div>
-      )}
+
+        {genres.length > 0 && (
+          <div className="genre-pills">
+            <button
+              type="button"
+              className={`genre-pill-btn${selectedGenre === null ? ' active' : ''}`}
+              onClick={() => setSelectedGenre(null)}
+            >
+              All
+            </button>
+            {genres.map((g) => (
+              <button
+                type="button"
+                key={g}
+                className={`genre-pill-btn${selectedGenre === g ? ' active' : ''}`}
+                onClick={() => setSelectedGenre((cur) => (cur === g ? null : g))}
+              >
+                {g}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       {filtered.length === 0 && <p className="empty">No series found.</p>}
       <div className="grid">
         {filtered.map((p) => {
           const hasImage = p.imageUrl && !brokenImageIds.has(p.id);
+          const inactive = isAdmin && p.active === false;
           return (
-            <div key={p.id} className="tile" onClick={() => onSelect(p)}>
+            <div key={p.id} className={`tile${inactive ? ' tile-inactive' : ''}`} onClick={() => onSelect(p)}>
               {hasImage && (
                 <img
                   className="tile-image"
@@ -121,6 +124,12 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePla
                 )}
                 <div className="tile-count-badge">{p.episodeCount}</div>
               </div>
+
+              {inactive && (
+                <div className="tile-inactive-badge" aria-label="Inactive">
+                  <Ban size={15} color="#dc2626" />
+                </div>
+              )}
 
               {isAdmin && isUpdating(p) && <div className="tile-updating-pill">Uploading...</div>}
             </div>

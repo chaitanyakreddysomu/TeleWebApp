@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, CheckCircle2, Pencil, Lock, X, ListChecks, FolderInput, Copy } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical } from 'lucide-react';
 
 // Same leading-number extraction episodes.js uses to sort/rank episodes, so
 // the range pills line up with what the server already treats as the order.
@@ -34,8 +34,10 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
   // large playlists (100s of episodes) were slow to mount otherwise. null means
   // "All", which the user can still pick via the range pills.
   const [range, setRange] = useState([1, RANGE_SIZE]);
+  const [showMenu, setShowMenu] = useState(false);
   const [showMissing, setShowMissing] = useState(false);
   const [showDuplicates, setShowDuplicates] = useState(false);
+  const [showOversized, setShowOversized] = useState(false);
   const [movingEpisode, setMovingEpisode] = useState(null);
 
   // Episodes already come back in play order (numbered-by-filename first, then
@@ -68,6 +70,12 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
     .map(([n]) => n)
     .sort((a, b) => a - b);
 
+  // Telegram's cloud Bot API refuses to download (and therefore stream) any
+  // file over 20MB - these episodes are stuck/unplayable until re-uploaded
+  // smaller or a self-hosted Bot API server is in place.
+  const TWENTY_MB = 20 * 1024 * 1024;
+  const oversizedEpisodes = episodes.filter((ep) => ep.file_size > TWENTY_MB);
+
   const visibleEpisodes = range
     ? episodes.filter((_ep, i) => {
         const n = effectiveNumbers[i];
@@ -81,24 +89,74 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
         <button type="button" className="round-btn" onClick={onBack} aria-label="Back to series">
           <ArrowLeft size={20} />
         </button>
-        {isAdmin && (
-          <div className="topbar-right-group">
-            <button type="button" className="round-btn" onClick={() => onEdit(playlist)} aria-label="Edit series">
-              <Pencil size={18} />
-            </button>
-            {missingNumbers.length > 0 && (
-              <button type="button" className="round-btn" onClick={() => setShowMissing(true)} aria-label="Missing episodes">
-                <ListChecks size={18} />
-              </button>
-            )}
-            {duplicateNumbers.length > 0 && (
-              <button type="button" className="round-btn" onClick={() => setShowDuplicates(true)} aria-label="Duplicate episodes">
-                <Copy size={18} />
-              </button>
-            )}
-          </div>
+        <div className="episode-topbar-title">{playlist.title}</div>
+        {isAdmin ? (
+          <button type="button" className="round-btn" onClick={() => setShowMenu(true)} aria-label="More options">
+            <MoreVertical size={18} />
+          </button>
+        ) : (
+          <div className="round-btn-spacer" />
         )}
       </div>
+
+      {showMenu && (
+        <div className="modal-overlay" onClick={() => setShowMenu(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3>Series options</h3>
+            <div className="modal-playlist-list">
+              <button
+                type="button"
+                className="modal-playlist-option"
+                onClick={() => {
+                  setShowMenu(false);
+                  onEdit(playlist);
+                }}
+              >
+                Edit series
+              </button>
+              {missingNumbers.length > 0 && (
+                <button
+                  type="button"
+                  className="modal-playlist-option"
+                  onClick={() => {
+                    setShowMenu(false);
+                    setShowMissing(true);
+                  }}
+                >
+                  Missing episodes ({missingNumbers.length})
+                </button>
+              )}
+              {duplicateNumbers.length > 0 && (
+                <button
+                  type="button"
+                  className="modal-playlist-option"
+                  onClick={() => {
+                    setShowMenu(false);
+                    setShowDuplicates(true);
+                  }}
+                >
+                  Duplicate episodes ({duplicateNumbers.length})
+                </button>
+              )}
+              {oversizedEpisodes.length > 0 && (
+                <button
+                  type="button"
+                  className="modal-playlist-option"
+                  onClick={() => {
+                    setShowMenu(false);
+                    setShowOversized(true);
+                  }}
+                >
+                  Episodes over 20MB ({oversizedEpisodes.length})
+                </button>
+              )}
+            </div>
+            <button type="button" className="modal-close-btn" onClick={() => setShowMenu(false)}>
+              Close
+            </button>
+          </div>
+        </div>
+      )}
 
       {showMissing && (
         <div className="modal-overlay" onClick={() => setShowMissing(false)}>
@@ -128,6 +186,28 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
             </p>
             <div className="modal-missing-list">{duplicateNumbers.join(', ')}</div>
             <button type="button" className="modal-close-btn" onClick={() => setShowDuplicates(false)}>
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showOversized && (
+        <div className="modal-overlay" onClick={() => setShowOversized(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3>Episodes over 20MB</h3>
+            <p className="modal-summary">
+              {oversizedEpisodes.length} episode{oversizedEpisodes.length === 1 ? '' : 's'} may fail to play (Telegram can't stream files over 20MB)
+            </p>
+            <div className="modal-playlist-list">
+              {oversizedEpisodes.map((ep) => (
+                <div key={ep.id} className="modal-oversized-item">
+                  <span>{stripExtension(ep.file_name) || ep.title}</span>
+                  <span>{fmtSize(ep.file_size)}</span>
+                </div>
+              ))}
+            </div>
+            <button type="button" className="modal-close-btn" onClick={() => setShowOversized(false)}>
               Close
             </button>
           </div>
@@ -218,7 +298,7 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
           return (
             <div
               key={ep.id}
-              className="card"
+              className={`card${playlist.active === false ? ' card-inactive' : ''}`}
               onClick={() => (ep.locked ? onLockedTap(ep) : (isActive ? onToggle() : onPlay(ep)))}
             >
               {isAdmin && (

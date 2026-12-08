@@ -6,6 +6,7 @@ export default function PlaylistEdit({ playlist, onSaved, onBack }) {
   const [title, setTitle] = useState(playlist.title);
   const [status, setStatus] = useState(playlist.status || 'running');
   const [genre, setGenre] = useState(playlist.genre || '');
+  const [active, setActive] = useState(playlist.active !== false);
   const [episodeCountMode, setEpisodeCountMode] = useState(
     playlist.episodeCountOverride == null ? 'auto' : 'manual'
   );
@@ -33,6 +34,7 @@ export default function PlaylistEdit({ playlist, onSaved, onBack }) {
       form.append('title', title.trim());
       form.append('status', status);
       form.append('genre', genre.trim());
+      form.append('active', String(active));
       form.append('episodeCountOverride', episodeCountMode === 'manual' ? episodeCountValue.trim() : '');
       if (file) form.append('image', file);
 
@@ -98,6 +100,14 @@ export default function PlaylistEdit({ playlist, onSaved, onBack }) {
             onChange={(e) => setGenre(e.target.value)}
             placeholder="e.g. Horror, Comedy, Drama"
           />
+        </label>
+
+        <label>
+          Visibility
+          <select value={active ? 'active' : 'inactive'} onChange={(e) => setActive(e.target.value === 'active')}>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive (hidden from users)</option>
+          </select>
         </label>
 
         <label>

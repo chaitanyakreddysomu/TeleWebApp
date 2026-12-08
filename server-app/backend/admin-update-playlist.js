@@ -34,7 +34,7 @@ exports.handler = async (event) => {
   }
 
   const { fields, fileBuffer, mimeType } = await parseMultipart(event);
-  const { playlistId, title, status, genre, episodeCountOverride } = fields;
+  const { playlistId, title, status, genre, episodeCountOverride, active } = fields;
   if (!playlistId) {
     return { statusCode: 400, body: JSON.stringify({ error: 'playlistId is required' }) };
   }
@@ -49,6 +49,7 @@ exports.handler = async (event) => {
   if (episodeCountOverride !== undefined) {
     patch.episode_count_override = episodeCountOverride.trim() ? parseInt(episodeCountOverride, 10) : null;
   }
+  if (active !== undefined) patch.active = active === 'true';
 
   if (fileBuffer) {
     const form = new FormData();

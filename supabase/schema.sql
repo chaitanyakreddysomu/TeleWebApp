@@ -10,6 +10,10 @@ create table if not exists playlists (
   -- null = "Auto" (show the live count of uploaded episodes); a number here
   -- overrides the displayed count (e.g. a planned total ahead of uploads).
   episode_count_override integer,
+  -- false = hidden from regular users entirely; the admin still sees it (with
+  -- a red "inactive" treatment in the grid) so it can be fixed up and
+  -- reactivated without losing its episodes.
+  active boolean not null default true,
   created_at timestamptz default now()
 );
 

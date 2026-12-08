@@ -220,6 +220,28 @@ main { display: flex; flex-direction: column; gap: 22px; }
   background: var(--border);
 }
 
+.modal-oversized-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 14px;
+}
+
+.modal-oversized-item span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modal-oversized-item span:last-child {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
 .loader-wrap {
   display: flex;
   align-items: center;
@@ -386,6 +408,23 @@ h2.playlist-header-title {
   justify-content: center;
   box-shadow: var(--shadow);
 }
+.tile-inactive {
+  border: 2px solid #dc2626;
+  background: #fee2e2;
+}
+.tile-inactive-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow);
+}
 .tile-updating-pill {
   position: absolute;
   bottom: 8px;
@@ -401,6 +440,14 @@ h2.playlist-header-title {
   text-align: center;
 }
 
+.playlist-sticky-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  margin: 0 -16px;
+  padding: 10px 16px 0;
+  background: var(--tg-theme-bg-color, var(--bg));
+}
 .search-row {
   position: relative;
   margin-bottom: 10px;
@@ -467,6 +514,28 @@ h2.playlist-header-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  margin: -20px -16px 0;
+  padding: 20px 16px 10px;
+  background: var(--tg-theme-bg-color, var(--bg));
+}
+.episode-topbar-title {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-weight: 600;
+  font-size: 0.95em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.round-btn-spacer {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
 }
 .topbar-right-group {
   display: flex;
@@ -829,6 +898,10 @@ h2.playlist-header-title {
   transition: box-shadow 0.12s ease;
 }
 .card:hover { box-shadow: var(--shadow-md); }
+.card-inactive {
+  background: #fee2e2;
+  border-color: #dc2626;
+}
 .episode-admin-actions {
   position: absolute;
   top: -8px;

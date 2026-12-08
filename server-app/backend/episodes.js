@@ -17,6 +17,14 @@ exports.handler = async (event) => {
   const playlistId = event.queryStringParameters?.playlistId;
   if (!playlistId) return { statusCode: 400, body: JSON.stringify({ error: 'playlistId is required' }) };
 
+  const isAdmin = String(user.id) === String(process.env.ADMIN_TELEGRAM_ID);
+  if (!isAdmin) {
+    const [playlistRow] = await sbFetch(`playlists?select=active&id=eq.${encodeURIComponent(playlistId)}`);
+    if (playlistRow && playlistRow.active === false) {
+      return { statusCode: 404, body: JSON.stringify({ error: 'Not found' }) };
+    }
+  }
+
   const episodes = await sbFetch(
     `episodes?select=id,title,performer,file_name,file_size,duration_seconds,created_at&playlist_id=eq.${encodeURIComponent(playlistId)}&order=created_at.asc`
   );

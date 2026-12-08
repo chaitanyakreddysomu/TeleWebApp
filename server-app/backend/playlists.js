@@ -4,9 +4,10 @@ const { sbFetch } = require('./_lib/supabase');
 exports.handler = async (event) => {
   const user = verifyInitData(getInitData(event), process.env.TELEGRAM_BOT_TOKEN);
   if (!user) return { statusCode: 401, body: JSON.stringify({ error: 'Invalid or missing Telegram session' }) };
+  const isAdmin = String(user.id) === String(process.env.ADMIN_TELEGRAM_ID);
 
   const [playlists, recentEpisodes] = await Promise.all([
-    sbFetch('playlists?select=id,title,description,image_file_id,status,genre,episode_count_override,episodes(count)&order=title'),
+    sbFetch('playlists?select=id,title,description,image_file_id,status,genre,episode_count_override,active,episodes(count)&order=title'),
     sbFetch('episodes?select=playlist_id,created_at&order=created_at.desc'),
   ]);
 
@@ -16,7 +17,14 @@ exports.handler = async (event) => {
     if (!latestByPlaylist.has(ep.playlist_id)) latestByPlaylist.set(ep.playlist_id, ep.created_at);
   }
 
-  const items = playlists.map((p) => ({
+  // "Uncategorized" is a holding area for episodes awaiting proper sorting, and
+  // an inactive playlist is hidden on purpose (being fixed up) - only the admin
+  // needs to see either; regular users get neither in their home grid.
+  const visiblePlaylists = isAdmin
+    ? playlists
+    : playlists.filter((p) => p.title !== 'Uncategorized' && p.active !== false);
+
+  const items = visiblePlaylists.map((p) => ({
     id: p.id,
     title: p.title,
     description: p.description,
@@ -25,6 +33,7 @@ exports.handler = async (event) => {
       : null,
     status: p.status || 'running',
     genre: p.genre || null,
+    active: p.active !== false,
     episodeCount: p.episode_count_override ?? (p.episodes?.[0]?.count ?? 0),
     episodeCountOverride: p.episode_count_override,
     latestEpisodeAt: latestByPlaylist.get(p.id) || null,

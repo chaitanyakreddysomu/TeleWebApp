@@ -17,9 +17,34 @@ function significantWords(str) {
     .filter((w) => w.length >= 2);
 }
 
-function overlapCount(wordsA, wordsB) {
-  const setB = new Set(wordsB);
-  return wordsA.filter((w) => setB.has(w)).length;
+// Fully normalized for an exact-match check: icons stripped, case-folded,
+// punctuation collapsed to spaces, whitespace collapsed - so "🔥 Sigma Love! 🔥"
+// and "sigma   love" compare equal without relying on word-overlap at all.
+function normalize(str) {
+  return stripIcons(str)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Words too generic to prove two titles are the same series on their own -
+// seeing "love" or "season" in common tells you nothing; seeing "sigma" does.
+// Drawn from words that kept causing false merges between unrelated series.
+const GENERIC_WORDS = new Set([
+  'the', 'of', 'a', 'an', 'and', 'or', 'in', 'to',
+  'love', 'life', 'story', 'stories', 'season', 'part', 'series',
+  'episode', 'episodes', 'ep', 'audio', 'vol', 'volume', 'new', 'full',
+  'drama', 'audiobook', 'novel', 'book', 'chapter', 'hindi', 'telugu',
+  'tamil', 'english',
+]);
+
+function meaningfulWords(words) {
+  return words.filter((w) => !GENERIC_WORDS.has(w));
+}
+
+function isSubset(shorterWords, longerSet) {
+  return shorterWords.every((w) => longerSet.has(w));
 }
 
 // Many bot uploads are named "<episode number> <series name>.mp3" with no
@@ -33,15 +58,30 @@ function extractNameFromFileName(fileName) {
   return stripped || null;
 }
 
-// A candidate "matches" an existing playlist name when enough of their significant
-// words overlap: short names (1-2 words) need just one shared word, longer names
-// need at least 2, so near-duplicate captions/titles land in the same playlist
-// without requiring an exact string match.
-function isFuzzyMatch(candidateWords, otherWords) {
-  if (!candidateWords.length || !otherWords.length) return false;
-  const shared = overlapCount(candidateWords, otherWords);
-  const threshold = candidateWords.length >= 3 ? 2 : 1;
-  return shared >= threshold;
+// Two checks, either one is enough to call it a match:
+//  1. Exact match once both names are fully normalized (icons/case/punctuation
+//     stripped) - catches pure formatting differences on the SAME series name.
+//  2. A real subset match (every word of whichever side is shorter appears in
+//     the other), but only counting "meaningful" words - generic ones (love,
+//     season, part, a language name, ...) are stripped first, so two different
+//     series that merely share a common word never collide on that alone.
+//     If filtering leaves either side with nothing (the whole name was generic
+//     words), only the exact-match check above can still match it.
+function isFuzzyMatch(candidateName, candidateWords, otherName, otherWords) {
+  if (normalize(candidateName) === normalize(otherName)) return true;
+
+  const meaningfulCandidate = meaningfulWords(candidateWords);
+  const meaningfulOther = meaningfulWords(otherWords);
+  if (!meaningfulCandidate.length || !meaningfulOther.length) return false;
+
+  const [shorter, longer] = meaningfulCandidate.length <= meaningfulOther.length
+    ? [meaningfulCandidate, meaningfulOther]
+    : [meaningfulOther, meaningfulCandidate];
+  // A single surviving word is still risky on its own unless it's a decently
+  // specific one (short words like "ok"/"ep2" are too ambiguous to trust alone).
+  if (shorter.length === 1 && shorter[0].length < 4) return false;
+
+  return isSubset(shorter, new Set(longer));
 }
 
 // Groups an episode into a playlist by performer, title and/or file name: checks
@@ -65,7 +105,7 @@ async function resolvePlaylistId(performer, title, fileName) {
 
     for (const name of matchCandidates) {
       const candidateWords = significantWords(name);
-      const match = playlistsWithWords.find((p) => isFuzzyMatch(candidateWords, p.words));
+      const match = playlistsWithWords.find((p) => isFuzzyMatch(name, candidateWords, p.title, p.words));
       if (match) return match.id;
     }
   }
