@@ -175,12 +175,18 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                           const res = await onPushToR2(episodeIds, (i, total) => {
                             setPushingToR2(`Pushing ${i + 1}/${total}…`);
                           });
-                          const ok = res.results.filter((r) => r.ok).length;
+                          const succeeded = res.results.filter((r) => r.ok);
                           const failed = res.results.filter((r) => !r.ok);
+                          const totalOriginal = succeeded.reduce((sum, r) => sum + (r.originalBytes || 0), 0);
+                          const totalCompressed = succeeded.reduce((sum, r) => sum + (r.compressedBytes || 0), 0);
+                          const savedPct = totalOriginal ? Math.round((1 - totalCompressed / totalOriginal) * 100) : 0;
                           const failMsg = failed.length
                             ? `\nFailed: ${failed.map((r) => r.error).join(', ')}`
                             : '';
-                          alert(`Pushed ${ok} of ${res.results.length} episodes to R2.${failMsg}`);
+                          alert(
+                            `Pushed ${succeeded.length} of ${res.results.length} episodes to R2.\n` +
+                            `${fmtSize(totalOriginal)} -> ${fmtSize(totalCompressed)} (${savedPct}% smaller)${failMsg}`
+                          );
                         } catch (err) {
                           alert(`Push to R2 failed: ${err.message}`);
                         } finally {

@@ -1,6 +1,7 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
 const { uploadToR2 } = require('./_lib/r2');
+const { compressAudio } = require('./_lib/compress-audio');
 
 // One-off test endpoint: downloads a single episode from Telegram and uploads
 // it to R2, unchanged (no compression), recording the key on the episode row
@@ -40,10 +41,11 @@ exports.handler = async (event) => {
   if (!fileRes.ok) {
     return { statusCode: 502, body: JSON.stringify({ error: 'Could not download file from Telegram' }) };
   }
-  const buffer = Buffer.from(await fileRes.arrayBuffer());
+  const original = Buffer.from(await fileRes.arrayBuffer());
+  const compressed = await compressAudio(original);
 
   const key = `test/${episode.id}-${episode.file_name || 'episode.mp3'}`;
-  await uploadToR2(key, buffer, fileRes.headers.get('content-type') || 'audio/mpeg');
+  await uploadToR2(key, compressed, 'audio/mpeg');
 
   await sbFetch(`episodes?id=eq.${encodeURIComponent(episode.id)}`, {
     method: 'PATCH',
@@ -51,5 +53,13 @@ exports.handler = async (event) => {
     prefer: 'return=minimal',
   });
 
-  return { statusCode: 200, body: JSON.stringify({ ok: true, key, bytes: buffer.length }) };
+  return {
+    statusCode: 200,
+    body: JSON.stringify({
+      ok: true,
+      key,
+      originalBytes: original.length,
+      compressedBytes: compressed.length,
+    }),
+  };
 };

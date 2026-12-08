@@ -106,7 +106,13 @@ export default function App() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ episodeId: episodeIds[i] }),
         });
-        results.push({ episodeId: episodeIds[i], ok: true, key: res.key, bytes: res.bytes });
+        results.push({
+          episodeId: episodeIds[i],
+          ok: true,
+          key: res.key,
+          originalBytes: res.originalBytes,
+          compressedBytes: res.compressedBytes,
+        });
       } catch (err) {
         results.push({ episodeId: episodeIds[i], ok: false, error: err.message });
       }
