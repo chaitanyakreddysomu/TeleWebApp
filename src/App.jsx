@@ -119,11 +119,26 @@ export default function App() {
 
   // The free quota can run out between loading the episode list and actually
   // pressing play (a slot used up elsewhere), so the stream itself can still
-  // 403 even though the list showed it unlocked - surface the paywall instead
-  // of leaving the player stuck in "loading" forever.
-  function handleStreamError() {
-    if (activeEpisode) setLockedEpisode(activeEpisode);
+  // 403 even though the list showed it unlocked. But <audio>'s error event
+  // fires for ANY failure (network blip, Telegram hiccup, etc.), not just
+  // access-denied - so check the real status before deciding this is a
+  // paywall case, instead of treating every error as "locked" (which wrongly
+  // popped the paywall even for premium users on an unrelated glitch).
+  async function handleStreamError() {
+    const ep = activeEpisode;
     setActiveEpisode(null);
+    if (!ep) return;
+    try {
+      const res = await fetch(streamUrl(ep.id), { headers: { Range: 'bytes=0-1' } });
+      res.body?.cancel?.();
+      if (res.status === 403) {
+        setLockedEpisode(ep);
+      } else if (!res.ok) {
+        alert('Could not play this episode. Please try again.');
+      }
+    } catch {
+      alert('Could not play this episode. Please try again.');
+    }
   }
 
   async function handleWatchAd() {
