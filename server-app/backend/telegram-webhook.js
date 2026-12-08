@@ -15,6 +15,23 @@ function callBot(method, body) {
   });
 }
 
+// Telegram rate-limits sendAudio/sendVoice (429) when many files are forwarded
+// back-to-back, as happens with a bulk /episodes upload - retries with the
+// backoff Telegram itself reports (capped, so one stuck file can't hang the
+// whole batch) instead of silently treating a failed post as a success.
+async function sendToChannelWithRetry(method, body, maxRetries = 2) {
+  let json;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const res = await callBot(method, body);
+    json = await res.json();
+    if (json.ok) return json;
+    const retryAfter = json.parameters?.retry_after;
+    if (!retryAfter || attempt === maxRetries) break;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(retryAfter, 5) * 1000));
+  }
+  return json;
+}
+
 function formatDate(d) {
   const day = String(d.getUTCDate()).padStart(2, '0');
   const month = d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
@@ -274,15 +291,25 @@ exports.handler = async (event) => {
         // returns the full message - so we can store the channel's own file_id
         // as the source of truth, not the one from this private DM.
         const isVoice = !!message.voice;
-        const channelRes = await callBot(isVoice ? 'sendVoice' : 'sendAudio', {
+        const channelJson = await sendToChannelWithRetry(isVoice ? 'sendVoice' : 'sendAudio', {
           chat_id: process.env.TELEGRAM_CHANNEL_ID,
           [isVoice ? 'voice' : 'audio']: audio.file_id,
           caption: message.caption || undefined,
           performer: audio.performer || undefined,
           title: audio.title || undefined,
         });
-        const channelJson = await channelRes.json();
-        const channelAudio = channelJson.result?.audio || channelJson.result?.voice || audio;
+
+        if (!channelJson.ok) {
+          // Never fall back to the private-DM file_id as if it were a channel
+          // post - that's how episodes ended up in the app without actually
+          // being in the channel. Tell the admin instead so they know to resend.
+          await callBot('sendMessage', {
+            chat_id: chatId,
+            text: `⚠️ Failed to post "${message.caption || audio.file_name || 'this file'}" to the channel (${channelJson.description || 'Telegram error'}). NOT added - please resend it.`,
+          });
+          return { statusCode: 200, body: 'channel post failed' };
+        }
+        const channelAudio = channelJson.result.audio || channelJson.result.voice;
 
         const title = (message.caption || '').trim() || null;
         await sbFetch('episodes', {
