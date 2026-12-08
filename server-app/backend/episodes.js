@@ -26,7 +26,7 @@ exports.handler = async (event) => {
   }
 
   const selectFields = isAdmin
-    ? 'id,title,performer,file_name,file_size,duration_seconds,created_at,r2_key'
+    ? 'id,title,performer,file_name,file_size,duration_seconds,created_at,r2_key,r2_file_size'
     : 'id,title,performer,file_name,file_size,duration_seconds,created_at';
   const episodes = await sbFetch(
     `episodes?select=${selectFields}&playlist_id=eq.${encodeURIComponent(playlistId)}&order=created_at.asc`

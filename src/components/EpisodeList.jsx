@@ -346,7 +346,10 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
       <div className="list">
         {visibleEpisodes.map((ep) => {
           const isActive = ep.id === activeId;
-          const meta = [fmtDuration(ep.duration_seconds), fmtSize(ep.file_size)].filter(Boolean).join(' · ');
+          // Admin-only: once an episode is migrated, show R2's (compressed)
+          // size instead of the original Telegram file_size.
+          const displaySize = ep.r2_file_size || ep.file_size;
+          const meta = [fmtDuration(ep.duration_seconds), fmtSize(displaySize)].filter(Boolean).join(' · ');
           return (
             <div
               key={ep.id}

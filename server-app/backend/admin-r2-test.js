@@ -49,7 +49,7 @@ exports.handler = async (event) => {
 
   await sbFetch(`episodes?id=eq.${encodeURIComponent(episode.id)}`, {
     method: 'PATCH',
-    body: JSON.stringify({ r2_key: key }),
+    body: JSON.stringify({ r2_key: key, r2_file_size: compressed.length }),
     prefer: 'return=minimal',
   });
 
