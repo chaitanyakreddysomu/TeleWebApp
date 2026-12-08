@@ -337,6 +337,16 @@ h2.playlist-header-title {
 .search-row {
   position: relative;
   margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.search-row .series-search {
+  flex: 1;
+  min-width: 0;
+}
+.search-row .round-btn {
+  margin-bottom: 0;
 }
 .search-icon {
   position: absolute;

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search, CheckCircle2 } from 'lucide-react';
+import { Search, CheckCircle2, Plus } from 'lucide-react';
 
 // A playlist counts as "updating" while a new episode is still landing live
 // from a channel post - treated as recent for a couple minutes after it shows up.
@@ -10,7 +10,7 @@ function isUpdating(playlist) {
   return Date.now() - new Date(playlist.latestEpisodeAt).getTime() < UPDATING_WINDOW_MS;
 }
 
-export default function PlaylistGrid({ playlists, onSelect, isAdmin }) {
+export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePlaylist }) {
   const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
   const [search, setSearch] = useState('');
   const [selectedGenre, setSelectedGenre] = useState(null);
@@ -47,6 +47,19 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin }) {
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
+        {isAdmin && (
+          <button
+            type="button"
+            className="round-btn"
+            aria-label="New playlist"
+            onClick={() => {
+              const title = window.prompt('New playlist name');
+              if (title && title.trim()) onCreatePlaylist(title.trim());
+            }}
+          >
+            <Plus size={18} />
+          </button>
+        )}
       </div>
 
       {genres.length > 0 && (

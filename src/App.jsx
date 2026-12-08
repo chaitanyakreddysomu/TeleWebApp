@@ -82,6 +82,15 @@ export default function App() {
     await refreshCurrent();
   }
 
+  async function createPlaylist(title) {
+    await api('/api/admin-create-playlist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title }),
+    });
+    await refreshPlaylists();
+  }
+
   // While the home grid is visible, poll for new episodes landing live (e.g. a
   // channel post syncing in) so the "Uploading..." pill reflects real progress.
   useEffect(() => {
@@ -344,6 +353,7 @@ export default function App() {
             playlists={playlists}
             onSelect={openPlaylist}
             isAdmin={!!me?.isAdmin}
+            onCreatePlaylist={createPlaylist}
           />
         )}
       </main>
