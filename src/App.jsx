@@ -121,6 +121,15 @@ export default function App() {
     setLockedEpisode(ep);
   }
 
+  // The free quota can run out between loading the episode list and actually
+  // pressing play (a slot used up elsewhere), so the stream itself can still
+  // 403 even though the list showed it unlocked - surface the paywall instead
+  // of leaving the player stuck in "loading" forever.
+  function handleStreamError() {
+    if (activeEpisode) setLockedEpisode(activeEpisode);
+    setActiveEpisode(null);
+  }
+
   async function handleWatchAd() {
     if (!lockedEpisode) return;
     try {
@@ -211,7 +220,7 @@ export default function App() {
   const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile && !showUpi && !showPremiumUsers;
   const streamSrc = activeEpisode ? streamUrl(activeEpisode.id) : null;
   const resuming = !!resumeInfo && resumeInfo.episodeId === activeEpisode?.id;
-  const player = useAudioPlayer(streamSrc, { autoPlay: !resuming });
+  const player = useAudioPlayer(streamSrc, { autoPlay: !resuming, onError: handleStreamError });
 
   useEffect(() => {
     if (resuming && player.duration > 0) {

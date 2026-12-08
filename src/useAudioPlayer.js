@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-export function useAudioPlayer(src, { autoPlay = true } = {}) {
+export function useAudioPlayer(src, { autoPlay = true, onError } = {}) {
   const audioRef = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -69,6 +69,11 @@ export function useAudioPlayer(src, { autoPlay = true } = {}) {
       onWaiting: () => setLoading(true),
       onPause: () => setPlaying(false),
       onEnded: () => setPlaying(false),
+      onError: () => {
+        setLoading(false);
+        setPlaying(false);
+        onError?.();
+      },
     },
   };
 }
