@@ -15,11 +15,13 @@ function callBot(method, body) {
   });
 }
 
-// Telegram rate-limits sendAudio/sendVoice (429) when many files are forwarded
-// back-to-back, as happens with a bulk /episodes upload - retries with the
-// backoff Telegram itself reports (capped, so one stuck file can't hang the
-// whole batch) instead of silently treating a failed post as a success.
-async function sendToChannelWithRetry(method, body, maxRetries = 2) {
+// Telegram rate-limits sendAudio/sendVoice (429) when ~20+ files are forwarded
+// back-to-back, as happens with a bulk /episodes upload - waits 30s (Telegram's
+// own reported wait, if longer) and retries once, instead of silently treating
+// a failed post as a success. Kept synchronous (not backgrounded) on purpose:
+// deferring this would let several rate-limited files "wait" at once and finish
+// out of order, corrupting the in-memory progress counter below.
+async function sendToChannelWithRetry(method, body, maxRetries = 1) {
   let json;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     const res = await callBot(method, body);
@@ -27,7 +29,7 @@ async function sendToChannelWithRetry(method, body, maxRetries = 2) {
     if (json.ok) return json;
     const retryAfter = json.parameters?.retry_after;
     if (!retryAfter || attempt === maxRetries) break;
-    await new Promise((resolve) => setTimeout(resolve, Math.min(retryAfter, 5) * 1000));
+    await new Promise((resolve) => setTimeout(resolve, Math.max(retryAfter, 30) * 1000));
   }
   return json;
 }
