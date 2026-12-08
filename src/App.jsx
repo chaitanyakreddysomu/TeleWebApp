@@ -92,6 +92,14 @@ export default function App() {
     await refreshCurrent();
   }
 
+  async function pushPlaylistToR2(playlistId) {
+    return api('/api/admin-r2-test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playlistId }),
+    });
+  }
+
   async function createPlaylist(title) {
     await api('/api/admin-create-playlist', {
       method: 'POST',
@@ -354,6 +362,7 @@ export default function App() {
               onDelete={deleteEpisode}
               onEditEpisode={updateEpisodeTitle}
               onMoveEpisode={moveEpisode}
+              onPushToR2={pushPlaylistToR2}
               allPlaylists={playlists}
               onLockedTap={handleLockedTap}
             />

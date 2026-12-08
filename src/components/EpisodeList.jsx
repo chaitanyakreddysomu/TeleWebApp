@@ -29,7 +29,7 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, onEditEpisode, onMoveEpisode, allPlaylists, onLockedTap }) {
+export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, onEditEpisode, onMoveEpisode, onPushToR2, allPlaylists, onLockedTap }) {
   // Default to the first 100 instead of rendering every episode at once -
   // large playlists (100s of episodes) were slow to mount otherwise. null means
   // "All", which the user can still pick via the range pills.
@@ -39,6 +39,7 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
   const [showDuplicates, setShowDuplicates] = useState(false);
   const [showOversized, setShowOversized] = useState(false);
   const [movingEpisode, setMovingEpisode] = useState(null);
+  const [pushingToR2, setPushingToR2] = useState(false);
   const [showTopbarTitle, setShowTopbarTitle] = useState(false);
   const titleRef = useRef(null);
 
@@ -159,6 +160,32 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                       }}
                     >
                       Episodes over 20MB ({oversizedEpisodes.length})
+                    </button>
+                  )}
+                  {onPushToR2 && (
+                    <button
+                      type="button"
+                      className="dropdown-item"
+                      disabled={pushingToR2}
+                      onClick={async () => {
+                        setShowMenu(false);
+                        setPushingToR2(true);
+                        try {
+                          const res = await onPushToR2(playlist.id);
+                          const ok = res.results.filter((r) => r.ok).length;
+                          const failed = res.results.filter((r) => !r.ok);
+                          const failMsg = failed.length
+                            ? `\nFailed: ${failed.map((r) => r.error).join(', ')}`
+                            : '';
+                          alert(`Pushed ${ok} of ${res.results.length} episodes to R2.${failMsg}`);
+                        } catch (err) {
+                          alert(`Push to R2 failed: ${err.message}`);
+                        } finally {
+                          setPushingToR2(false);
+                        }
+                      }}
+                    >
+                      {pushingToR2 ? 'Pushing to R2…' : 'Push to R2 (test)'}
                     </button>
                   )}
                 </div>
