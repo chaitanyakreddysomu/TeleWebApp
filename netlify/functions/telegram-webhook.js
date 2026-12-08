@@ -141,9 +141,14 @@ exports.handler = async (event) => {
       const text = (message.text || '').trim();
 
       if (text === '/start') {
+        await saveMiniAppUser(message.from);
         await callBot('sendMessage', {
           chat_id: chatId,
           text: [
+            `Hello ${message.from.first_name || 'there'}! 👋`,
+            '',
+            'Open the app to start listening.',
+            '',
             'Admin commands:',
             '/add - create a new playlist',
             '/episodes - upload episodes to a playlist',
