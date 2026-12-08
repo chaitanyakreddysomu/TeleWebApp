@@ -205,17 +205,19 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                   >
                     <Pencil size={12} />
                   </button>
-                  <button
-                    type="button"
-                    className="episode-edit-btn"
-                    aria-label="Move episode to another playlist"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setMovingEpisode(ep);
-                    }}
-                  >
-                    <FolderInput size={12} />
-                  </button>
+                  {playlist.title === 'Uncategorized' && (
+                    <button
+                      type="button"
+                      className="episode-edit-btn"
+                      aria-label="Move episode to another playlist"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMovingEpisode(ep);
+                      }}
+                    >
+                      <FolderInput size={12} />
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="episode-delete-btn"
