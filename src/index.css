@@ -104,6 +104,55 @@ main { display: flex; flex-direction: column; gap: 22px; }
   box-shadow: var(--shadow);
 }
 
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.modal-card {
+  background: var(--card);
+  border-radius: 16px;
+  padding: 20px;
+  max-width: 360px;
+  width: 100%;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--shadow);
+}
+
+.modal-card h3 {
+  margin: 0;
+}
+
+.modal-summary {
+  margin: 0;
+  color: var(--primary);
+}
+
+.modal-missing-list {
+  overflow-y: auto;
+  max-height: 200px;
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted, #666);
+}
+
+.modal-close-btn {
+  align-self: flex-end;
+  padding: 8px 16px;
+}
+
 .loader-wrap {
   display: flex;
   align-items: center;
@@ -692,11 +741,17 @@ h2.playlist-header-title {
   transition: box-shadow 0.12s ease;
 }
 .card:hover { box-shadow: var(--shadow-md); }
-.episode-delete-btn {
+.episode-admin-actions {
   position: absolute;
   top: -8px;
   right: -8px;
   z-index: 1;
+  display: flex;
+  gap: 6px;
+}
+
+.episode-delete-btn,
+.episode-edit-btn {
   width: 24px;
   height: 24px;
   padding: 0;
@@ -704,12 +759,19 @@ h2.playlist-header-title {
   border-radius: 50%;
   border: 1px solid var(--border);
   background: #fff;
-  color: #ef4444;
   display: flex;
   align-items: center;
   justify-content: center;
   box-shadow: var(--shadow);
   cursor: pointer;
+}
+
+.episode-delete-btn {
+  color: #ef4444;
+}
+
+.episode-edit-btn {
+  color: var(--accent, #2563eb);
 }
 
 /* Telegram-style audio pill */

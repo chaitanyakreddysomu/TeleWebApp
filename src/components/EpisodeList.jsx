@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, CheckCircle2, Pencil, Lock, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil, Lock, X, ListChecks } from 'lucide-react';
 
 // Same leading-number extraction episodes.js uses to sort/rank episodes, so
 // the range pills line up with what the server already treats as the order.
@@ -29,8 +29,9 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, onLockedTap }) {
+export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, onEditEpisode, onLockedTap }) {
   const [range, setRange] = useState(null); // null = show all
+  const [showMissing, setShowMissing] = useState(false);
 
   // Episodes already come back in play order (numbered-by-filename first, then
   // upload order for anything unnumbered - see episodes.js). Bot-uploaded audio
@@ -41,6 +42,16 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
   const ranges = [];
   for (let start = 1; start <= maxNumber; start += RANGE_SIZE) {
     ranges.push([start, Math.min(start + RANGE_SIZE - 1, maxNumber)]);
+  }
+
+  // Gaps in the numbering - a manual episode-count override (the planned
+  // total) extends the scan past what's actually uploaded yet, so "missing"
+  // also covers episodes not uploaded at all, not just holes between them.
+  const totalExpected = playlist.episodeCountOverride ?? maxNumber;
+  const presentNumbers = new Set(effectiveNumbers);
+  const missingNumbers = [];
+  for (let n = 1; n <= totalExpected; n++) {
+    if (!presentNumbers.has(n)) missingNumbers.push(n);
   }
 
   const visibleEpisodes = range
@@ -61,7 +72,31 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
             <Pencil size={18} />
           </button>
         )}
+        {isAdmin && (
+          <button type="button" className="round-btn" onClick={() => setShowMissing(true)} aria-label="Missing episodes">
+            <ListChecks size={18} />
+          </button>
+        )}
       </div>
+
+      {showMissing && (
+        <div className="modal-overlay" onClick={() => setShowMissing(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3>Missing episodes</h3>
+            <p className="modal-summary">
+              {missingNumbers.length === 0
+                ? `All ${totalExpected} episodes are present.`
+                : `${missingNumbers.length} of ${totalExpected} episodes missing`}
+            </p>
+            {missingNumbers.length > 0 && (
+              <div className="modal-missing-list">{missingNumbers.join(', ')}</div>
+            )}
+            <button type="button" className="modal-close-btn" onClick={() => setShowMissing(false)}>
+              Close
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="playlist-header">
         {playlist.imageUrl && (
@@ -120,19 +155,36 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
               onClick={() => (ep.locked ? onLockedTap(ep) : (isActive ? onToggle() : onPlay(ep)))}
             >
               {isAdmin && (
-                <button
-                  type="button"
-                  className="episode-delete-btn"
-                  aria-label="Delete episode"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (window.confirm(`Delete "${ep.file_name || ep.title || 'this episode'}"?`)) {
-                      onDelete(ep.id);
-                    }
-                  }}
-                >
-                  <X size={14} />
-                </button>
+                <div className="episode-admin-actions">
+                  <button
+                    type="button"
+                    className="episode-edit-btn"
+                    aria-label="Edit episode title"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const current = ep.title || stripExtension(ep.file_name) || '';
+                      const next = window.prompt('Episode title', current);
+                      if (next != null && next.trim() && next.trim() !== current) {
+                        onEditEpisode(ep.id, next.trim());
+                      }
+                    }}
+                  >
+                    <Pencil size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    className="episode-delete-btn"
+                    aria-label="Delete episode"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (window.confirm(`Delete "${ep.file_name || ep.title || 'this episode'}"?`)) {
+                        onDelete(ep.id);
+                      }
+                    }}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
               )}
               <div className={`pill${isActive ? ' active' : ''}${ep.locked ? ' locked' : ''}`}>
                 <div className="pill-icon">
@@ -147,8 +199,10 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                   )}
                 </div>
                 <div className="pill-body">
-                  {/* top line: audio file name, extension stripped */}
-                  {ep.file_name && <div className="pill-title">{stripExtension(ep.file_name)}</div>}
+                  {/* top line: admin-edited title if set, else the audio file name */}
+                  {(ep.title || ep.file_name) && (
+                    <div className="pill-title">{ep.title || stripExtension(ep.file_name)}</div>
+                  )}
                   {isActive ? (
                     <div className="pill-performer pill-now-playing">
                       {loading ? 'Loading…' : 'Now playing'}

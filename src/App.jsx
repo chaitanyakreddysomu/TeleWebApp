@@ -73,6 +73,15 @@ export default function App() {
     await refreshCurrent();
   }
 
+  async function updateEpisodeTitle(episodeId, title) {
+    await api('/api/admin-update-episode', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ episodeId, title }),
+    });
+    await refreshCurrent();
+  }
+
   // While the home grid is visible, poll for new episodes landing live (e.g. a
   // channel post syncing in) so the "Uploading..." pill reflects real progress.
   useEffect(() => {
@@ -324,6 +333,7 @@ export default function App() {
               isAdmin={!!me?.isAdmin}
               onEdit={setEditingPlaylist}
               onDelete={deleteEpisode}
+              onEditEpisode={updateEpisodeTitle}
               onLockedTap={handleLockedTap}
             />
           )
