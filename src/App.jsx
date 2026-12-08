@@ -14,9 +14,8 @@ import Paywall from './components/Paywall.jsx';
 import UpiPay from './components/UpiPay.jsx';
 import AdminPremiumUsers from './components/AdminPremiumUsers.jsx';
 
-// Ad-unlock is wired end-to-end but has no ad network plugged in yet - flip this
-// on once an Adsgram/Monetag block id is configured.
-const AD_UNLOCK_AVAILABLE = false;
+const ADSGRAM_BLOCK_ID = '64259';
+const AD_UNLOCK_AVAILABLE = true;
 
 const PLAYBACK_STORAGE_KEY = 'telemini_playback';
 
@@ -130,13 +129,17 @@ export default function App() {
   async function handleWatchAd() {
     if (!lockedEpisode) return;
     try {
+      // Only unlock once Adsgram confirms the ad was actually watched through -
+      // show() rejects if the user skips/closes it early, so the catch below
+      // means "no reward", not a real error.
+      await window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID }).show();
       await api('/api/unlock-ad', { method: 'POST', body: JSON.stringify({ episodeId: lockedEpisode.id }) });
       const ep = lockedEpisode;
       setLockedEpisode(null);
       if (activePlaylist) await openPlaylist(activePlaylist);
       playEpisode(ep);
     } catch (err) {
-      alert(`Could not unlock episode: ${err.message}`);
+      if (err?.message) alert(`Could not unlock episode: ${err.message}`);
     }
   }
 
