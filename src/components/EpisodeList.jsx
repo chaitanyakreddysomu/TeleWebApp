@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, CheckCircle2, Pencil, Lock, X, ListChecks, FolderInput } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil, Lock, X, ListChecks, FolderInput, Copy } from 'lucide-react';
 
 // Same leading-number extraction episodes.js uses to sort/rank episodes, so
 // the range pills line up with what the server already treats as the order.
@@ -30,8 +30,12 @@ function stripExtension(name) {
 }
 
 export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, onEditEpisode, onMoveEpisode, allPlaylists, onLockedTap }) {
-  const [range, setRange] = useState(null); // null = show all
+  // Default to the first 100 instead of rendering every episode at once -
+  // large playlists (100s of episodes) were slow to mount otherwise. null means
+  // "All", which the user can still pick via the range pills.
+  const [range, setRange] = useState([1, RANGE_SIZE]);
   const [showMissing, setShowMissing] = useState(false);
+  const [showDuplicates, setShowDuplicates] = useState(false);
   const [movingEpisode, setMovingEpisode] = useState(null);
 
   // Episodes already come back in play order (numbered-by-filename first, then
@@ -54,6 +58,15 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
   for (let n = 1; n <= totalExpected; n++) {
     if (!presentNumbers.has(n)) missingNumbers.push(n);
   }
+
+  // Same numbering source as the gaps above - any number that shows up on more
+  // than one episode (duplicate upload, misnamed file, etc).
+  const numberCounts = new Map();
+  effectiveNumbers.forEach((n) => numberCounts.set(n, (numberCounts.get(n) || 0) + 1));
+  const duplicateNumbers = [...numberCounts.entries()]
+    .filter(([, count]) => count > 1)
+    .map(([n]) => n)
+    .sort((a, b) => a - b);
 
   const visibleEpisodes = range
     ? episodes.filter((_ep, i) => {
@@ -78,6 +91,11 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                 <ListChecks size={18} />
               </button>
             )}
+            {duplicateNumbers.length > 0 && (
+              <button type="button" className="round-btn" onClick={() => setShowDuplicates(true)} aria-label="Duplicate episodes">
+                <Copy size={18} />
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -95,6 +113,21 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
               <div className="modal-missing-list">{missingNumbers.join(', ')}</div>
             )}
             <button type="button" className="modal-close-btn" onClick={() => setShowMissing(false)}>
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showDuplicates && (
+        <div className="modal-overlay" onClick={() => setShowDuplicates(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3>Duplicate episodes</h3>
+            <p className="modal-summary">
+              {duplicateNumbers.length} number{duplicateNumbers.length === 1 ? '' : 's'} appear more than once
+            </p>
+            <div className="modal-missing-list">{duplicateNumbers.join(', ')}</div>
+            <button type="button" className="modal-close-btn" onClick={() => setShowDuplicates(false)}>
               Close
             </button>
           </div>

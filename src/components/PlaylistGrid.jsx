@@ -27,11 +27,16 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePla
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return playlists.filter((p) => {
-      if (selectedGenre && p.genre !== selectedGenre) return false;
-      if (q && !p.title.toLowerCase().includes(q)) return false;
-      return true;
-    });
+    return playlists
+      .filter((p) => {
+        if (selectedGenre && p.genre !== selectedGenre) return false;
+        if (q && !p.title.toLowerCase().includes(q)) return false;
+        return true;
+      })
+      // Case-insensitive alphabetical - the backend already orders by title,
+      // but a plain SQL sort is case-sensitive (all-caps names float to the
+      // top), which doesn't read as "alphabetical" to a user.
+      .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
   }, [playlists, search, selectedGenre]);
 
   return (
