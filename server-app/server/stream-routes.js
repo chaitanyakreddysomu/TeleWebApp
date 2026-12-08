@@ -24,13 +24,29 @@ async function streamHandler(req, res) {
   const fileId = rows[0]?.file_id;
   if (!fileId) return res.status(404).send('Episode not found');
 
-  const fileInfoRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${fileId}`);
-  const fileInfo = await fileInfoRes.json();
+  // Telegram's bot API is shared with the background R2-migration work
+  // (same bot token) - if that's busy or Telegram is slow/rate-limiting,
+  // these calls could otherwise hang indefinitely with no error ever
+  // reaching the <audio> element (stuck "loading" forever). A timeout turns
+  // that into a real, visible failure instead.
+  let fileInfo, tgRes;
+  try {
+    const fileInfoRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${fileId}`, {
+      signal: AbortSignal.timeout(15000),
+    });
+    fileInfo = await fileInfoRes.json();
+  } catch (err) {
+    return res.status(504).send(`Telegram timed out resolving the file: ${err.message}`);
+  }
   if (!fileInfo.ok) return res.status(502).send('Could not resolve file from Telegram');
 
   const fileUrl = `https://api.telegram.org/file/bot${process.env.TELEGRAM_BOT_TOKEN}/${fileInfo.result.file_path}`;
   const range = req.headers.range;
-  const tgRes = await fetch(fileUrl, range ? { headers: { range } } : {});
+  try {
+    tgRes = await fetch(fileUrl, { headers: range ? { range } : {}, signal: AbortSignal.timeout(15000) });
+  } catch (err) {
+    return res.status(504).send(`Telegram timed out starting the download: ${err.message}`);
+  }
 
   res.status(tgRes.status);
   res.setHeader('content-type', tgRes.headers.get('content-type') || 'audio/mpeg');
