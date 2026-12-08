@@ -3,6 +3,7 @@ const { resolvePlaylistId } = require('./_lib/resolve-playlist');
 const { grantPremiumDays } = require('./_lib/access');
 const { entitiesToHtml } = require('./_lib/telegram-entities');
 const { runBroadcast } = require('./remind-broadcast-background');
+const { keepAlive } = require('../server/keep-alive');
 
 const BOT_API = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
 
@@ -407,15 +408,16 @@ exports.handler = async (event) => {
         message_id: cb.message.message_id,
         text: 'Sent: 0 (starting…)',
       });
-      // Runs in the background on its own - this server stays alive, unlike a
-      // serverless function, so there's no need to hand off to a separate
-      // process for it to keep going past this request's response.
-      runBroadcast({
+      // Runs after this handler returns its response. On a persistent host
+      // (Render/Railway) that's automatic; on Vercel, keepAlive() explicitly
+      // tells the platform to let it finish instead of freezing the function
+      // right after the response goes out.
+      keepAlive(runBroadcast({
         chatId: cb.message.chat.id,
         messageId: cb.message.message_id,
         text: session.text,
         photoFileId: session.photoFileId,
-      }).catch((err) => console.error('remind broadcast failed', err));
+      }));
       return { statusCode: 200, body: 'broadcast started' };
     }
 
