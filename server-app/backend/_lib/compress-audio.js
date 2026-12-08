@@ -1,4 +1,5 @@
 const { spawn } = require('child_process');
+const { Readable } = require('stream');
 const ffmpegPath = require('ffmpeg-static');
 
 // Re-encodes spoken-word audio to a lower bitrate before it goes to R2 - cuts
@@ -8,6 +9,12 @@ const ffmpegPath = require('ffmpeg-static');
 function compressAudio(buffer, { bitrate = '64k' } = {}) {
   return new Promise((resolve, reject) => {
     const ffmpeg = spawn(ffmpegPath, [
+      // Force ffmpeg to read the whole input before deciding stream params -
+      // the default probe size cut detection short on a piped (non-seekable)
+      // stream, producing a near-empty output with exit code 0 (silent
+      // corruption, not a reported error) on some files.
+      '-analyzeduration', '2147483647',
+      '-probesize', '2147483647',
       '-i', 'pipe:0',
       '-vn',
       '-ac', '1',
@@ -23,15 +30,26 @@ function compressAudio(buffer, { bitrate = '64k' } = {}) {
     ffmpeg.on('error', reject);
     ffmpeg.on('close', (code) => {
       if (code !== 0) return reject(new Error(`ffmpeg exited with code ${code}: ${stderr.slice(-500)}`));
-      resolve(Buffer.concat(chunks));
+      const result = Buffer.concat(chunks);
+      // Guards the known failure mode above: ffmpeg can exit 0 while having
+      // produced effectively nothing. Spoken-word MP3 never compresses to
+      // under ~2% of its original size, so treat that as a real failure
+      // instead of silently uploading a broken file.
+      if (result.length < 1000 || result.length < buffer.length * 0.02) {
+        return reject(new Error(`ffmpeg produced a suspiciously small output (${result.length} bytes from ${buffer.length}): ${stderr.slice(-500)}`));
+      }
+      resolve(result);
     });
 
+    // Readable.from(...).pipe(...) instead of a raw write()+end() call -
+    // lets Node's stream machinery handle backpressure against ffmpeg's
+    // stdin pipe properly for large buffers, rather than risking a partial
+    // write if the OS pipe can't accept it all at once.
     ffmpeg.stdin.on('error', () => {
       // EPIPE if ffmpeg exits early (e.g. bad input) - the 'close' handler
       // above already reports that failure, nothing more to do here.
     });
-    ffmpeg.stdin.write(buffer);
-    ffmpeg.stdin.end();
+    Readable.from(buffer).pipe(ffmpeg.stdin);
   });
 }
 
