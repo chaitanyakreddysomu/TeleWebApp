@@ -169,9 +169,13 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                       disabled={pushingToR2}
                       onClick={async () => {
                         setShowMenu(false);
+                        const episodeIds = episodes.filter((ep) => !ep.r2_key).map((ep) => ep.id);
+                        if (episodeIds.length === 0) {
+                          alert('All episodes already pushed to R2.');
+                          return;
+                        }
                         setPushingToR2('Pushing to R2…');
                         try {
-                          const episodeIds = episodes.map((ep) => ep.id);
                           const res = await onPushToR2(episodeIds, (i, total) => {
                             setPushingToR2(`Pushing ${i + 1}/${total}…`);
                           });
