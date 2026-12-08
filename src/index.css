@@ -699,6 +699,7 @@ h2.playlist-header-title {
   z-index: 1;
   width: 24px;
   height: 24px;
+  padding: 0;
   flex-shrink: 0;
   border-radius: 50%;
   border: 1px solid var(--border);
