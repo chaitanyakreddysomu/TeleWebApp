@@ -15,9 +15,12 @@ function callBot(method, body) {
 }
 
 async function sendOne(userId, text, photoFileId) {
+  // text already comes in as HTML (converted from Telegram's entities array
+  // when the admin sent the reminder) - parse_mode here is what makes that
+  // bold/italic/quote formatting actually render for recipients.
   const res = photoFileId
-    ? await callBot('sendPhoto', { chat_id: userId, photo: photoFileId, caption: text || undefined })
-    : await callBot('sendMessage', { chat_id: userId, text });
+    ? await callBot('sendPhoto', { chat_id: userId, photo: photoFileId, caption: text || undefined, parse_mode: 'HTML' })
+    : await callBot('sendMessage', { chat_id: userId, text, parse_mode: 'HTML' });
   if (!res.ok) return false;
   const json = await res.json().catch(() => null);
   return !!json?.ok;

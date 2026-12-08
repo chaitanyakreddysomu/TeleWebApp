@@ -1,6 +1,7 @@
 const { sbFetch } = require('./_lib/supabase');
 const { resolvePlaylistId } = require('./_lib/resolve-playlist');
 const { grantPremiumDays } = require('./_lib/access');
+const { entitiesToHtml } = require('./_lib/telegram-entities');
 
 const BOT_API = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
 
@@ -226,8 +227,12 @@ exports.handler = async (event) => {
 
       if (session?.awaiting === 'remind_message') {
         const photo = message.photo ? message.photo[message.photo.length - 1] : null;
-        const remindText = (message.text || message.caption || '').trim();
-        if (!remindText && !photo) {
+        const rawText = message.text || message.caption || '';
+        // Keep bold/italic/quote/etc formatting (Telegram sends it as plain text
+        // + an entities array, not markup) by converting to HTML and sending
+        // with parse_mode: 'HTML' everywhere below, instead of flattening it.
+        const remindText = entitiesToHtml(rawText, message.entities || message.caption_entities).trim();
+        if (!rawText.trim() && !photo) {
           await callBot('sendMessage', { chat_id: chatId, text: 'Please send text or a photo (with caption) for the reminder.' });
           return { statusCode: 200, body: 'empty reminder' };
         }
@@ -236,9 +241,9 @@ exports.handler = async (event) => {
 
         await callBot('sendMessage', { chat_id: chatId, text: '📢 Reminder preview:' });
         if (photo) {
-          await callBot('sendPhoto', { chat_id: chatId, photo: photo.file_id, caption: remindText || undefined });
+          await callBot('sendPhoto', { chat_id: chatId, photo: photo.file_id, caption: remindText || undefined, parse_mode: 'HTML' });
         } else {
-          await callBot('sendMessage', { chat_id: chatId, text: remindText });
+          await callBot('sendMessage', { chat_id: chatId, text: remindText, parse_mode: 'HTML' });
         }
         await callBot('sendMessage', {
           chat_id: chatId,
