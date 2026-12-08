@@ -14,7 +14,7 @@ function stripExtension(name) {
 
 const DISMISS_THRESHOLD = 70;
 
-export default function Player({ episode, playing, loading, progress, duration, toggle, seek, audioSource, onOpenFull, onDismiss }) {
+export default function Player({ episode, playing, loading, progress, duration, toggle, seek, onOpenFull, onDismiss }) {
   const dragStartY = useRef(null);
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -65,9 +65,6 @@ export default function Player({ episode, playing, loading, progress, duration, 
       </button>
       <div className="player-body" onClick={onOpenFull}>
         <div className="player-title">{stripExtension(episode.file_name) || episode.title || 'Untitled'}</div>
-        {audioSource && (
-          <div className="player-source-badge">{audioSource === 'r2' ? '☁️ R2' : '📡 Telegram'}</div>
-        )}
         <div className="player-seek-row">
           <span className="player-time">{fmt(progress)}</span>
           <input

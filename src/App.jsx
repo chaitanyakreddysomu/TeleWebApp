@@ -42,7 +42,6 @@ export default function App() {
   const [showNowPlaying, setShowNowPlaying] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [resumeInfo, setResumeInfo] = useState(null);
-  const [audioSource, setAudioSource] = useState(null);
 
   async function refreshPlaylists() {
     const { items } = await api('/api/playlists');
@@ -148,23 +147,6 @@ export default function App() {
     const id = setInterval(() => { refreshCurrent(); }, 5000);
     return () => clearInterval(id);
   }, [activePlaylist, episodes]);
-
-  // Admin-only diagnostic: no devtools access when testing from inside
-  // Telegram's own app, so surface which backend actually served the current
-  // episode (r2 vs telegram) directly in the UI instead.
-  useEffect(() => {
-    if (!me?.isAdmin || !activeEpisode) {
-      setAudioSource(null);
-      return;
-    }
-    let cancelled = false;
-    fetch(streamUrl(activeEpisode.id), { headers: { Range: 'bytes=0-1' } })
-      .then((res) => {
-        if (!cancelled) setAudioSource(res.headers.get('x-audio-source'));
-      })
-      .catch(() => { if (!cancelled) setAudioSource(null); });
-    return () => { cancelled = true; };
-  }, [me, activeEpisode]);
 
   function playEpisode(ep) {
     setActiveEpisode(ep);
@@ -441,7 +423,6 @@ export default function App() {
           duration={player.duration}
           toggle={player.toggle}
           seek={player.seek}
-          audioSource={me?.isAdmin ? audioSource : null}
           onOpenFull={() => setShowNowPlaying(true)}
           onDismiss={dismissPlayer}
         />
