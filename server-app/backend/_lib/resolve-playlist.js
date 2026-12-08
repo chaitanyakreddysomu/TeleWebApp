@@ -22,6 +22,17 @@ function overlapCount(wordsA, wordsB) {
   return wordsA.filter((w) => setB.has(w)).length;
 }
 
+// Many bot uploads are named "<episode number> <series name>.mp3" with no
+// performer/caption tag at all. Strips the extension and any leading episode
+// number (plus the separator after it: space, dot, underscore or dash) so
+// "72 Some Series Name.mp3" yields "Some Series Name" as a match candidate.
+function extractNameFromFileName(fileName) {
+  if (!fileName) return null;
+  const noExt = fileName.replace(/\.[^./\\]+$/, '');
+  const stripped = noExt.replace(/^\s*\d+[\s._-]+/, '').trim();
+  return stripped || null;
+}
+
 // A candidate "matches" an existing playlist name when enough of their significant
 // words overlap: short names (1-2 words) need just one shared word, longer names
 // need at least 2, so near-duplicate captions/titles land in the same playlist
@@ -33,13 +44,14 @@ function isFuzzyMatch(candidateWords, otherWords) {
   return shared >= threshold;
 }
 
-// Groups an episode into a playlist by performer and/or title: checks both names
-// (performer first) against existing playlists using fuzzy word overlap (icons
-// stripped, near-duplicate wording tolerated), reuses a match if found, otherwise
-// creates a new playlist named after whichever of the two is available. Falls back
-// to "Uncategorized" when neither gives a usable name.
-async function resolvePlaylistId(performer, title) {
-  const candidates = [performer, title]
+// Groups an episode into a playlist by performer, title and/or file name: checks
+// each name (performer first, then caption, then the series name embedded in the
+// file name) against existing playlists using fuzzy word overlap (icons stripped,
+// near-duplicate wording tolerated), reuses a match if found, otherwise creates a
+// new playlist named after whichever of the three is available. Falls back to
+// "Uncategorized" when none gives a usable name.
+async function resolvePlaylistId(performer, title, fileName) {
+  const candidates = [performer, title, extractNameFromFileName(fileName)]
     .map((v) => v?.trim())
     .filter((v) => v && !PLACEHOLDER_NAMES.test(v));
 

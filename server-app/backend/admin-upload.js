@@ -60,7 +60,7 @@ exports.handler = async (event) => {
   }
 
   const audio = tgJson.result.audio || tgJson.result.document;
-  const playlistId = await resolvePlaylistId(audio.performer, title.trim());
+  const playlistId = await resolvePlaylistId(audio.performer, title.trim(), audio.file_name);
   const [episode] = await sbFetch('episodes', {
     method: 'POST',
     body: JSON.stringify({

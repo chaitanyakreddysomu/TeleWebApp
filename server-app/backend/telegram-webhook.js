@@ -519,7 +519,7 @@ exports.handler = async (event) => {
   // title = the message caption (what you actually typed when posting the audio).
   // No fallback: stays null if the post has no caption.
   const title = (post.caption || '').trim() || null;
-  const playlistId = await resolvePlaylistId(audio.performer, title);
+  const playlistId = await resolvePlaylistId(audio.performer, title, audio.file_name);
   await sbFetch('episodes', {
     method: 'POST',
     body: JSON.stringify({
