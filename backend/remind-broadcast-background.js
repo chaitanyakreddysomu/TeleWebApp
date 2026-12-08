@@ -28,9 +28,12 @@ async function sendOne(userId, text, photoFileId) {
 
 const BATCH_SIZE = 25;
 
-exports.handler = async (event) => {
-  const { chatId, messageId, text, photoFileId } = JSON.parse(event.body || '{}');
-
+// The actual broadcast work, exported as a plain function so a long-running
+// server (server/index.js) can call it directly and let it run in the
+// background without an HTTP round-trip. exports.handler below is kept only
+// for environments (like Netlify Background Functions) that invoke this file
+// over HTTP instead.
+async function runBroadcast({ chatId, messageId, text, photoFileId }) {
   const rows = await sbFetch('mini_users?select=user_id&limit=50000');
   const userIds = [...new Set(rows.map((r) => r.user_id))];
   const total = userIds.length;
@@ -65,6 +68,10 @@ exports.handler = async (event) => {
     text: `✅ Reminder completed\n\nSent: ${sent}\nBlocked: ${blocked}\nTotal: ${total}`,
   });
   await callBot('sendMessage', { chat_id: chatId, text: '💥 Reminder sending completed successfully!' });
+}
 
+exports.runBroadcast = runBroadcast;
+exports.handler = async (event) => {
+  await runBroadcast(JSON.parse(event.body || '{}'));
   return { statusCode: 200, body: 'done' };
 };

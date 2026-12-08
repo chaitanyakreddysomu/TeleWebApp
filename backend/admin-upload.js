@@ -3,9 +3,10 @@ const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
 const { resolvePlaylistId } = require('./_lib/resolve-playlist');
 
-// NOTE: Netlify Functions cap request bodies at ~6MB, so this path only works for short
-// clips. For longer episodes, post the audio directly into the private Telegram channel
-// instead -- the telegram-webhook function auto-indexes it (no size limit from Netlify).
+// NOTE: the server caps request bodies at 25MB (see server/index.js's express.raw
+// limit), so this path still only suits short clips. For longer episodes, post the
+// audio directly into the private Telegram channel, or DM it to the bot via
+// /episodes - either way telegram-webhook.js auto-indexes it with no size limit.
 
 function parseMultipart(event) {
   return new Promise((resolve, reject) => {

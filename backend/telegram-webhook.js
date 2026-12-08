@@ -2,6 +2,7 @@ const { sbFetch } = require('./_lib/supabase');
 const { resolvePlaylistId } = require('./_lib/resolve-playlist');
 const { grantPremiumDays } = require('./_lib/access');
 const { entitiesToHtml } = require('./_lib/telegram-entities');
+const { runBroadcast } = require('./remind-broadcast-background');
 
 const BOT_API = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
 
@@ -406,19 +407,15 @@ exports.handler = async (event) => {
         message_id: cb.message.message_id,
         text: 'Sent: 0 (starting…)',
       });
-      // Hands off to a background function - broadcasting to every user can take
-      // longer than this webhook is allowed to run, and still needs to keep
-      // editing this message with progress as it goes.
-      await fetch(`${process.env.URL}/.netlify/functions/remind-broadcast-background`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chatId: cb.message.chat.id,
-          messageId: cb.message.message_id,
-          text: session.text,
-          photoFileId: session.photoFileId,
-        }),
-      });
+      // Runs in the background on its own - this server stays alive, unlike a
+      // serverless function, so there's no need to hand off to a separate
+      // process for it to keep going past this request's response.
+      runBroadcast({
+        chatId: cb.message.chat.id,
+        messageId: cb.message.message_id,
+        text: session.text,
+        photoFileId: session.photoFileId,
+      }).catch((err) => console.error('remind broadcast failed', err));
       return { statusCode: 200, body: 'broadcast started' };
     }
 

@@ -1,7 +1,6 @@
 [build]
   command = "npm run build"
   publish = "dist"
-  functions = "netlify/functions"
 
 [dev]
   command = "npm run dev"
@@ -10,18 +9,13 @@
   publish = "dist"
   autoLaunch = false
 
+# Backend (bot webhook, episodes/playlists APIs, audio/image streaming) now
+# lives on Render/Railway, not Netlify Functions. This proxies every /api/*
+# call straight through server-side, so the browser still sees a same-origin
+# request - frontend code (src/api.js) needed no changes at all.
+# TODO: replace with the real deployed backend URL once it's live.
 [[redirects]]
   from = "/api/*"
-  to = "/.netlify/functions/:splat"
+  to = "https://REPLACE-WITH-YOUR-BACKEND-URL.onrender.com/api/:splat"
   status = 200
-
-[[edge_functions]]
-  path = "/api/stream"
-  function = "stream"
-
-[[edge_functions]]
-  path = "/api/playlist-image"
-  function = "playlist-image"
-
-[functions."premium-reminders"]
-  schedule = "0 3 * * *"
+  force = true
