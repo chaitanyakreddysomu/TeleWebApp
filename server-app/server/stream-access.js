@@ -2,7 +2,7 @@
 // now removed) - same free tier + premium + ad-unlock logic, reusing the
 // Node _lib/supabase.js instead of raw fetch with duplicated headers.
 const { sbFetch } = require('../backend/_lib/supabase');
-const { getPremiumUntil, isPremiumActive, consumeDailyUnlock } = require('../backend/_lib/access');
+const { isPremiumOnlyMode, getPremiumUntil, isPremiumActive, consumeDailyUnlock } = require('../backend/_lib/access');
 
 async function checkEpisodeAccess({ telegramId, episodeId }) {
   const epRows = await sbFetch(`episodes?select=id&id=eq.${encodeURIComponent(episodeId)}`);
@@ -10,6 +10,9 @@ async function checkEpisodeAccess({ telegramId, episodeId }) {
 
   const premiumUntil = await getPremiumUntil(telegramId);
   if (isPremiumActive(premiumUntil)) return true;
+
+  // Kill switch: when on, only premium unlocks anything - no free quota, no ads.
+  if (await isPremiumOnlyMode()) return false;
 
   const adRows = await sbFetch(
     `episode_ad_unlocks?select=episode_id&telegram_id=eq.${encodeURIComponent(telegramId)}&episode_id=eq.${encodeURIComponent(episodeId)}`

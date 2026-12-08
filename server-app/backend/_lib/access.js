@@ -1,6 +1,15 @@
 const { sbFetch } = require('./supabase');
+const { getSetting } = require('./settings');
 
 const FREE_EPISODE_LIMIT = 10;
+
+// Kill switch for the free daily quota and ad-unlock entirely: when on, only
+// premium users can play anything (no free plays, no "watch an ad" option).
+// Stored in app_settings (key "premium_only_mode"), not hardcoded, so the admin
+// can flip it from the app itself with no code push - see admin-settings.js.
+async function isPremiumOnlyMode() {
+  return (await getSetting('premium_only_mode', false)) === true;
+}
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
@@ -81,6 +90,7 @@ async function getAdUnlockedIds(telegramId, episodeIds) {
 
 module.exports = {
   FREE_EPISODE_LIMIT,
+  isPremiumOnlyMode,
   todayIST,
   getPremiumUntil,
   isPremiumActive,

@@ -3,6 +3,7 @@ import { User } from 'lucide-react';
 import { api, streamUrl } from './api.js';
 import { useAudioPlayer } from './useAudioPlayer.js';
 import PlaylistGrid from './components/PlaylistGrid.jsx';
+import AdminSettings from './components/AdminSettings.jsx';
 import EpisodeList from './components/EpisodeList.jsx';
 import AdminUpload from './components/AdminUpload.jsx';
 import PlaylistEdit from './components/PlaylistEdit.jsx';
@@ -15,7 +16,6 @@ import UpiPay from './components/UpiPay.jsx';
 import AdminPremiumUsers from './components/AdminPremiumUsers.jsx';
 
 const ADSGRAM_BLOCK_ID = '64259'; // Adsgram "episode-unlock" reward block
-const AD_UNLOCK_AVAILABLE = true;
 
 const PLAYBACK_STORAGE_KEY = 'telemini_playback';
 
@@ -38,6 +38,7 @@ export default function App() {
   const [showProfile, setShowProfile] = useState(false);
   const [showPremiumUsers, setShowPremiumUsers] = useState(false);
   const [editingPlaylist, setEditingPlaylist] = useState(null);
+  const [showAppSettings, setShowAppSettings] = useState(false);
   const [showNowPlaying, setShowNowPlaying] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [resumeInfo, setResumeInfo] = useState(null);
@@ -365,8 +366,10 @@ export default function App() {
             onSelect={openPlaylist}
             isAdmin={!!me?.isAdmin}
             onCreatePlaylist={createPlaylist}
+            onOpenSettings={() => setShowAppSettings(true)}
           />
         )}
+        {showAppSettings && <AdminSettings onClose={() => setShowAppSettings(false)} />}
       </main>
 
       {activeEpisode && <audio ref={player.audioRef} {...player.audioProps} />}
@@ -412,7 +415,7 @@ export default function App() {
 
       <Paywall
         episode={lockedEpisode}
-        adAvailable={AD_UNLOCK_AVAILABLE}
+        adAvailable={!!me?.adsEnabled}
         buying={buyingPremium}
         onWatchAd={handleWatchAd}
         onBuyPremium={handleBuyPremium}

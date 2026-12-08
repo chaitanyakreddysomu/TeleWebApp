@@ -1,6 +1,6 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
-const { FREE_EPISODE_LIMIT, getPremiumUntil, isPremiumActive, getDailyUnlockedIds, getAdUnlockedIds } = require('./_lib/access');
+const { FREE_EPISODE_LIMIT, isPremiumOnlyMode, getPremiumUntil, isPremiumActive, getDailyUnlockedIds, getAdUnlockedIds } = require('./_lib/access');
 
 // Picks out a leading episode number from the file name (e.g. "Ep 152 - X.m4a" -> 152)
 // so episodes sort in numeric order instead of upload order.
@@ -42,10 +42,12 @@ exports.handler = async (event) => {
   try {
     premiumUntil = await getPremiumUntil(telegramId);
     premiumActive = isPremiumActive(premiumUntil);
-    if (!premiumActive) {
+    if (!premiumActive && !(await isPremiumOnlyMode())) {
       dailyUnlockedIds = await getDailyUnlockedIds(telegramId);
       adUnlockedIds = await getAdUnlockedIds(telegramId, items.map((e) => e.id));
       quotaExhausted = dailyUnlockedIds.size >= FREE_EPISODE_LIMIT;
+    } else if (!premiumActive) {
+      quotaExhausted = true;
     }
   } catch (err) {
     // Access-control tables not migrated yet - fall back to "nothing locked"

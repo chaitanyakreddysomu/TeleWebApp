@@ -98,6 +98,18 @@ create table if not exists payment_claims (
   resolved_at timestamptz
 );
 
+-- Single-row key/value table for app-wide toggles the admin can flip from the
+-- app itself (no code push needed) - e.g. premium_only_mode. One row per key,
+-- value is jsonb so booleans/numbers/strings all fit without separate columns.
+create table if not exists app_settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
+insert into app_settings (key, value)
+values ('premium_only_mode', 'false'::jsonb)
+on conflict (key) do nothing;
+
 -- Functions use the Supabase service role key and bypass RLS.
 -- Leave RLS enabled with no public policies so the anon key (never used here) grants no access.
 alter table playlists enable row level security;
@@ -107,3 +119,4 @@ alter table daily_episode_unlocks enable row level security;
 alter table episode_ad_unlocks enable row level security;
 alter table payment_claims enable row level security;
 alter table bot_admin_state enable row level security;
+alter table app_settings enable row level security;
