@@ -36,6 +36,7 @@ async function streamHandler(req, res) {
       res.status(r2Res.statusCode);
       res.setHeader('content-type', r2Res.contentType);
       res.setHeader('accept-ranges', 'bytes');
+      res.setHeader('x-audio-source', 'r2');
       if (r2Res.contentLength != null) res.setHeader('content-length', r2Res.contentLength);
       if (r2Res.contentRange) res.setHeader('content-range', r2Res.contentRange);
       r2Res.body.pipe(res);
@@ -74,6 +75,7 @@ async function streamHandler(req, res) {
   res.status(tgRes.status);
   res.setHeader('content-type', tgRes.headers.get('content-type') || 'audio/mpeg');
   res.setHeader('accept-ranges', 'bytes');
+  res.setHeader('x-audio-source', 'telegram');
   if (tgRes.headers.get('content-length')) res.setHeader('content-length', tgRes.headers.get('content-length'));
   if (tgRes.headers.get('content-range')) res.setHeader('content-range', tgRes.headers.get('content-range'));
   Readable.fromWeb(tgRes.body).pipe(res);
