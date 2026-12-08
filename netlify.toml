@@ -10,12 +10,11 @@
   autoLaunch = false
 
 # Backend (bot webhook, episodes/playlists APIs, audio/image streaming) now
-# lives on Render/Railway, not Netlify Functions. This proxies every /api/*
-# call straight through server-side, so the browser still sees a same-origin
-# request - frontend code (src/api.js) needed no changes at all.
-# TODO: replace with the real deployed backend URL once it's live.
+# lives on Vercel (server-app/), not Netlify Functions. This proxies every
+# /api/* call straight through server-side, so the browser still sees a
+# same-origin request - frontend code (src/api.js) needed no changes at all.
 [[redirects]]
   from = "/api/*"
-  to = "https://REPLACE-WITH-YOUR-BACKEND-URL.onrender.com/api/:splat"
+  to = "https://telewebapp-server-app.vercel.app/api/:splat"
   status = 200
   force = true

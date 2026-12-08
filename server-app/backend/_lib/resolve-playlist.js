@@ -55,7 +55,18 @@ async function resolvePlaylistId(performer, title) {
   }
 
   const name = stripIcons(candidates[0] || 'Uncategorized') || 'Uncategorized';
-  const [created] = await sbFetch('playlists', { method: 'POST', body: JSON.stringify({ title: name }) });
+  // Upsert, not a plain insert: when nothing has a usable tag (no performer, no
+  // caption), every such episode falls back to this same "Uncategorized" name,
+  // so a plain insert only ever succeeds once - every post after the first
+  // crashed with a 409 unique-constraint violation on playlists.title, which
+  // Telegram then retried forever (that's the root cause behind the repeated
+  // 502/500s on both the old and new hosts). on_conflict reuses the existing
+  // row instead of erroring.
+  const [created] = await sbFetch('playlists?on_conflict=title', {
+    method: 'POST',
+    body: JSON.stringify({ title: name }),
+    prefer: 'resolution=merge-duplicates,return=representation',
+  });
   return created.id;
 }
 
