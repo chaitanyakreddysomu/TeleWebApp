@@ -67,6 +67,20 @@ async function setLastPlaylist(telegramId, playlistId, playlistTitle) {
   });
 }
 
+// Recipient list for /remind: every user who has ever pressed /start, kept
+// separate from app_users (which is premium-status only).
+async function saveMiniAppUser(user) {
+  await sbFetch('users?on_conflict=user_id', {
+    method: 'POST',
+    body: JSON.stringify({
+      user_id: user.id,
+      full_name: [user.first_name, user.last_name].filter(Boolean).join(' ') || null,
+      username: user.username ? `@${user.username}` : null,
+    }),
+    prefer: 'resolution=merge-duplicates,return=minimal',
+  });
+}
+
 // 3 buttons per row, 5 rows per page = 15 playlists per page, alphabetical
 // (playlists arrive pre-sorted by title.asc), plus a nav row when there's more
 // than one page.
@@ -129,9 +143,23 @@ exports.handler = async (event) => {
       if (text === '/start') {
         await callBot('sendMessage', {
           chat_id: chatId,
-          text: ['Admin commands:', '/add - create a new playlist', '/episodes - upload episodes to a playlist'].join('\n'),
+          text: [
+            'Admin commands:',
+            '/add - create a new playlist',
+            '/episodes - upload episodes to a playlist',
+            '/remind - broadcast a message to every bot user',
+          ].join('\n'),
         });
         return { statusCode: 200, body: 'start' };
+      }
+
+      if (text === '/remind') {
+        setEpisodeSession(fromId, { awaiting: 'remind_message' });
+        await callBot('sendMessage', {
+          chat_id: chatId,
+          text: 'Send the reminder message (text, or a photo with caption). It will be sent to every user who has pressed /start.',
+        });
+        return { statusCode: 200, body: 'remind prompt' };
       }
 
       if (text === '/add') {
@@ -189,6 +217,30 @@ exports.handler = async (event) => {
           text: `✅ Playlist "${created.title}" created. Use /episodes to upload audio to it.`,
         });
         return { statusCode: 200, body: 'playlist created' };
+      }
+
+      if (session?.awaiting === 'remind_message') {
+        const photo = message.photo ? message.photo[message.photo.length - 1] : null;
+        const remindText = (message.text || message.caption || '').trim();
+        if (!remindText && !photo) {
+          await callBot('sendMessage', { chat_id: chatId, text: 'Please send text or a photo (with caption) for the reminder.' });
+          return { statusCode: 200, body: 'empty reminder' };
+        }
+
+        setEpisodeSession(fromId, { awaiting: 'remind_confirm', text: remindText, photoFileId: photo?.file_id || null });
+
+        await callBot('sendMessage', { chat_id: chatId, text: '📢 Reminder preview:' });
+        if (photo) {
+          await callBot('sendPhoto', { chat_id: chatId, photo: photo.file_id, caption: remindText || undefined });
+        } else {
+          await callBot('sendMessage', { chat_id: chatId, text: remindText });
+        }
+        await callBot('sendMessage', {
+          chat_id: chatId,
+          text: 'Send this to every bot user?',
+          reply_markup: { inline_keyboard: [[{ text: '✅ Confirm', callback_data: 'remind_send' }, { text: '❌ Cancel', callback_data: 'remind_cancel' }]] },
+        });
+        return { statusCode: 200, body: 'remind preview' };
       }
 
       const audio = message.audio || message.voice;
@@ -252,6 +304,17 @@ exports.handler = async (event) => {
 
       return { statusCode: 200, body: 'ignored' };
     }
+
+    // Anyone else: just the /start -> save-as-remind-recipient + greeting flow.
+    if ((message.text || '').trim() === '/start') {
+      await saveMiniAppUser(message.from);
+      await callBot('sendMessage', {
+        chat_id: message.chat.id,
+        text: `Hello ${message.from.first_name || 'there'}! 👋\n\nOpen the app to start listening.`,
+      });
+      return { statusCode: 200, body: 'start saved' };
+    }
+    return { statusCode: 200, body: 'ignored: not admin' };
   }
 
   // Admin tapping buttons: pick a playlist for /episodes, or Approve/Reject a
@@ -301,6 +364,42 @@ exports.handler = async (event) => {
         text: `Selected "${playlist.title}". Start sending audio files.`,
       });
       return { statusCode: 200, body: 'playlist picked' };
+    }
+
+    if (action === 'remind_cancel') {
+      clearEpisodeSession(String(cb.from.id));
+      await callBot('answerCallbackQuery', { callback_query_id: cb.id });
+      await callBot('editMessageText', { chat_id: cb.message.chat.id, message_id: cb.message.message_id, text: '❌ Reminder cancelled.' });
+      return { statusCode: 200, body: 'reminder cancelled' };
+    }
+
+    if (action === 'remind_send') {
+      const session = getEpisodeSession(String(cb.from.id));
+      if (session?.awaiting !== 'remind_confirm') {
+        await callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'No reminder found' });
+        return { statusCode: 200, body: 'no reminder' };
+      }
+      clearEpisodeSession(String(cb.from.id));
+      await callBot('answerCallbackQuery', { callback_query_id: cb.id });
+      await callBot('editMessageText', {
+        chat_id: cb.message.chat.id,
+        message_id: cb.message.message_id,
+        text: 'Sent: 0 (starting…)',
+      });
+      // Hands off to a background function - broadcasting to every user can take
+      // longer than this webhook is allowed to run, and still needs to keep
+      // editing this message with progress as it goes.
+      await fetch(`${process.env.URL}/.netlify/functions/remind-broadcast-background`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chatId: cb.message.chat.id,
+          messageId: cb.message.message_id,
+          text: session.text,
+          photoFileId: session.photoFileId,
+        }),
+      });
+      return { statusCode: 200, body: 'broadcast started' };
     }
 
     const claimId = dataId;

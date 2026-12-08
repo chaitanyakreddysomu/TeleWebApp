@@ -1,0 +1,67 @@
+// Netlify Background Function (the "-background" suffix in the filename is
+// what makes Netlify run this async, up to 15 minutes, instead of the normal
+// ~10-26s limit): does the actual /remind send-to-everyone work and keeps
+// editing the admin's progress message as it goes.
+const { sbFetch } = require('./_lib/supabase');
+
+const BOT_API = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
+
+function callBot(method, body) {
+  return fetch(`${BOT_API}/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+async function sendOne(userId, text, photoFileId) {
+  const res = photoFileId
+    ? await callBot('sendPhoto', { chat_id: userId, photo: photoFileId, caption: text || undefined })
+    : await callBot('sendMessage', { chat_id: userId, text });
+  if (!res.ok) return false;
+  const json = await res.json().catch(() => null);
+  return !!json?.ok;
+}
+
+const BATCH_SIZE = 25;
+
+exports.handler = async (event) => {
+  const { chatId, messageId, text, photoFileId } = JSON.parse(event.body || '{}');
+
+  const rows = await sbFetch('users?select=user_id&limit=50000');
+  const userIds = [...new Set(rows.map((r) => r.user_id))];
+  const total = userIds.length;
+
+  let sent = 0;
+  let blocked = 0;
+
+  for (let start = 0; start < total; start += BATCH_SIZE) {
+    const batch = userIds.slice(start, start + BATCH_SIZE);
+    const results = await Promise.allSettled(batch.map((id) => sendOne(id, text, photoFileId)));
+    for (const r of results) {
+      if (r.status === 'fulfilled' && r.value) sent += 1;
+      else blocked += 1;
+    }
+
+    const processed = Math.min(start + BATCH_SIZE, total);
+    const percent = total ? Math.floor((processed / total) * 100) : 100;
+    try {
+      await callBot('editMessageText', {
+        chat_id: chatId,
+        message_id: messageId,
+        text: `Sent: ${sent} from ${total} (${percent}%)\nBlocked: ${blocked}\nWaiting: ${total - processed}`,
+      });
+    } catch {
+      // Telegram rate-limits message edits - a missed progress tick isn't fatal.
+    }
+  }
+
+  await callBot('editMessageText', {
+    chat_id: chatId,
+    message_id: messageId,
+    text: `✅ Reminder completed\n\nSent: ${sent}\nBlocked: ${blocked}\nTotal: ${total}`,
+  });
+  await callBot('sendMessage', { chat_id: chatId, text: '💥 Reminder sending completed successfully!' });
+
+  return { statusCode: 200, body: 'done' };
+};
