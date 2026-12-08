@@ -1172,6 +1172,12 @@ button.secondary:disabled { opacity: 0.6; cursor: default; }
   margin-bottom: 5px;
 }
 .player-performer { font-weight: 500; color: var(--muted); }
+.player-source-badge {
+  font-size: 0.68em;
+  color: var(--muted);
+  margin-top: -2px;
+  margin-bottom: 4px;
+}
 .player-seek-row { display: flex; align-items: center; gap: 8px; }
 .player-time { font-size: 0.7em; color: var(--muted); min-width: 30px; font-weight: 500; }
 
