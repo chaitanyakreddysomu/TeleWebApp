@@ -14,7 +14,7 @@ import Paywall from './components/Paywall.jsx';
 import UpiPay from './components/UpiPay.jsx';
 import AdminPremiumUsers from './components/AdminPremiumUsers.jsx';
 
-const ADSGRAM_BLOCK_ID = '64259';
+const ADSGRAM_BLOCK_ID = '64259'; // Adsgram "episode-unlock" reward block
 const AD_UNLOCK_AVAILABLE = true;
 
 const PLAYBACK_STORAGE_KEY = 'telemini_playback';
