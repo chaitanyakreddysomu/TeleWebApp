@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical } from 'lucide-react';
 
 // Same leading-number extraction episodes.js uses to sort/rank episodes, so
@@ -39,6 +39,22 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
   const [showDuplicates, setShowDuplicates] = useState(false);
   const [showOversized, setShowOversized] = useState(false);
   const [movingEpisode, setMovingEpisode] = useState(null);
+  const [showTopbarTitle, setShowTopbarTitle] = useState(false);
+  const titleRef = useRef(null);
+
+  // Topbar title stays hidden until the big header title scrolls out of view,
+  // then it takes its place, fixed at the top - same idea as the home page's
+  // sticky search/pills bar.
+  useEffect(() => {
+    const el = titleRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setShowTopbarTitle(!entry.isIntersecting),
+      { threshold: 0 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // Episodes already come back in play order (numbered-by-filename first, then
   // upload order for anything unnumbered - see episodes.js). Bot-uploaded audio
@@ -89,74 +105,70 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
         <button type="button" className="round-btn" onClick={onBack} aria-label="Back to series">
           <ArrowLeft size={20} />
         </button>
-        <div className="episode-topbar-title">{playlist.title}</div>
+        {showTopbarTitle && <div className="episode-topbar-title">{playlist.title}</div>}
         {isAdmin ? (
-          <button type="button" className="round-btn" onClick={() => setShowMenu(true)} aria-label="More options">
-            <MoreVertical size={18} />
-          </button>
+          <div className="episode-menu-wrap">
+            <button type="button" className="round-btn" onClick={() => setShowMenu((v) => !v)} aria-label="More options">
+              <MoreVertical size={18} />
+            </button>
+            {showMenu && (
+              <>
+                <div className="dropdown-backdrop" onClick={() => setShowMenu(false)} />
+                <div className="dropdown-menu">
+                  <button
+                    type="button"
+                    className="dropdown-item"
+                    onClick={() => {
+                      setShowMenu(false);
+                      onEdit(playlist);
+                    }}
+                  >
+                    Edit series
+                  </button>
+                  {missingNumbers.length > 0 && (
+                    <button
+                      type="button"
+                      className="dropdown-item"
+                      onClick={() => {
+                        setShowMenu(false);
+                        setShowMissing(true);
+                      }}
+                    >
+                      Missing episodes ({missingNumbers.length})
+                    </button>
+                  )}
+                  {duplicateNumbers.length > 0 && (
+                    <button
+                      type="button"
+                      className="dropdown-item"
+                      onClick={() => {
+                        setShowMenu(false);
+                        setShowDuplicates(true);
+                      }}
+                    >
+                      Duplicate episodes ({duplicateNumbers.length})
+                    </button>
+                  )}
+                  {oversizedEpisodes.length > 0 && (
+                    <button
+                      type="button"
+                      className="dropdown-item"
+                      onClick={() => {
+                        setShowMenu(false);
+                        setShowOversized(true);
+                      }}
+                    >
+                      Episodes over 20MB ({oversizedEpisodes.length})
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
         ) : (
           <div className="round-btn-spacer" />
         )}
       </div>
-
-      {showMenu && (
-        <div className="modal-overlay" onClick={() => setShowMenu(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h3>Series options</h3>
-            <div className="modal-playlist-list">
-              <button
-                type="button"
-                className="modal-playlist-option"
-                onClick={() => {
-                  setShowMenu(false);
-                  onEdit(playlist);
-                }}
-              >
-                Edit series
-              </button>
-              {missingNumbers.length > 0 && (
-                <button
-                  type="button"
-                  className="modal-playlist-option"
-                  onClick={() => {
-                    setShowMenu(false);
-                    setShowMissing(true);
-                  }}
-                >
-                  Missing episodes ({missingNumbers.length})
-                </button>
-              )}
-              {duplicateNumbers.length > 0 && (
-                <button
-                  type="button"
-                  className="modal-playlist-option"
-                  onClick={() => {
-                    setShowMenu(false);
-                    setShowDuplicates(true);
-                  }}
-                >
-                  Duplicate episodes ({duplicateNumbers.length})
-                </button>
-              )}
-              {oversizedEpisodes.length > 0 && (
-                <button
-                  type="button"
-                  className="modal-playlist-option"
-                  onClick={() => {
-                    setShowMenu(false);
-                    setShowOversized(true);
-                  }}
-                >
-                  Episodes over 20MB ({oversizedEpisodes.length})
-                </button>
-              )}
-            </div>
-            <button type="button" className="modal-close-btn" onClick={() => setShowMenu(false)}>
-              Close
-            </button>
-          </div>
-        </div>
-      )}
 
       {showMissing && (
         <div className="modal-overlay" onClick={() => setShowMissing(false)}>
@@ -255,7 +267,7 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
             onContextMenu={(e) => e.preventDefault()}
           />
         )}
-        <h2 className="playlist-header-title">{playlist.title}</h2>
+        <h2 className="playlist-header-title" ref={titleRef}>{playlist.title}</h2>
         <div className={`playlist-meta-row${playlist.genre ? '' : ' playlist-meta-row-centered'}`}>
           {playlist.status === 'completed' ? (
             <div className="playlist-status playlist-status-completed">
