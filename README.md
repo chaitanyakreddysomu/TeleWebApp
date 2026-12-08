@@ -8,11 +8,12 @@ stored for free in a private Telegram channel and streamed through a web player.
 - **Auth**: Telegram Mini App `initData`, verified server-side (HMAC) — no separate signup/login form.
 - **Admin**: whichever Telegram user ID matches `ADMIN_TELEGRAM_ID` sees the upload UI.
 - **Frontend**: React + Vite (`src/`), built to `dist/`, deployed on **Netlify** as a static site and opened inside Telegram via the bot's menu button.
-- **Backend**: a plain Node/Express server (`server/`), deployed on **Render/Railway** (or any Node host) — handles the Telegram bot webhook, the JSON APIs (`backend/*.js`), and audio/image streaming straight from Telegram (no response-size cap, since it's a real long-running process, not a serverless function). Netlify proxies `/api/*` through to it (see `netlify.toml`), so the frontend's own code never needs to know the backend's actual URL.
+- **Backend**: a plain Node/Express app, all under `server-app/` — handles the Telegram bot webhook, the JSON APIs (`server-app/backend/*.js`), and audio/image streaming straight from Telegram. Deployable either as a persistent Node process (Render/Railway, `server-app/server/index.js`, no response-size cap) or as Vercel serverless functions (`server-app/api/index.js` + `server-app/vercel.json`). Netlify proxies `/api/*` through to wherever it's deployed (see `netlify.toml`), so the frontend's own code never needs to know the backend's actual URL. `server-app/` has its own `package.json` — when deploying there, point the host's **Root Directory** at `server-app/`, not the repo root.
 
 ## Local setup
 ```
-npm install
+npm install          # frontend (repo root)
+cd server-app && npm install   # backend
 ```
 
 ## One-time setup
@@ -32,28 +33,37 @@ npm install
 3. Grab the project URL and the **service role key** (Settings → API).
 
 ### 4. Environment variables
-Copy `.env.example` → set real values on **both** Netlify (frontend build) and your backend host (Render/Railway):
+Copy `server-app/.env.example` → set real values on **both** Netlify (frontend build - unused there, but harmless) and your backend host:
 - `TELEGRAM_BOT_TOKEN`
 - `TELEGRAM_CHANNEL_ID`
 - `ADMIN_TELEGRAM_ID` — your own Telegram numeric user ID (message `@userinfobot` to get it)
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
 
-### 5. Deploy the backend (Render/Railway)
-- New Web Service → connect this repo.
+### 5. Deploy the backend
+Point the host at the **`server-app/`** directory (its Root Directory setting), not the repo root - it has its own `package.json`.
+
+**Render/Railway** (persistent process):
+- New Web Service → connect this repo, Root Directory `server-app`.
 - Build command: `npm install`
 - Start command: `npm run server` (runs `server/index.js`)
 - Add the environment variables above.
-- Once live, note the service's URL, e.g. `https://teleminiapp-backend.onrender.com`.
+
+**Vercel** (serverless):
+- New Project → connect this repo, Root Directory `server-app`.
+- Framework Preset: `Other`; Build Command and Output Directory: leave unset/empty (nothing to build).
+- Add the environment variables above. `server-app/vercel.json` handles routing (`/api/index`) and the daily premium-reminders cron.
+
+Either way, once live, note the resulting URL, e.g. `https://teleminiapp-backend.onrender.com` or `https://your-project.vercel.app`.
 
 ### 6. Deploy the frontend (Netlify)
 - Edit `netlify.toml`'s `/api/*` redirect `to =` value to point at the backend URL from step 5.
-- Connect the Git repo in Netlify's dashboard (or `netlify deploy --prod`) — it only builds/serves `dist/` now, no functions.
+- Connect the Git repo in Netlify's dashboard (or `netlify deploy --prod`) — it only builds/serves `dist/` now, no functions. Root Directory stays the repo root.
 
 ### 7. Point the Telegram webhook at your backend
 After deploying, run once:
 ```
-curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook?url=https://teleminiapp-backend.onrender.com/api/telegram-webhook"
+curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook?url=https://<your-backend-url>/api/telegram-webhook"
 ```
 This lets the bot auto-index any audio you post directly into the private channel.
 
