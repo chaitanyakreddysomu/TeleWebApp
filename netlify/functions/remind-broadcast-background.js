@@ -28,7 +28,7 @@ const BATCH_SIZE = 25;
 exports.handler = async (event) => {
   const { chatId, messageId, text, photoFileId } = JSON.parse(event.body || '{}');
 
-  const rows = await sbFetch('users?select=user_id&limit=50000');
+  const rows = await sbFetch('mini_users?select=user_id&limit=50000');
   const userIds = [...new Set(rows.map((r) => r.user_id))];
   const total = userIds.length;
 

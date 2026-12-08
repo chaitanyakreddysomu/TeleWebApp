@@ -70,7 +70,7 @@ async function setLastPlaylist(telegramId, playlistId, playlistTitle) {
 // Recipient list for /remind: every user who has ever pressed /start, kept
 // separate from app_users (which is premium-status only).
 async function saveMiniAppUser(user) {
-  await sbFetch('users?on_conflict=user_id', {
+  await sbFetch('mini_users?on_conflict=user_id', {
     method: 'POST',
     body: JSON.stringify({
       user_id: user.id,
