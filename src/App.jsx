@@ -137,6 +137,17 @@ export default function App() {
     return () => clearInterval(id);
   }, [activePlaylist, hydrated]);
 
+  // While viewing a playlist, poll for episodes still migrating to R2 (the
+  // "Uploading to cloud..." badge) so it flips to done/failed live instead of
+  // only updating on the next manual open.
+  useEffect(() => {
+    if (!activePlaylist) return;
+    const stillUploading = episodes.some((ep) => ep.r2_status === 'uploading');
+    if (!stillUploading) return;
+    const id = setInterval(() => { refreshCurrent(); }, 5000);
+    return () => clearInterval(id);
+  }, [activePlaylist, episodes]);
+
   function playEpisode(ep) {
     setActiveEpisode(ep);
     setPlayingPlaylist(activePlaylist);

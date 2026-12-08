@@ -1023,6 +1023,15 @@ h2.playlist-header-title {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.pill-r2-status {
+  font-size: 0.74em;
+  color: var(--primary);
+  font-weight: 600;
+  margin-top: 2px;
+}
+.pill-r2-failed {
+  color: #dc2626;
+}
 .pill-filename {
   font-size: 0.7em;
   color: var(--muted);

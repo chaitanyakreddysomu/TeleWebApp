@@ -30,7 +30,8 @@ create table if not exists episodes (
   source text default 'app_upload',
   created_at timestamptz default now(),
   r2_key text,
-  r2_file_size bigint
+  r2_file_size bigint,
+  r2_status text
 );
 
 create index if not exists episodes_playlist_id_idx on episodes (playlist_id, sort_order);
