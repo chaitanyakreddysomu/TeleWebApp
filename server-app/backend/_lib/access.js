@@ -1,9 +1,12 @@
 const { sbFetch } = require('./supabase');
 
-const FREE_EPISODE_LIMIT = 20;
+const FREE_EPISODE_LIMIT = 10;
 
-function todayUTC() {
-  return new Date().toISOString().slice(0, 10);
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+// The daily free quota resets at IST midnight, not UTC midnight.
+function todayIST() {
+  return new Date(Date.now() + IST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
 async function getPremiumUntil(telegramId) {
@@ -15,30 +18,29 @@ function isPremiumActive(premiumUntil) {
   return !!premiumUntil && premiumUntil.getTime() > Date.now();
 }
 
-async function getProgress(telegramId, playlistId) {
+// The free quota is global across all playlists and resets every IST day:
+// whichever 10 distinct episodes a user actually plays today (in any mix of
+// playlists) count against it - not the first 10 episodes of each playlist.
+async function getDailyUnlockedIds(telegramId) {
   const rows = await sbFetch(
-    `playlist_progress?select=unlocked_count,last_unlock_date&telegram_id=eq.${encodeURIComponent(telegramId)}&playlist_id=eq.${encodeURIComponent(playlistId)}`
+    `daily_episode_unlocks?select=episode_id&telegram_id=eq.${encodeURIComponent(telegramId)}&unlocked_date=eq.${todayIST()}`
   );
-  if (rows[0]) return rows[0];
-  await sbFetch('playlist_progress?on_conflict=telegram_id,playlist_id', {
-    method: 'POST',
-    body: JSON.stringify({ telegram_id: telegramId, playlist_id: playlistId, unlocked_count: FREE_EPISODE_LIMIT }),
-    prefer: 'return=minimal,resolution=ignore-duplicates',
-  });
-  return { unlocked_count: FREE_EPISODE_LIMIT, last_unlock_date: null };
+  return new Set(rows.map((r) => r.episode_id));
 }
 
-// Grants +1 unlock the first time this is called on a new UTC day. Returns the current unlocked_count.
-async function syncDailyGrant(telegramId, playlistId) {
-  const progress = await getProgress(telegramId, playlistId);
-  const today = todayUTC();
-  if (progress.last_unlock_date === today) return progress.unlocked_count;
-  const newCount = progress.unlocked_count + 1;
-  await sbFetch(
-    `playlist_progress?telegram_id=eq.${encodeURIComponent(telegramId)}&playlist_id=eq.${encodeURIComponent(playlistId)}`,
-    { method: 'PATCH', body: JSON.stringify({ unlocked_count: newCount, last_unlock_date: today }), prefer: 'return=minimal' }
-  );
-  return newCount;
+// Call when a user is about to play an episode: replaying something already
+// unlocked today is always allowed; a fresh episode is allowed only while
+// today's count is under FREE_EPISODE_LIMIT, and consumes one slot of it.
+async function consumeDailyUnlock(telegramId, episodeId) {
+  const dailyIds = await getDailyUnlockedIds(telegramId);
+  if (dailyIds.has(episodeId)) return true;
+  if (dailyIds.size >= FREE_EPISODE_LIMIT) return false;
+  await sbFetch('daily_episode_unlocks?on_conflict=telegram_id,unlocked_date,episode_id', {
+    method: 'POST',
+    body: JSON.stringify({ telegram_id: telegramId, unlocked_date: todayIST(), episode_id: episodeId }),
+    prefer: 'resolution=merge-duplicates,return=minimal',
+  });
+  return true;
 }
 
 async function grantPremiumDays(telegramId, days) {
@@ -79,11 +81,11 @@ async function getAdUnlockedIds(telegramId, episodeIds) {
 
 module.exports = {
   FREE_EPISODE_LIMIT,
-  todayUTC,
+  todayIST,
   getPremiumUntil,
   isPremiumActive,
-  getProgress,
-  syncDailyGrant,
+  getDailyUnlockedIds,
+  consumeDailyUnlock,
   getAdUnlockedIds,
   grantPremiumDays,
   rememberUser,

@@ -39,12 +39,16 @@ create table if not exists app_users (
   created_at timestamptz default now()
 );
 
-create table if not exists playlist_progress (
+-- Global, cross-playlist free quota: one row per episode a user actually
+-- plays on a given IST day. The day's free count is the row count for that
+-- date, however the episodes are split across playlists; it resets itself
+-- simply because tomorrow's date has no rows yet. Replaces the old
+-- playlist_progress table (per-playlist daily +1 grant).
+create table if not exists daily_episode_unlocks (
   telegram_id text not null,
-  playlist_id uuid not null references playlists(id) on delete cascade,
-  unlocked_count integer not null default 20,
-  last_unlock_date date,
-  primary key (telegram_id, playlist_id)
+  episode_id uuid not null references episodes(id) on delete cascade,
+  unlocked_date date not null,
+  primary key (telegram_id, unlocked_date, episode_id)
 );
 
 create table if not exists episode_ad_unlocks (
@@ -96,7 +100,7 @@ create table if not exists payment_claims (
 alter table playlists enable row level security;
 alter table episodes enable row level security;
 alter table app_users enable row level security;
-alter table playlist_progress enable row level security;
+alter table daily_episode_unlocks enable row level security;
 alter table episode_ad_unlocks enable row level security;
 alter table payment_claims enable row level security;
 alter table bot_admin_state enable row level security;

@@ -15,7 +15,7 @@ export default function Paywall({ episode, adAvailable, buying, onWatchAd, onBuy
         <div className="paywall-icon"><Lock size={22} /></div>
         <div className="paywall-title">Episode locked</div>
         <div className="paywall-subtitle">
-          Come back tomorrow for another free episode, watch an ad to unlock this one now, or go Premium for unlimited listening.
+          You have used up your free episodes. Watch an ad to unlock this one now, or go Premium for unlimited listening.
         </div>
 
         <button type="button" className="paywall-ad-btn" onClick={onWatchAd} disabled={!adAvailable || buying}>

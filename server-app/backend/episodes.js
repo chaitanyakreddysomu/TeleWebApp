@@ -1,6 +1,6 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
-const { FREE_EPISODE_LIMIT, getPremiumUntil, isPremiumActive, syncDailyGrant, getAdUnlockedIds } = require('./_lib/access');
+const { FREE_EPISODE_LIMIT, getPremiumUntil, isPremiumActive, getDailyUnlockedIds, getAdUnlockedIds } = require('./_lib/access');
 
 // Picks out a leading episode number from the file name (e.g. "Ep 152 - X.m4a" -> 152)
 // so episodes sort in numeric order instead of upload order.
@@ -36,25 +36,31 @@ exports.handler = async (event) => {
   const telegramId = String(user.id);
   let premiumUntil = null;
   let premiumActive = false;
-  let unlockedCount = FREE_EPISODE_LIMIT;
+  let dailyUnlockedIds = new Set();
   let adUnlockedIds = new Set();
+  let quotaExhausted = false;
   try {
     premiumUntil = await getPremiumUntil(telegramId);
     premiumActive = isPremiumActive(premiumUntil);
     if (!premiumActive) {
-      unlockedCount = await syncDailyGrant(telegramId, playlistId);
+      dailyUnlockedIds = await getDailyUnlockedIds(telegramId);
       adUnlockedIds = await getAdUnlockedIds(telegramId, items.map((e) => e.id));
+      quotaExhausted = dailyUnlockedIds.size >= FREE_EPISODE_LIMIT;
     }
   } catch (err) {
     // Access-control tables not migrated yet - fall back to "nothing locked"
     // rather than breaking episode listing entirely.
     console.error('episodes: access lookup failed (migration not run?)', err.message);
-    unlockedCount = items.length;
   }
 
-  const annotated = items.map((ep, i) => ({
+  // The free quota is global and consumption-based (see _lib/access.js), not
+  // tied to position within this one playlist: an episode shows as playable
+  // whenever today's quota still has room, or it's already unlocked today,
+  // ad-unlocked, or the user is premium. It only locks once the day's 10 picks
+  // are used up.
+  const annotated = items.map((ep) => ({
     ...ep,
-    locked: !premiumActive && i >= unlockedCount && !adUnlockedIds.has(ep.id),
+    locked: !premiumActive && !dailyUnlockedIds.has(ep.id) && !adUnlockedIds.has(ep.id) && quotaExhausted,
   }));
 
   return {
@@ -64,7 +70,7 @@ exports.handler = async (event) => {
       access: {
         premiumActive,
         premiumUntil: premiumUntil ? premiumUntil.toISOString() : null,
-        unlockedCount,
+        unlockedCount: Math.max(0, FREE_EPISODE_LIMIT - dailyUnlockedIds.size),
         freeLimit: FREE_EPISODE_LIMIT,
       },
     }),
