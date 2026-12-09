@@ -733,6 +733,12 @@ h2.playlist-header-title {
   border-radius: 10px;
 }
 .login-telegram-btn:disabled { opacity: 0.6; cursor: default; }
+.login-debug {
+  margin-top: 18px;
+  font-size: 0.72em;
+  color: var(--muted);
+  font-family: monospace;
+}
 .premium-cards {
   display: flex;
   gap: 12px;

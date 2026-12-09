@@ -17,11 +17,16 @@ export default function TelegramLogin({ onLoggedIn }) {
     let cancelled = false;
 
     fetch('/api/bot-info')
-      .then((res) => res.json())
-      .then((data) => {
-        if (!cancelled) setBotId(data.id);
+      .then(async (res) => {
+        const data = await res.json().catch(() => null);
+        if (cancelled) return;
+        if (!res.ok || !data?.id) {
+          setError(`bot-info failed: ${res.status} ${JSON.stringify(data)}`);
+          return;
+        }
+        setBotId(data.id);
       })
-      .catch(() => !cancelled && setError('Could not load login info.'));
+      .catch((err) => !cancelled && setError(`bot-info request failed: ${err.message}`));
 
     if (window.Telegram?.Login) {
       setReady(true);
@@ -30,7 +35,7 @@ export default function TelegramLogin({ onLoggedIn }) {
       script.src = 'https://telegram.org/js/telegram-widget.js?22';
       script.async = true;
       script.onload = () => !cancelled && setReady(true);
-      script.onerror = () => !cancelled && setError('Could not load the Telegram login script.');
+      script.onerror = () => !cancelled && setError('Could not load the Telegram login script (telegram-widget.js failed to load).');
       document.body.appendChild(script);
     }
 
@@ -83,6 +88,9 @@ export default function TelegramLogin({ onLoggedIn }) {
         {loggingIn ? 'Opening Telegram...' : 'Log in with Telegram'}
       </button>
       {error && <div className="status">{error}</div>}
+      <div className="login-debug">
+        script ready: {String(ready)} · bot id: {String(botId)} · Telegram.Login present: {String(!!window.Telegram?.Login)}
+      </div>
     </div>
   );
 }
