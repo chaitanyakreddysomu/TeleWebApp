@@ -196,19 +196,46 @@ export default function App() {
   // popped the paywall even for premium users on an unrelated glitch).
   async function handleStreamError() {
     const ep = activeEpisode;
-    setActiveEpisode(null);
     if (!ep) return;
+    setActiveEpisode(null);
+
     try {
       const res = await fetch(streamUrl(ep.id), { headers: { Range: 'bytes=0-1' } });
       res.body?.cancel?.();
       if (res.status === 403) {
         setLockedEpisode(ep);
-      } else if (!res.ok) {
-        alert('Could not play this episode. Please try again.');
+        return;
+      }
+      if (res.ok) return;
+    } catch {
+      // network-level failure on the primary path - fall through to the direct retry below.
+    }
+
+    // The primary path (CDN/Worker, or whichever storage backend is first in
+    // line) looks down - retry once straight against storage with the CDN
+    // layer skipped, so one provider's outage doesn't just kill playback.
+    try {
+      const directUrl = streamUrl(ep.id, { direct: true });
+      const directRes = await fetch(directUrl, { headers: { Range: 'bytes=0-1' } });
+      directRes.body?.cancel?.();
+      if (directRes.status === 403) {
+        setLockedEpisode(ep);
+        return;
+      }
+      if (directRes.ok) {
+        if (objectUrlRef.current) {
+          URL.revokeObjectURL(objectUrlRef.current);
+          objectUrlRef.current = null;
+        }
+        setActiveEpisode(ep);
+        setAudioSrc(directUrl);
+        return;
       }
     } catch {
-      alert('Could not play this episode. Please try again.');
+      // both paths are down - fall through to the alert below.
     }
+
+    alert('Could not play this episode. Please try again.');
   }
 
   async function handleWatchAd() {

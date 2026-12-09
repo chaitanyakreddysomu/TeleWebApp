@@ -28,24 +28,28 @@ async function streamHandler(req, res) {
   if (!episode) return res.status(404).send('Episode not found');
 
   const range = req.headers.range;
+  const direct = req.query.direct === '1';
 
   // Once a Cloudflare Worker edge/CDN URL is configured, hand B2-hosted
   // episodes off to it instead of proxying bytes through this server - the
   // real access check above has already run, so this is just a short-lived
   // capability token, not a second authorization step. Falls back to
   // proxying directly from B2 (Phase 2 behavior) if the Worker isn't set up
-  // yet, so this stays safe to deploy before the Worker exists.
-  if (episode.b2_key && process.env.EDGE_WORKER_URL) {
+  // yet, so this stays safe to deploy before the Worker exists. The client
+  // can also force this bypass with ?direct=1 - its one-shot retry when the
+  // CDN layer itself is what's down, so a Worker/B2 outage doesn't take
+  // playback down with it.
+  if (episode.b2_key && process.env.EDGE_WORKER_URL && !direct) {
     const token = mintEdgeToken(episode.b2_key);
     const redirectUrl = `${process.env.EDGE_WORKER_URL}/stream?token=${encodeURIComponent(token)}`;
     return res.redirect(302, redirectUrl);
   }
 
-  // Once migrated, playback never touches Telegram again - avoids competing
-  // with background migrations for the same bot token's rate limit, and is
-  // the whole point of the migration in the first place. B2 is the current
-  // primary target (cheaper storage); r2_key is still honored for episodes
-  // migrated before the B2 switch.
+  // Each storage backend's failure falls through to the next instead of
+  // failing the request outright, so one provider's outage/limit never
+  // crashes playback as long as something further down the chain still
+  // works - B2 (primary) -> R2 (legacy episodes) -> Telegram (always
+  // available as a last resort, since every episode still has a file_id).
   if (episode.b2_key) {
     try {
       const b2Res = await getFromB2(episode.b2_key, range);
@@ -58,7 +62,7 @@ async function streamHandler(req, res) {
       b2Res.body.pipe(res);
       return;
     } catch (err) {
-      return res.status(502).send(`Could not read file from B2: ${err.message}`);
+      console.error(`B2 fetch failed for episode ${episodeId}, falling back:`, err.message);
     }
   }
 
@@ -74,12 +78,12 @@ async function streamHandler(req, res) {
       r2Res.body.pipe(res);
       return;
     } catch (err) {
-      return res.status(502).send(`Could not read file from R2: ${err.message}`);
+      console.error(`R2 fetch failed for episode ${episodeId}, falling back to Telegram:`, err.message);
     }
   }
 
   const fileId = episode.file_id;
-  if (!fileId) return res.status(404).send('Episode not found');
+  if (!fileId) return res.status(502).send('Could not stream this episode - storage is unavailable and there is no Telegram fallback for it');
 
   // Telegram's bot API is shared with the background R2-migration work
   // (same bot token) - if that's busy or Telegram is slow/rate-limiting,

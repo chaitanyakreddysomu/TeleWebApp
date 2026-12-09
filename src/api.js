@@ -51,6 +51,9 @@ export async function api(path, options = {}) {
 
 // <audio> elements can't send custom headers, so the stream endpoint takes
 // Telegram initData as a query param instead of the usual auth header.
-export function streamUrl(episodeId) {
-  return `/api/stream?episodeId=${encodeURIComponent(episodeId)}&auth=${encodeURIComponent(initData)}`;
+// direct=1 skips the Cloudflare Worker/CDN redirect and asks the backend to
+// serve the episode itself (B2/R2/Telegram) - used as a one-shot retry when
+// the CDN layer itself is the thing that's down.
+export function streamUrl(episodeId, { direct } = {}) {
+  return `/api/stream?episodeId=${encodeURIComponent(episodeId)}&auth=${encodeURIComponent(initData)}${direct ? '&direct=1' : ''}`;
 }
