@@ -351,11 +351,11 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
           // original Telegram file_size.
           const displaySize = ep.b2_file_size || ep.r2_file_size || ep.file_size;
           const meta = [fmtDuration(ep.duration_seconds), fmtSize(displaySize)].filter(Boolean).join(' · ');
-          const onCloudStorage = !!(ep.b2_key || ep.r2_key);
+          const storageClass = ep.b2_key ? ' card-on-b2' : ep.r2_key ? ' card-on-r2' : '';
           return (
             <div
               key={ep.id}
-              className={`card${playlist.active === false ? ' card-inactive' : ''}${onCloudStorage ? ' card-on-r2' : ''}`}
+              className={`card${playlist.active === false ? ' card-inactive' : ''}${storageClass}`}
               onClick={() => (ep.locked ? onLockedTap(ep) : (isActive ? onToggle() : onPlay(ep)))}
             >
               {isAdmin && (

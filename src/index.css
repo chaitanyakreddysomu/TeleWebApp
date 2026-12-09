@@ -1054,6 +1054,11 @@ h2.playlist-header-title {
   border-color: #16a34a;
   box-shadow: 0 0 0 1px #16a34a;
 }
+/* Admin-only marker: this episode is on B2 (the current primary storage target) */
+.card-on-b2 {
+  border-color: #eab308;
+  box-shadow: 0 0 0 1px #eab308;
+}
 .episode-admin-actions {
   position: absolute;
   top: -8px;
