@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { User } from 'lucide-react';
 import { api, streamUrl, isInTelegram, clearWebInitData } from './api.js';
+import { getCachedAudioUrl, cacheAudioInBackground } from './audioCache.js';
 import TelegramLogin from './components/TelegramLogin.jsx';
 import { useAudioPlayer } from './useAudioPlayer.js';
 import PlaylistGrid from './components/PlaylistGrid.jsx';
@@ -329,9 +330,40 @@ export default function App() {
   }, []);
 
   const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile && !showUpi && !showPremiumUsers;
-  const streamSrc = activeEpisode ? streamUrl(activeEpisode.id) : null;
+  const [audioSrc, setAudioSrc] = useState(null);
+  const objectUrlRef = useRef(null);
+
+  // Prefer a locally cached copy of this exact episode (instant, no network
+  // at all) - only fall back to the real network stream on a cache miss,
+  // and quietly cache it in the background for next time.
+  useEffect(() => {
+    let cancelled = false;
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    }
+    if (!activeEpisode) {
+      setAudioSrc(null);
+      return;
+    }
+    const networkUrl = streamUrl(activeEpisode.id);
+    getCachedAudioUrl(activeEpisode.id).then((cachedUrl) => {
+      if (cancelled) return;
+      if (cachedUrl) {
+        objectUrlRef.current = cachedUrl;
+        setAudioSrc(cachedUrl);
+      } else {
+        setAudioSrc(networkUrl);
+        cacheAudioInBackground(activeEpisode.id, networkUrl);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeEpisode?.id]);
+
   const resuming = !!resumeInfo && resumeInfo.episodeId === activeEpisode?.id;
-  const player = useAudioPlayer(streamSrc, { autoPlay: !resuming, onError: handleStreamError });
+  const player = useAudioPlayer(audioSrc, { autoPlay: !resuming, onError: handleStreamError });
 
   useEffect(() => {
     if (resuming && player.duration > 0) {

@@ -1,0 +1,66 @@
+// Local, per-device audio cache using the browser's Cache Storage API. Keyed
+// by episode id (not the real stream URL, which carries a per-session auth
+// token and would never produce a stable cache key) - so a user replaying the
+// same episode never hits the network at all, regardless of CDN/origin.
+const CACHE_NAME = 'teleminiapp-audio-v1';
+const MAX_CACHED_EPISODES = 15;
+const ORDER_KEY = 'telemini_audio_cache_order';
+
+function keyFor(episodeId) {
+  return `https://local-audio-cache/${episodeId}`;
+}
+
+function getOrder() {
+  try {
+    return JSON.parse(localStorage.getItem(ORDER_KEY) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function setOrder(order) {
+  localStorage.setItem(ORDER_KEY, JSON.stringify(order));
+}
+
+// Returns a blob: URL playable by <audio> if this episode is already cached
+// on this device, or null on a cache miss.
+export async function getCachedAudioUrl(episodeId) {
+  if (!('caches' in window)) return null;
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    const match = await cache.match(keyFor(episodeId));
+    if (!match) return null;
+    const blob = await match.blob();
+    return URL.createObjectURL(blob);
+  } catch {
+    return null;
+  }
+}
+
+// Downloads the full file in the background and stores it, so the NEXT play
+// of this same episode is instant and offline-capable. Caps how many
+// episodes stay cached (oldest evicted first) so this doesn't grow
+// unbounded on the user's device.
+export async function cacheAudioInBackground(episodeId, networkUrl) {
+  if (!('caches' in window)) return;
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    const existing = await cache.match(keyFor(episodeId));
+    if (existing) return;
+
+    const res = await fetch(networkUrl);
+    if (!res.ok) return;
+    await cache.put(keyFor(episodeId), res);
+
+    const order = getOrder().filter((id) => id !== episodeId);
+    order.push(episodeId);
+    while (order.length > MAX_CACHED_EPISODES) {
+      const evictId = order.shift();
+      cache.delete(keyFor(evictId));
+    }
+    setOrder(order);
+  } catch {
+    // Best-effort: offline, quota exceeded, etc. just means no local cache
+    // for this episode - playback itself already happened from the network.
+  }
+}
