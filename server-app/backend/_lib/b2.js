@@ -1,4 +1,4 @@
-const { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
+const { S3Client, PutObjectCommand, DeleteObjectCommand, DeleteObjectsCommand, ListObjectVersionsCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
 
 // Backblaze B2's S3-compatible API needs the real region (e.g. us-east-005),
 // not "auto" like R2 - parsed straight out of the endpoint so it's not a
@@ -50,11 +50,32 @@ async function getFromB2(key, range) {
   };
 }
 
+// B2's bucket keeps every version by default - a plain DeleteObject call
+// (no VersionId) only adds a hide marker on top of the current version, so
+// the actual file (and any earlier versions) stays in the bucket taking up
+// space. Listing every version of this key and deleting each one by its
+// VersionId is what actually erases them, same as B2's own "delete all
+// versions" button.
 async function deleteFromB2(key) {
   const client = getClient();
-  await client.send(new DeleteObjectCommand({
-    Bucket: process.env.B2_BUCKET_NAME,
-    Key: key,
+  const bucket = process.env.B2_BUCKET_NAME;
+
+  const versions = await client.send(new ListObjectVersionsCommand({ Bucket: bucket, Prefix: key }));
+  const toDelete = [
+    ...(versions.Versions || []),
+    ...(versions.DeleteMarkers || []),
+  ].filter((v) => v.Key === key);
+
+  if (toDelete.length === 0) {
+    // No version info (versioning not enabled on this bucket, or object
+    // already gone) - fall back to a normal single delete.
+    await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+    return;
+  }
+
+  await client.send(new DeleteObjectsCommand({
+    Bucket: bucket,
+    Delete: { Objects: toDelete.map((v) => ({ Key: v.Key, VersionId: v.VersionId })) },
   }));
 }
 
