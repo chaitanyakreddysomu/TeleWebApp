@@ -6,6 +6,7 @@ const { verifyInitData } = require('../backend/_lib/telegram-auth');
 const { sbFetch } = require('../backend/_lib/supabase');
 const { checkEpisodeAccess } = require('./stream-access');
 const { getFromR2 } = require('../backend/_lib/r2');
+const { getFromB2 } = require('../backend/_lib/b2');
 const { Readable } = require('stream');
 
 async function streamHandler(req, res) {
@@ -21,21 +22,40 @@ async function streamHandler(req, res) {
   const allowed = await checkEpisodeAccess({ telegramId: String(user.id), episodeId });
   if (!allowed) return res.status(403).send('Episode locked');
 
-  const rows = await sbFetch(`episodes?select=file_id,r2_key&id=eq.${encodeURIComponent(episodeId)}`);
+  const rows = await sbFetch(`episodes?select=file_id,r2_key,b2_key&id=eq.${encodeURIComponent(episodeId)}`);
   const episode = rows[0];
   if (!episode) return res.status(404).send('Episode not found');
 
   const range = req.headers.range;
 
   // Once migrated, playback never touches Telegram again - avoids competing
-  // with background R2 migrations for the same bot token's rate limit, and
-  // is the whole point of the migration in the first place.
+  // with background migrations for the same bot token's rate limit, and is
+  // the whole point of the migration in the first place. B2 is the current
+  // primary target (cheaper storage); r2_key is still honored for episodes
+  // migrated before the B2 switch.
+  if (episode.b2_key) {
+    try {
+      const b2Res = await getFromB2(episode.b2_key, range);
+      res.status(b2Res.statusCode);
+      res.setHeader('content-type', b2Res.contentType);
+      res.setHeader('accept-ranges', 'bytes');
+      res.setHeader('cache-control', 'private, max-age=31536000, immutable');
+      if (b2Res.contentLength != null) res.setHeader('content-length', b2Res.contentLength);
+      if (b2Res.contentRange) res.setHeader('content-range', b2Res.contentRange);
+      b2Res.body.pipe(res);
+      return;
+    } catch (err) {
+      return res.status(502).send(`Could not read file from B2: ${err.message}`);
+    }
+  }
+
   if (episode.r2_key) {
     try {
       const r2Res = await getFromR2(episode.r2_key, range);
       res.status(r2Res.statusCode);
       res.setHeader('content-type', r2Res.contentType);
       res.setHeader('accept-ranges', 'bytes');
+      res.setHeader('cache-control', 'private, max-age=31536000, immutable');
       if (r2Res.contentLength != null) res.setHeader('content-length', r2Res.contentLength);
       if (r2Res.contentRange) res.setHeader('content-range', r2Res.contentRange);
       r2Res.body.pipe(res);

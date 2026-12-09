@@ -4,7 +4,7 @@ const { grantPremiumDays } = require('./_lib/access');
 const { entitiesToHtml } = require('./_lib/telegram-entities');
 const { runBroadcast } = require('./remind-broadcast-background');
 const { keepAlive } = require('../server/keep-alive');
-const { migrateEpisodeToR2Safe } = require('./_lib/migrate-episode');
+const { migrateEpisodeToB2Safe } = require('./_lib/migrate-episode');
 
 const BOT_API = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
 
@@ -326,10 +326,10 @@ exports.handler = async (event) => {
             file_size: channelAudio.file_size || null,
             duration_seconds: channelAudio.duration || null,
             source: 'bot_episodes',
-            r2_status: 'uploading',
+            b2_status: 'uploading',
           }),
         });
-        keepAlive(migrateEpisodeToR2Safe(insertedEpisode));
+        keepAlive(migrateEpisodeToB2Safe(insertedEpisode));
 
         // Self-counted, like the Python auto-forward bot's queue: no upfront
         // total to type in, just a running count of what's actually been added.
@@ -535,10 +535,10 @@ exports.handler = async (event) => {
       file_size: audio.file_size || null,
       duration_seconds: audio.duration || null,
       source: 'channel_post',
-      r2_status: 'uploading',
+      b2_status: 'uploading',
     }),
   });
-  keepAlive(migrateEpisodeToR2Safe(insertedEpisode));
+  keepAlive(migrateEpisodeToB2Safe(insertedEpisode));
 
   return { statusCode: 200, body: 'indexed' };
 };

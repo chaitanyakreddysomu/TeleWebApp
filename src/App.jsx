@@ -99,12 +99,12 @@ export default function App() {
   // playlist can time out server-side on anything but the smallest playlists
   // (hit a 504 testing with 5 ~19MB episodes). onProgress lets the UI show
   // "Pushing 2/5..." instead of one long silent wait.
-  async function pushPlaylistToR2(episodeIds, onProgress) {
+  async function pushPlaylistToB2(episodeIds, onProgress) {
     const results = [];
     for (let i = 0; i < episodeIds.length; i++) {
       onProgress?.(i, episodeIds.length);
       try {
-        const res = await api('/api/admin-r2-test', {
+        const res = await api('/api/admin-b2-test', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ episodeId: episodeIds[i] }),
@@ -459,7 +459,7 @@ export default function App() {
               onDelete={deleteEpisode}
               onEditEpisode={updateEpisodeTitle}
               onMoveEpisode={moveEpisode}
-              onPushToR2={pushPlaylistToR2}
+              onPushToB2={pushPlaylistToB2}
               allPlaylists={playlists}
               onLockedTap={handleLockedTap}
             />

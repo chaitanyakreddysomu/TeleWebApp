@@ -29,7 +29,7 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, onEditEpisode, onMoveEpisode, onPushToR2, allPlaylists, onLockedTap }) {
+export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, onEditEpisode, onMoveEpisode, onPushToB2, allPlaylists, onLockedTap }) {
   // Default to the first 100 instead of rendering every episode at once -
   // large playlists (100s of episodes) were slow to mount otherwise. null means
   // "All", which the user can still pick via the range pills.
@@ -162,21 +162,21 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                       Episodes over 20MB ({oversizedEpisodes.length})
                     </button>
                   )}
-                  {onPushToR2 && (
+                  {onPushToB2 && (
                     <button
                       type="button"
                       className="dropdown-item"
                       disabled={pushingToR2}
                       onClick={async () => {
                         setShowMenu(false);
-                        const episodeIds = episodes.filter((ep) => !ep.r2_key).map((ep) => ep.id);
+                        const episodeIds = episodes.filter((ep) => !ep.b2_key && !ep.r2_key).map((ep) => ep.id);
                         if (episodeIds.length === 0) {
-                          alert('All episodes already pushed to R2.');
+                          alert('All episodes already pushed to cloud storage.');
                           return;
                         }
-                        setPushingToR2('Pushing to R2…');
+                        setPushingToR2('Pushing to B2…');
                         try {
-                          const res = await onPushToR2(episodeIds, (i, total) => {
+                          const res = await onPushToB2(episodeIds, (i, total) => {
                             setPushingToR2(`Pushing ${i + 1}/${total}…`);
                           });
                           const succeeded = res.results.filter((r) => r.ok);
@@ -188,17 +188,17 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                             ? `\nFailed: ${failed.map((r) => r.error).join(', ')}`
                             : '';
                           alert(
-                            `Pushed ${succeeded.length} of ${res.results.length} episodes to R2.\n` +
+                            `Pushed ${succeeded.length} of ${res.results.length} episodes to B2.\n` +
                             `${fmtSize(totalOriginal)} -> ${fmtSize(totalCompressed)} (${savedPct}% smaller)${failMsg}`
                           );
                         } catch (err) {
-                          alert(`Push to R2 failed: ${err.message}`);
+                          alert(`Push to B2 failed: ${err.message}`);
                         } finally {
                           setPushingToR2(false);
                         }
                       }}
                     >
-                      {pushingToR2 || 'Push to R2 (test)'}
+                      {pushingToR2 || 'Push to B2 (test)'}
                     </button>
                   )}
                 </div>
@@ -346,14 +346,16 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
       <div className="list">
         {visibleEpisodes.map((ep) => {
           const isActive = ep.id === activeId;
-          // Admin-only: once an episode is migrated, show R2's (compressed)
-          // size instead of the original Telegram file_size.
-          const displaySize = ep.r2_file_size || ep.file_size;
+          // Admin-only: once an episode is migrated, show the compressed
+          // size from whichever storage it landed on, instead of the
+          // original Telegram file_size.
+          const displaySize = ep.b2_file_size || ep.r2_file_size || ep.file_size;
           const meta = [fmtDuration(ep.duration_seconds), fmtSize(displaySize)].filter(Boolean).join(' · ');
+          const onCloudStorage = !!(ep.b2_key || ep.r2_key);
           return (
             <div
               key={ep.id}
-              className={`card${playlist.active === false ? ' card-inactive' : ''}${ep.r2_key ? ' card-on-r2' : ''}`}
+              className={`card${playlist.active === false ? ' card-inactive' : ''}${onCloudStorage ? ' card-on-r2' : ''}`}
               onClick={() => (ep.locked ? onLockedTap(ep) : (isActive ? onToggle() : onPlay(ep)))}
             >
               {isAdmin && (
@@ -426,10 +428,10 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                     <div className="pill-performer">{ep.locked ? 'Locked' : (ep.performer || 'Unknown Artist')}</div>
                   )}
                   {meta && <div className="pill-meta">{meta}</div>}
-                  {isAdmin && ep.r2_status === 'uploading' && (
+                  {isAdmin && (ep.b2_status === 'uploading' || ep.r2_status === 'uploading') && (
                     <div className="pill-r2-status">☁️ Uploading to cloud…</div>
                   )}
-                  {isAdmin && ep.r2_status === 'failed' && (
+                  {isAdmin && (ep.b2_status === 'failed' || ep.r2_status === 'failed') && (
                     <div className="pill-r2-status pill-r2-failed">⚠️ Cloud upload failed</div>
                   )}
                 </div>

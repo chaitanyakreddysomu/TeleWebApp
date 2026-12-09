@@ -1,12 +1,9 @@
 const { sbFetch } = require('./supabase');
 const { uploadToR2 } = require('./r2');
+const { uploadToB2 } = require('./b2');
 const { compressAudio } = require('./compress-audio');
 
-// Downloads one episode from Telegram, compresses it, uploads it to R2, and
-// records the result on the episode row. Shared by the admin "Push to R2"
-// button (admin-r2-test.js) and the automatic on-upload migration kicked off
-// from telegram-webhook.js / admin-upload.js.
-async function migrateEpisodeToR2(episode) {
+async function downloadAndCompress(episode) {
   if (!episode.file_id) throw new Error('No file_id on this episode');
 
   const fileInfoRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${episode.file_id}`);
@@ -19,6 +16,14 @@ async function migrateEpisodeToR2(episode) {
 
   const original = Buffer.from(await fileRes.arrayBuffer());
   const compressed = await compressAudio(original);
+  return { original, compressed };
+}
+
+// Kept for episodes already on R2 and for the admin "Push to R2 (test)"
+// button - new uploads go to B2 instead (see migrateEpisodeToB2), which is
+// the same cheaper storage this whole pipeline is moving to.
+async function migrateEpisodeToR2(episode) {
+  const { original, compressed } = await downloadAndCompress(episode);
 
   const key = `episodes/${episode.id}-${episode.file_name || 'episode.mp3'}`;
   await uploadToR2(key, compressed, 'audio/mpeg');
@@ -26,6 +31,25 @@ async function migrateEpisodeToR2(episode) {
   await sbFetch(`episodes?id=eq.${encodeURIComponent(episode.id)}`, {
     method: 'PATCH',
     body: JSON.stringify({ r2_key: key, r2_file_size: compressed.length, r2_status: 'done' }),
+    prefer: 'return=minimal',
+  });
+
+  return { key, originalBytes: original.length, compressedBytes: compressed.length };
+}
+
+// Downloads one episode from Telegram, compresses it, uploads it to B2, and
+// records the result on the episode row. Shared by the admin "Push to B2"
+// button (admin-b2-test.js) and the automatic on-upload migration kicked off
+// from telegram-webhook.js / admin-upload.js.
+async function migrateEpisodeToB2(episode) {
+  const { original, compressed } = await downloadAndCompress(episode);
+
+  const key = `episodes/${episode.id}-${episode.file_name || 'episode.mp3'}`;
+  await uploadToB2(key, compressed, 'audio/mpeg');
+
+  await sbFetch(`episodes?id=eq.${encodeURIComponent(episode.id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ b2_key: key, b2_file_size: compressed.length, b2_status: 'done' }),
     prefer: 'return=minimal',
   });
 
@@ -48,4 +72,22 @@ async function migrateEpisodeToR2Safe(episode) {
   }
 }
 
-module.exports = { migrateEpisodeToR2, migrateEpisodeToR2Safe };
+async function migrateEpisodeToB2Safe(episode) {
+  try {
+    await migrateEpisodeToB2(episode);
+  } catch (err) {
+    console.error(`B2 migration failed for episode ${episode.id}`, err.message);
+    await sbFetch(`episodes?id=eq.${encodeURIComponent(episode.id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ b2_status: 'failed' }),
+      prefer: 'return=minimal',
+    }).catch(() => {});
+  }
+}
+
+module.exports = {
+  migrateEpisodeToR2,
+  migrateEpisodeToR2Safe,
+  migrateEpisodeToB2,
+  migrateEpisodeToB2Safe,
+};

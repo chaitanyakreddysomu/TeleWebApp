@@ -3,7 +3,7 @@ const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
 const { resolvePlaylistId } = require('./_lib/resolve-playlist');
 const { keepAlive } = require('../server/keep-alive');
-const { migrateEpisodeToR2Safe } = require('./_lib/migrate-episode');
+const { migrateEpisodeToB2Safe } = require('./_lib/migrate-episode');
 
 // NOTE: the server caps request bodies at 25MB (see server/index.js's express.raw
 // limit), so this path still only suits short clips. For longer episodes, post the
@@ -74,10 +74,10 @@ exports.handler = async (event) => {
       file_size: audio.file_size || null,
       duration_seconds: audio.duration || null,
       source: 'app_upload',
-      r2_status: 'uploading',
+      b2_status: 'uploading',
     }),
   });
-  keepAlive(migrateEpisodeToR2Safe(episode));
+  keepAlive(migrateEpisodeToB2Safe(episode));
 
   return { statusCode: 201, body: JSON.stringify(episode) };
 };
