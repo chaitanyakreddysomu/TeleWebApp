@@ -98,19 +98,7 @@ async function migrateEpisodeToB2(episode) {
 // Wraps migrateEpisodeToR2 so a failure marks the row 'failed' instead of
 // leaving it stuck on 'uploading' forever - call this (not the bare function
 // above) from a fire-and-forget keepAlive() so errors still get recorded.
-// Kill switch: set MIGRATIONS_PAUSED=true in Vercel's env vars (then
-// redeploy) to make every new migration invocation exit immediately
-// instead of queuing for a slot or doing any work - for draining a pile-up
-// of pending/queued invocations without waiting them out individually.
-// Already-running invocations finish or hit their own 180s ceiling as
-// normal; this only stops new ones from starting real work. Unset or
-// anything other than "true" resumes normal processing.
-function migrationsPaused() {
-  return process.env.MIGRATIONS_PAUSED === 'true';
-}
-
 async function migrateEpisodeToR2Safe(episode) {
-  if (migrationsPaused()) return;
   try {
     await waitForMigrationSlot(episode.id);
     await migrateEpisodeToR2(episode);
@@ -125,7 +113,6 @@ async function migrateEpisodeToR2Safe(episode) {
 }
 
 async function migrateEpisodeToB2Safe(episode) {
-  if (migrationsPaused()) return;
   try {
     await waitForMigrationSlot(episode.id);
     await migrateEpisodeToB2(episode);
