@@ -9,6 +9,10 @@ function getClient() {
       accessKeyId: process.env.R2_ACCESS_KEY_ID,
       secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
     },
+    // See b2.js's getClient for why this matters - a stalled request would
+    // otherwise hang until Vercel's hard 180s function ceiling kills it.
+    requestHandler: { requestTimeout: 30000, connectionTimeout: 10000 },
+    maxAttempts: 2,
   });
 }
 

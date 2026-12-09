@@ -3,15 +3,27 @@ const { uploadToR2 } = require('./r2');
 const { uploadToB2 } = require('./b2');
 const { compressAudio } = require('./compress-audio');
 
+// Without a timeout, a stalled Telegram request (or a hung B2 upload - see
+// b2.js's getClient) just sits there until Vercel's hard 180s function
+// ceiling kills the whole invocation, whatever the file's size. Failing
+// fast here instead lets migrateEpisodeToB2Safe catch it and mark the
+// episode b2_status: 'failed' well before that. getFile is a tiny metadata
+// call so it gets a short timeout; the actual audio download gets a longer
+// one since a real episode can be tens of MB.
+const METADATA_TIMEOUT_MS = 15000;
+const DOWNLOAD_TIMEOUT_MS = 90000;
+
 async function downloadAndCompress(episode) {
   if (!episode.file_id) throw new Error('No file_id on this episode');
 
-  const fileInfoRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${episode.file_id}`);
+  const fileInfoRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${episode.file_id}`, {
+    signal: AbortSignal.timeout(METADATA_TIMEOUT_MS),
+  });
   const fileInfo = await fileInfoRes.json();
   if (!fileInfo.ok) throw new Error(`Could not resolve file from Telegram: ${JSON.stringify(fileInfo)}`);
 
   const fileUrl = `https://api.telegram.org/file/bot${process.env.TELEGRAM_BOT_TOKEN}/${fileInfo.result.file_path}`;
-  const fileRes = await fetch(fileUrl);
+  const fileRes = await fetch(fileUrl, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
   if (!fileRes.ok) throw new Error('Could not download file from Telegram');
 
   const original = Buffer.from(await fileRes.arrayBuffer());

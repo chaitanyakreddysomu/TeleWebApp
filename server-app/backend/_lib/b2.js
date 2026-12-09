@@ -17,6 +17,13 @@ function getClient() {
       accessKeyId: process.env.B2_KEY_ID,
       secretAccessKey: process.env.B2_APPLICATION_KEY,
     },
+    // Without this, a stalled connection (B2 throttling a burst of
+    // concurrent uploads, a network blip) just hangs until Vercel's hard
+    // 180s function ceiling kills the whole invocation - regardless of
+    // file size. Failing fast here instead lets migrate-episode.js catch
+    // it and mark the episode b2_status: 'failed' well before that.
+    requestHandler: { requestTimeout: 30000, connectionTimeout: 10000 },
+    maxAttempts: 2,
   });
 }
 
