@@ -2,7 +2,32 @@ const tg = window.Telegram?.WebApp;
 tg?.ready();
 tg?.expand();
 
-export const initData = tg?.initData || '';
+const WEB_INITDATA_KEY = 'telemini_web_initdata';
+
+// Inside Telegram, initData comes from the WebApp bridge and is always
+// fresh. In a plain browser there's no WebApp bridge at all, so instead we
+// reuse whatever initData the Telegram Login Widget flow minted and saved
+// last time (see TelegramLogin.jsx + setWebInitData below) - exported as a
+// `let` (not `const`) so other modules that imported `initData` at module
+// load time still see it update afterwards, since ES module bindings are
+// live references, not one-time copies.
+export let initData = tg?.initData || localStorage.getItem(WEB_INITDATA_KEY) || '';
+
+// True only inside Telegram's own WebApp bridge - a browser tab never has
+// this, even after a successful Login Widget session.
+export function isInTelegram() {
+  return !!tg?.initData;
+}
+
+export function setWebInitData(value) {
+  initData = value;
+  localStorage.setItem(WEB_INITDATA_KEY, value);
+}
+
+export function clearWebInitData() {
+  initData = '';
+  localStorage.removeItem(WEB_INITDATA_KEY);
+}
 
 export async function api(path, options = {}) {
   const res = await fetch(path, {

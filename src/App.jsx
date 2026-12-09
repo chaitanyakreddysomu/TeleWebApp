@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { User } from 'lucide-react';
-import { api, streamUrl } from './api.js';
+import { api, streamUrl, isInTelegram, clearWebInitData } from './api.js';
+import TelegramLogin from './components/TelegramLogin.jsx';
 import { useAudioPlayer } from './useAudioPlayer.js';
 import PlaylistGrid from './components/PlaylistGrid.jsx';
 import AdminSettings from './components/AdminSettings.jsx';
@@ -22,6 +23,7 @@ const PLAYBACK_STORAGE_KEY = 'telemini_playback';
 export default function App() {
   const [me, setMe] = useState(null);
   const [authError, setAuthError] = useState(null);
+  const [needsLogin, setNeedsLogin] = useState(false);
   const [playlists, setPlaylists] = useState([]);
   const [playlistsLoading, setPlaylistsLoading] = useState(true);
   const [activePlaylist, setActivePlaylist] = useState(null);
@@ -285,6 +287,15 @@ export default function App() {
       try {
         setMe(await api('/api/whoami'));
       } catch (err) {
+        if (err.status === 401 && !isInTelegram()) {
+          // Opened in a plain browser with no (or an expired) web login
+          // session - show the Telegram Login Widget instead of an error.
+          clearWebInitData();
+          setNeedsLogin(true);
+          setPlaylistsLoading(false);
+          setHydrated(true);
+          return;
+        }
         setAuthError(err.status === 401 ? 'Could not verify Telegram session.' : err.message);
       }
       try {
@@ -341,6 +352,10 @@ export default function App() {
       progress: player.progress,
     }));
   }, [hydrated, activeEpisode, playingPlaylist, player.progress]);
+
+  if (needsLogin) {
+    return <TelegramLogin onLoggedIn={() => window.location.reload()} />;
+  }
 
   return (
     <div id="app">
