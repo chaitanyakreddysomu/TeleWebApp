@@ -1,0 +1,11 @@
+name = "teleminiapp-stream"
+main = "src/index.js"
+compatibility_date = "2024-11-01"
+
+# Non-secret config. The actual credentials (B2_KEY_ID, B2_APPLICATION_KEY,
+# EDGE_STREAM_SECRET) are set separately as Worker secrets - see README.md in
+# this folder - never committed here.
+[vars]
+B2_BUCKET_NAME = "teleminiapp-audio"
+B2_ENDPOINT = "https://s3.us-east-005.backblazeb2.com"
+B2_REGION = "us-east-005"

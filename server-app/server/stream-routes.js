@@ -7,6 +7,7 @@ const { sbFetch } = require('../backend/_lib/supabase');
 const { checkEpisodeAccess } = require('./stream-access');
 const { getFromR2 } = require('../backend/_lib/r2');
 const { getFromB2 } = require('../backend/_lib/b2');
+const { mintEdgeToken } = require('../backend/_lib/edge-token');
 const { Readable } = require('stream');
 
 async function streamHandler(req, res) {
@@ -27,6 +28,18 @@ async function streamHandler(req, res) {
   if (!episode) return res.status(404).send('Episode not found');
 
   const range = req.headers.range;
+
+  // Once a Cloudflare Worker edge/CDN URL is configured, hand B2-hosted
+  // episodes off to it instead of proxying bytes through this server - the
+  // real access check above has already run, so this is just a short-lived
+  // capability token, not a second authorization step. Falls back to
+  // proxying directly from B2 (Phase 2 behavior) if the Worker isn't set up
+  // yet, so this stays safe to deploy before the Worker exists.
+  if (episode.b2_key && process.env.EDGE_WORKER_URL) {
+    const token = mintEdgeToken(episode.b2_key);
+    const redirectUrl = `${process.env.EDGE_WORKER_URL}/stream?token=${encodeURIComponent(token)}`;
+    return res.redirect(302, redirectUrl);
+  }
 
   // Once migrated, playback never touches Telegram again - avoids competing
   // with background migrations for the same bot token's rate limit, and is

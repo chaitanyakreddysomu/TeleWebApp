@@ -3,3 +3,5 @@ dist/
 .netlify/
 .env
 *.log
+.wrangler/
+.dev.vars
