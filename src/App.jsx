@@ -428,7 +428,7 @@ export default function App() {
             onOpenSettings={() => setShowAppSettings(true)}
           />
         )}
-        {showAppSettings && <AdminSettings onClose={() => setShowAppSettings(false)} />}
+        {showAppSettings && <AdminSettings onClose={() => setShowAppSettings(false)} me={me} />}
       </main>
 
       {activeEpisode && <audio ref={player.audioRef} {...player.audioProps} />}

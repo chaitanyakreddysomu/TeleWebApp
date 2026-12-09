@@ -185,6 +185,31 @@ main { display: flex; flex-direction: column; gap: 22px; }
   background: var(--primary);
 }
 
+.settings-divider {
+  border-top: 1px solid var(--border);
+  margin: 4px 0;
+}
+
+.settings-reward-url {
+  width: 100%;
+  font-size: 12px;
+  font-family: monospace;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.settings-test-btn {
+  width: 100%;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+  padding: 10px;
+}
+.settings-test-btn:disabled { opacity: 0.6; cursor: default; }
+
 .settings-toggle-knob {
   position: absolute;
   top: 3px;
