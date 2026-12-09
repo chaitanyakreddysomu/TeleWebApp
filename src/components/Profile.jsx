@@ -1,6 +1,6 @@
-import { ArrowLeft, Plus, Crown, QrCode, Users } from 'lucide-react';
+import { ArrowLeft, Plus, Crown, QrCode, Users, Coins, PlayCircle } from 'lucide-react';
 
-export default function Profile({ me, onBack, onOpenAdmin, onOpenUpi, onOpenPremiumUsers }) {
+export default function Profile({ me, onBack, onOpenAdmin, onOpenUpi, onOpenPremiumUsers, onWatchAd }) {
   const fullName = [me?.firstName, me?.lastName].filter(Boolean).join(' ') || 'Guest';
   const initial = (me?.firstName || '?').charAt(0).toUpperCase();
   const daysLeft = me?.premiumUntil
@@ -30,6 +30,19 @@ export default function Profile({ me, onBack, onOpenAdmin, onOpenUpi, onOpenPrem
           </button>
         </>
       )}
+
+      <h2 className="profile-section-title">Coins</h2>
+      <div className="profile-coin-row">
+        <div className="profile-coin-balance">
+          <Coins size={18} /> {me?.coins || 0} coin{(me?.coins || 0) === 1 ? '' : 's'}
+        </div>
+        {me?.adsEnabled && (
+          <button type="button" className="profile-coin-earn-btn" onClick={onWatchAd}>
+            <PlayCircle size={16} /> Watch ad (+10)
+          </button>
+        )}
+      </div>
+      <div className="profile-coin-hint">1 coin unlocks 1 episode</div>
 
       <h2 className="profile-section-title">Premium</h2>
 

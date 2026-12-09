@@ -46,6 +46,7 @@ create table if not exists app_users (
   first_name text,
   last_name text,
   username text,
+  coins integer not null default 0,
   created_at timestamptz default now()
 );
 

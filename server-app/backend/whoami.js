@@ -1,6 +1,6 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
-const { getPremiumUntil, isPremiumActive } = require('./_lib/access');
+const { getPremiumUntil, isPremiumActive, getCoins } = require('./_lib/access');
 const { getSetting } = require('./_lib/settings');
 
 exports.handler = async (event) => {
@@ -17,12 +17,14 @@ exports.handler = async (event) => {
   let premiumUntil = null;
   let pendingClaims = [];
   let adsEnabled = false;
+  let coins = 0;
   try {
     premiumUntil = await getPremiumUntil(telegramId);
     pendingClaims = await sbFetch(
       `payment_claims?select=plan_days,amount_inr,created_at&telegram_id=eq.${encodeURIComponent(telegramId)}&status=eq.pending`
     );
     adsEnabled = (await getSetting('ads_enabled', false)) === true;
+    coins = await getCoins(telegramId);
   } catch (err) {
     console.error('whoami: premium/claim lookup failed (migration not run?)', err.message);
   }
@@ -39,6 +41,7 @@ exports.handler = async (event) => {
       premiumUntil: premiumUntil ? premiumUntil.toISOString() : null,
       pendingUpiClaim: pendingClaims[0] || null,
       adsEnabled,
+      coins,
     }),
   };
 };

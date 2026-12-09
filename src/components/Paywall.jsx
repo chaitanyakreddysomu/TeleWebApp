@@ -1,4 +1,4 @@
-import { Lock, PlayCircle, Crown, QrCode } from 'lucide-react';
+import { Lock, PlayCircle, Crown, QrCode, Coins } from 'lucide-react';
 import { UPI_ID } from '../upiConfig.js';
 
 export const PREMIUM_PLANS = [
@@ -6,7 +6,9 @@ export const PREMIUM_PLANS = [
   { id: '30', amount: 60, days: 30 },
 ];
 
-export default function Paywall({ episode, adAvailable, buying, onWatchAd, onBuyPremium, onOpenUpi, onClose }) {
+const COINS_PER_AD = 10;
+
+export default function Paywall({ episode, adAvailable, coins = 0, buying, onWatchAd, onSpendCoin, onBuyPremium, onOpenUpi, onClose }) {
   if (!episode) return null;
 
   return (
@@ -15,11 +17,19 @@ export default function Paywall({ episode, adAvailable, buying, onWatchAd, onBuy
         <div className="paywall-icon"><Lock size={22} /></div>
         <div className="paywall-title">Episode locked</div>
         <div className="paywall-subtitle">
-          You have used up your free episodes. Watch an ad to unlock this one now, or go Premium for unlimited listening.
+          You have used up your free episodes. Watch an ad to earn coins, then spend 1 coin to unlock an episode - or go Premium for unlimited listening.
+        </div>
+
+        <div className="paywall-coin-balance">
+          <Coins size={16} /> {coins} coin{coins === 1 ? '' : 's'}
         </div>
 
         <button type="button" className="paywall-ad-btn" onClick={onWatchAd} disabled={!adAvailable || buying}>
-          <PlayCircle size={18} /> {adAvailable ? 'Watch an ad to unlock' : 'Ads coming soon'}
+          <PlayCircle size={18} /> {adAvailable ? `Watch an ad (+${COINS_PER_AD} coins)` : 'Ads coming soon'}
+        </button>
+
+        <button type="button" className="paywall-coin-btn" onClick={onSpendCoin} disabled={coins < 1 || buying}>
+          <Coins size={16} /> Unlock this episode (1 coin)
         </button>
 
         <div className="paywall-plans">

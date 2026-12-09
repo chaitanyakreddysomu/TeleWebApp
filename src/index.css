@@ -651,6 +651,35 @@ h2.playlist-header-title {
   color: var(--muted);
   margin: 0 0 10px;
 }
+.profile-coin-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.profile-coin-balance {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--text);
+  font-size: 1.05em;
+}
+.profile-coin-earn-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  padding: 8px 14px;
+  font-weight: 600;
+}
+.profile-coin-hint {
+  font-size: 0.78em;
+  color: var(--muted);
+  margin-bottom: 26px;
+}
 .premium-cards {
   display: flex;
   gap: 12px;
@@ -748,6 +777,29 @@ h2.playlist-header-title {
   color: var(--primary);
 }
 .paywall-ad-btn:disabled { opacity: 0.55; cursor: default; }
+.paywall-coin-balance {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-bottom: 2px;
+}
+.paywall-coin-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: none;
+  color: var(--primary);
+  border: 1px solid var(--border);
+}
+.paywall-coin-btn:disabled { opacity: 0.55; cursor: default; }
 .paywall-plans {
   width: 100%;
   display: flex;

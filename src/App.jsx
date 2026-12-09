@@ -209,19 +209,37 @@ export default function App() {
   }
 
   async function handleWatchAd() {
+    try {
+      // show() resolves only once the ad was actually watched through (it
+      // rejects if the user skips/closes it early). Coins themselves are
+      // credited server-to-server by Adsgram calling our Reward URL, which
+      // can land a moment after show() resolves - so poll whoami briefly
+      // instead of crediting from the client (a client-side credit could be
+      // faked by calling the API without ever watching an ad).
+      await window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID }).show();
+      for (let i = 0; i < 4; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        setMe(await api('/api/whoami'));
+      }
+    } catch (err) {
+      if (err?.message) alert(`Could not play ad: ${err.message}`);
+    }
+  }
+
+  async function handleSpendCoin() {
     if (!lockedEpisode) return;
     try {
-      // Only unlock once Adsgram confirms the ad was actually watched through -
-      // show() rejects if the user skips/closes it early, so the catch below
-      // means "no reward", not a real error.
-      await window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID }).show();
-      await api('/api/unlock-ad', { method: 'POST', body: JSON.stringify({ episodeId: lockedEpisode.id }) });
+      const { coins } = await api('/api/spend-coin', {
+        method: 'POST',
+        body: JSON.stringify({ episodeId: lockedEpisode.id }),
+      });
+      setMe((prev) => (prev ? { ...prev, coins } : prev));
       const ep = lockedEpisode;
       setLockedEpisode(null);
       if (activePlaylist) await openPlaylist(activePlaylist);
       playEpisode(ep);
     } catch (err) {
-      if (err?.message) alert(`Could not unlock episode: ${err.message}`);
+      alert(`Could not unlock episode: ${err.message}`);
     }
   }
 
@@ -366,6 +384,7 @@ export default function App() {
               setShowProfile(false);
               setShowPremiumUsers(true);
             }}
+            onWatchAd={handleWatchAd}
           />
         ) : showAdmin ? (
           <AdminUpload onUploaded={refreshCurrent} onBack={() => setShowAdmin(false)} />
@@ -456,8 +475,10 @@ export default function App() {
       <Paywall
         episode={lockedEpisode}
         adAvailable={!!me?.adsEnabled}
+        coins={me?.coins || 0}
         buying={buyingPremium}
         onWatchAd={handleWatchAd}
+        onSpendCoin={handleSpendCoin}
         onBuyPremium={handleBuyPremium}
         onOpenUpi={openUpi}
         onClose={() => setLockedEpisode(null)}

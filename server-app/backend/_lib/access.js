@@ -88,6 +88,40 @@ async function getAdUnlockedIds(telegramId, episodeIds) {
   return new Set(rows.map((r) => r.episode_id));
 }
 
+// Coin wallet: watching an ad credits coins (see earn-coins.js), spending one
+// coin permanently unlocks a single episode (see spend-coin.js, which reuses
+// the same episode_ad_unlocks table the old one-ad-per-episode flow used).
+const COINS_PER_AD = 10;
+const COINS_PER_EPISODE = 1;
+
+async function getCoins(telegramId) {
+  const rows = await sbFetch(`app_users?select=coins&telegram_id=eq.${encodeURIComponent(telegramId)}`);
+  return rows[0]?.coins || 0;
+}
+
+async function addCoins(telegramId, amount) {
+  const next = (await getCoins(telegramId)) + amount;
+  await sbFetch('app_users?on_conflict=telegram_id', {
+    method: 'POST',
+    body: JSON.stringify({ telegram_id: telegramId, coins: next }),
+    prefer: 'resolution=merge-duplicates,return=minimal',
+  });
+  return next;
+}
+
+// Returns the new balance, or null if the user doesn't have enough coins.
+async function spendCoins(telegramId, amount) {
+  const current = await getCoins(telegramId);
+  if (current < amount) return null;
+  const next = current - amount;
+  await sbFetch('app_users?on_conflict=telegram_id', {
+    method: 'POST',
+    body: JSON.stringify({ telegram_id: telegramId, coins: next }),
+    prefer: 'resolution=merge-duplicates,return=minimal',
+  });
+  return next;
+}
+
 module.exports = {
   FREE_EPISODE_LIMIT,
   isPremiumOnlyMode,
@@ -99,4 +133,9 @@ module.exports = {
   getAdUnlockedIds,
   grantPremiumDays,
   rememberUser,
+  COINS_PER_AD,
+  COINS_PER_EPISODE,
+  getCoins,
+  addCoins,
+  spendCoins,
 };
