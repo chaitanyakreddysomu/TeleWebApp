@@ -41,14 +41,23 @@ async function verifyToken(token, secret) {
   return payload;
 }
 
+// <audio> elements aren't subject to CORS for plain playback, but this app
+// also does its own fetch()-based diagnostic re-checks (App.jsx's
+// handleStreamError) against this same URL after a playback error, to tell
+// "locked" apart from "something else went wrong" - and fetch() DOES enforce
+// CORS on the cross-origin redirect target. No cookies/credentials ever
+// flow here (access is just a token in the URL), so a wildcard origin is
+// safe and keeps those diagnostic checks working.
+const CORS_HEADERS = { 'access-control-allow-origin': '*' };
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const token = url.searchParams.get('token');
-    if (!token) return new Response('Missing token', { status: 400 });
+    if (!token) return new Response('Missing token', { status: 400, headers: CORS_HEADERS });
 
     const payload = await verifyToken(token, env.EDGE_STREAM_SECRET);
-    if (!payload) return new Response('Invalid or expired token', { status: 403 });
+    if (!payload) return new Response('Invalid or expired token', { status: 403, headers: CORS_HEADERS });
 
     const cache = caches.default;
     const cacheKey = new Request(`https://cache.internal/${payload.key}`, { method: 'GET' });
@@ -64,7 +73,7 @@ export default {
       const originUrl = `${env.B2_ENDPOINT}/${env.B2_BUCKET_NAME}/${payload.key}`;
       const originRes = await client.fetch(originUrl);
       if (!originRes.ok) {
-        return new Response(`Could not fetch from B2 (${originRes.status})`, { status: 502 });
+        return new Response(`Could not fetch from B2 (${originRes.status})`, { status: 502, headers: CORS_HEADERS });
       }
 
       fullResponse = new Response(await originRes.arrayBuffer(), {
@@ -80,7 +89,10 @@ export default {
 
     const range = request.headers.get('range');
     if (!range) {
-      return new Response(fullResponse.clone().body, { status: 200, headers: fullResponse.headers });
+      return new Response(fullResponse.clone().body, {
+        status: 200,
+        headers: { ...Object.fromEntries(fullResponse.headers), ...CORS_HEADERS },
+      });
     }
 
     const buf = await fullResponse.clone().arrayBuffer();
@@ -97,6 +109,7 @@ export default {
         'content-length': String(end - start + 1),
         'accept-ranges': 'bytes',
         'cache-control': 'public, max-age=31536000, immutable',
+        ...CORS_HEADERS,
       },
     });
   },
