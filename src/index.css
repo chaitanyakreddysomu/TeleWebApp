@@ -725,7 +725,14 @@ h2.playlist-header-title {
 }
 .login-title { font-size: 1.2em; font-weight: 700; color: var(--text); margin: 0; }
 .login-subtitle { color: var(--muted); margin: 0 0 14px; }
-.login-widget { min-height: 40px; }
+.login-telegram-btn {
+  background: #2aabee;
+  color: #fff;
+  font-weight: 700;
+  padding: 12px 24px;
+  border-radius: 10px;
+}
+.login-telegram-btn:disabled { opacity: 0.6; cursor: default; }
 .premium-cards {
   display: flex;
   gap: 12px;

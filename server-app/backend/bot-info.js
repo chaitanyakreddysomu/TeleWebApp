@@ -10,7 +10,7 @@ exports.handler = async (event) => {
     const res = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getMe`);
     const data = await res.json();
     if (!data.ok) return { statusCode: 502, body: JSON.stringify({ error: 'Could not reach Telegram' }) };
-    cached = { username: data.result.username };
+    cached = { username: data.result.username, id: data.result.id };
   }
 
   return { statusCode: 200, body: JSON.stringify(cached) };
