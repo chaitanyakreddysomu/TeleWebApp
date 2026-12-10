@@ -5,6 +5,7 @@
 const { verifyInitData } = require('../backend/_lib/telegram-auth');
 const { sbFetch } = require('../backend/_lib/supabase');
 const { getFromB2 } = require('../backend/_lib/b2');
+const { getFromR2 } = require('../backend/_lib/r2');
 const { checkEpisodeAccess } = require('./stream-access');
 const { Readable } = require('stream');
 
@@ -17,6 +18,18 @@ function buildServerTiming(timings, t0) {
       return entry;
     })
     .join(', ');
+}
+
+// Shared by the B2 and R2 branches below - same object-storage response
+// shape from getFromB2/getFromR2, just a different bucket.
+function pipeBucketResponse(res, bucketRes, timings, t0) {
+  res.status(bucketRes.statusCode);
+  res.setHeader('content-type', bucketRes.contentType);
+  res.setHeader('accept-ranges', 'bytes');
+  if (bucketRes.contentLength != null) res.setHeader('content-length', bucketRes.contentLength);
+  if (bucketRes.contentRange) res.setHeader('content-range', bucketRes.contentRange);
+  res.setHeader('server-timing', buildServerTiming(timings, t0));
+  bucketRes.body.pipe(res);
 }
 
 // The player and the background cache-save both request the same episode's
@@ -83,7 +96,7 @@ async function streamHandler(req, res) {
   // instead of both added up.
   const [allowed, rows] = await Promise.all([
     checkEpisodeAccess({ telegramId: String(user.id), episodeId }),
-    sbFetch(`episodes?select=file_id,b2_key,b2_status&id=eq.${encodeURIComponent(episodeId)}`),
+    sbFetch(`episodes?select=file_id,b2_key,b2_status,r2_key,r2_status&id=eq.${encodeURIComponent(episodeId)}`),
   ]);
   mark('access-check+episode-lookup');
   if (!allowed) return res.status(403).send('Episode locked');
@@ -93,26 +106,31 @@ async function streamHandler(req, res) {
 
   const range = req.headers.range;
 
-  // A completed B2 copy is both cheaper (free egress) and faster (no
-  // Telegram getFile round trip, no Telegram rate limits) than Telegram -
-  // prefer it whenever the background migration has finished. Falls through
-  // to Telegram on any B2 error (object briefly unavailable, credentials
-  // hiccup) instead of hard-failing, same spirit as the Telegram path's own
-  // error handling below.
+  // Cloud storage beats Telegram whenever a migrated copy exists - free
+  // egress, no Telegram getFile round trip, no Telegram rate limits. B2 is
+  // preferred (it's what new uploads migrate to); R2 is a middle fallback for
+  // episodes that only made it to R2 before the switch to B2 and haven't been
+  // re-migrated. Falls through to the next tier on any storage error (object
+  // briefly unavailable, credentials hiccup) instead of hard-failing.
   if (episode.b2_status === 'done' && episode.b2_key) {
     try {
       const b2Res = await getFromB2(episode.b2_key, range);
       mark('b2-fetch');
-      res.status(b2Res.statusCode);
-      res.setHeader('content-type', b2Res.contentType);
-      res.setHeader('accept-ranges', 'bytes');
-      if (b2Res.contentLength != null) res.setHeader('content-length', b2Res.contentLength);
-      if (b2Res.contentRange) res.setHeader('content-range', b2Res.contentRange);
-      res.setHeader('server-timing', buildServerTiming(timings, t0));
-      b2Res.body.pipe(res);
+      pipeBucketResponse(res, b2Res, timings, t0);
       return;
     } catch (err) {
-      console.error(`B2 fetch failed for episode ${episodeId}, falling back to Telegram`, err.message);
+      console.error(`B2 fetch failed for episode ${episodeId}, falling back`, err.message);
+    }
+  }
+
+  if (episode.r2_status === 'done' && episode.r2_key) {
+    try {
+      const r2Res = await getFromR2(episode.r2_key, range);
+      mark('r2-fetch');
+      pipeBucketResponse(res, r2Res, timings, t0);
+      return;
+    } catch (err) {
+      console.error(`R2 fetch failed for episode ${episodeId}, falling back to Telegram`, err.message);
     }
   }
 
