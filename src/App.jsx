@@ -237,6 +237,36 @@ export default function App() {
   // access-denied - so check the real status before deciding this is a
   // paywall case, instead of treating every error as "locked" (which wrongly
   // popped the paywall even for premium users on an unrelated glitch).
+  // The partial (first-chunk) blob is a truncated file, cut at an arbitrary
+  // byte - some encodes (missing trailing index, a frame boundary the
+  // decoder can't resync on) throw a MediaError on it even though the
+  // episode itself is fine. Treat that case as "need the rest of the file
+  // sooner", not as a real stream failure (which would otherwise wrongly
+  // dismiss the player and show the probe-fetch dance below).
+  async function handlePlaybackError() {
+    const ep = activeEpisode;
+    if (ep && pendingFullRef.current === ep.id) {
+      pendingFullRef.current = null;
+      try {
+        const fullBlob = await fetchFull(streamUrl(ep.id), downloadAbortRef.current?.signal);
+        if (activeEpisodeIdRef.current !== ep.id) return;
+        saveAudioToCache(ep.id, fullBlob);
+        recordFullyDownloaded(ep.id);
+        const fullUrl = URL.createObjectURL(fullBlob);
+        if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = fullUrl;
+        setAudioSrc(fullUrl);
+        setDownloadingId((id) => (id === ep.id ? null : id));
+        downloadAbortRef.current = null;
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+        // Full fetch failed too - fall through to the real error handling.
+      }
+    }
+    handleStreamError();
+  }
+
   async function handleStreamError() {
     const ep = activeEpisode;
     if (!ep) return;
@@ -527,7 +557,7 @@ export default function App() {
       }
 
       try {
-        const partialBlob = await fetchPartial(networkUrl, activeEpisode.file_size, 0.2, controller.signal);
+        const partialBlob = await fetchPartial(networkUrl, activeEpisode.file_size, 0.05, controller.signal);
         if (cancelled) return;
         const partialUrl = URL.createObjectURL(partialBlob);
         objectUrlRef.current = partialUrl;
@@ -548,7 +578,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeEpisode?.id]);
 
-  const player = useAudioPlayer(audioSrc, { autoPlay: !resuming, onError: handleStreamError });
+  const player = useAudioPlayer(audioSrc, { autoPlay: !resuming, onError: handlePlaybackError });
 
   // Freezes the admin-only load timer the first time playback actually
   // starts for whichever episode's download it was timing.
