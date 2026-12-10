@@ -29,7 +29,7 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onPushToB2, allPlaylists, onLockedTap }) {
+export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, allPlaylists, onLockedTap }) {
   // Default to the first 100 instead of rendering every episode at once -
   // large playlists (100s of episodes) were slow to mount otherwise. null means
   // "All", which the user can still pick via the range pills.
@@ -48,6 +48,8 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
   const [deleteConfirmText, setDeleteConfirmText] = useState('');
   const [deletingPlaylist, setDeletingPlaylist] = useState(false);
   const [copiedName, setCopiedName] = useState(false);
+  const [showMoveAll, setShowMoveAll] = useState(false);
+  const [movingAll, setMovingAll] = useState(false);
   const titleRef = useRef(null);
 
   async function confirmDeletePlaylist() {
@@ -301,6 +303,18 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                       {pushingToR2 || 'Push to B2 (test)'}
                     </button>
                   )}
+                  {onMoveAllEpisodes && episodes.length > 0 && (
+                    <button
+                      type="button"
+                      className="dropdown-item"
+                      onClick={() => {
+                        setShowMenu(false);
+                        setShowMoveAll(true);
+                      }}
+                    >
+                      Move all episodes
+                    </button>
+                  )}
                   {onDeletePlaylist && (
                     <button
                       type="button"
@@ -480,6 +494,45 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
             </div>
             <button type="button" className="modal-close-btn" onClick={() => setMovingEpisode(null)}>
               Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showMoveAll && (
+        <div className="modal-overlay" onClick={() => !movingAll && setShowMoveAll(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3>Move all episodes</h3>
+            <p className="modal-summary">
+              Moves all {episodes.length} episode{episodes.length === 1 ? '' : 's'} from {playlist.title} into the channel you pick.
+            </p>
+            <div className="modal-playlist-list">
+              {(allPlaylists || [])
+                .filter((p) => p.id !== playlist.id)
+                .map((p) => (
+                  <button
+                    type="button"
+                    key={p.id}
+                    className="modal-playlist-option"
+                    disabled={movingAll}
+                    onClick={async () => {
+                      setMovingAll(true);
+                      try {
+                        await onMoveAllEpisodes(playlist.id, p.id);
+                      } catch (err) {
+                        alert(`Move failed: ${err.message}`);
+                      } finally {
+                        setMovingAll(false);
+                        setShowMoveAll(false);
+                      }
+                    }}
+                  >
+                    {p.title}
+                  </button>
+                ))}
+            </div>
+            <button type="button" className="modal-close-btn" disabled={movingAll} onClick={() => setShowMoveAll(false)}>
+              {movingAll ? 'Moving…' : 'Cancel'}
             </button>
           </div>
         </div>

@@ -146,6 +146,15 @@ export default function App() {
     return { ok: true, results };
   }
 
+  async function moveAllEpisodes(fromPlaylistId, toPlaylistId) {
+    await api('/api/admin-move-all-episodes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fromPlaylistId, toPlaylistId }),
+    });
+    await refreshCurrent();
+  }
+
   async function deletePlaylist(playlistId) {
     await api('/api/admin-delete-playlist', {
       method: 'POST',
@@ -521,6 +530,7 @@ export default function App() {
               onBulkDelete={bulkDeleteEpisodes}
               onEditEpisode={updateEpisodeTitle}
               onMoveEpisode={moveEpisode}
+              onMoveAllEpisodes={moveAllEpisodes}
               onPushToB2={pushPlaylistToB2}
               allPlaylists={playlists}
               onLockedTap={handleLockedTap}
