@@ -162,7 +162,22 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
           <ArrowLeft size={20} />
         </button>
         {selectMode ? (
-          <div className="episode-topbar-title">{selectedIds.size} selected</div>
+          <div className="episode-topbar-selectall">
+            <input
+              type="checkbox"
+              aria-label="Select all episodes"
+              checked={visibleEpisodes.length > 0 && visibleEpisodes.every((ep) => selectedIds.has(ep.id))}
+              onChange={(e) => {
+                setSelectedIds((prev) => {
+                  const next = new Set(prev);
+                  if (e.target.checked) visibleEpisodes.forEach((ep) => next.add(ep.id));
+                  else visibleEpisodes.forEach((ep) => next.delete(ep.id));
+                  return next;
+                });
+              }}
+            />
+            <div className="episode-topbar-title">{selectedIds.size} selected</div>
+          </div>
         ) : (
           showTopbarTitle && <div className="episode-topbar-title">{playlist.title}</div>
         )}

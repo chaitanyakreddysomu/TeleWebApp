@@ -574,6 +574,22 @@ h2.playlist-header-title {
   height: 38px;
   flex-shrink: 0;
 }
+.episode-topbar-selectall {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.episode-topbar-selectall input {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: var(--accent, #2563eb);
+}
+.episode-topbar-selectall .episode-topbar-title {
+  text-align: left;
+}
 .episode-menu-wrap {
   position: relative;
   flex-shrink: 0;
