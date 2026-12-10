@@ -37,6 +37,19 @@ export async function getCachedAudioUrl(episodeId) {
   }
 }
 
+// Whether this episode is already fully downloaded on this device - drives
+// the download-arrow vs. play-icon choice in EpisodeList without having to
+// read the whole blob out of the cache just to check.
+export async function isCached(episodeId) {
+  if (!('caches' in window)) return false;
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    return !!(await cache.match(keyFor(episodeId)));
+  } catch {
+    return false;
+  }
+}
+
 // Stores an already-downloaded full episode (see progressiveAudio.js, which
 // does the one full-file fetch) so the NEXT play of this same episode is
 // instant and offline-capable. Caps how many episodes stay cached (oldest

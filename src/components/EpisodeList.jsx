@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download } from 'lucide-react';
+import { isCached } from '../audioCache.js';
 
 // Same leading-number extraction episodes.js uses to sort/rank episodes, so
 // the range pills line up with what the server already treats as the order.
@@ -29,7 +30,27 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, allPlaylists, onLockedTap }) {
+export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, downloadingId, onCancelDownload, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, allPlaylists, onLockedTap }) {
+  // Which episodes are already fully downloaded on this device (Telegram-style:
+  // a download arrow before that, a plain play icon once cached - no need to
+  // re-fetch). Checked whenever the episode list changes.
+  const [cachedIds, setCachedIds] = useState(() => new Set());
+
+  // Rechecked whenever the list changes, and whenever downloadingId changes
+  // (which includes it going back to null the moment a download finishes) -
+  // that second trigger is what flips the just-finished episode's icon over
+  // to "cached" without waiting for anything else to happen.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const results = await Promise.all(episodes.map(async (ep) => [ep.id, await isCached(ep.id)]));
+      if (cancelled) return;
+      setCachedIds(new Set(results.filter(([, cached]) => cached).map(([id]) => id)));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [episodes, downloadingId]);
   // Default to the first 100 instead of rendering every episode at once -
   // large playlists (100s of episodes) were slow to mount otherwise. null means
   // "All", which the user can still pick via the range pills.
@@ -605,6 +626,8 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
       <div className="list">
         {visibleEpisodes.map((ep) => {
           const isActive = ep.id === activeId;
+          const isDownloading = downloadingId === ep.id;
+          const isCachedEp = cachedIds.has(ep.id);
           // Admin-only: once an episode is migrated, show the compressed
           // size from whichever storage it landed on, instead of the
           // original Telegram file_size.
@@ -621,7 +644,9 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                   toggleSelected(ep.id);
                   return;
                 }
-                ep.locked ? onLockedTap(ep) : (isActive ? onToggle() : onPlay(ep));
+                if (ep.locked) return onLockedTap(ep);
+                if (isActive && isDownloading) return onCancelDownload();
+                isActive ? onToggle() : onPlay(ep);
               }}
             >
               {isAdmin && selectMode && (
@@ -678,12 +703,24 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                 <div className="pill-icon">
                   {ep.locked ? (
                     <Lock size={16} />
+                  ) : isDownloading ? (
+                    // Telegram-style: spinner + X while the file is downloading
+                    // (even after playback itself has already started on the
+                    // first ~20%) - tapping it cancels the download.
+                    <span className="pill-download-spinner">
+                      <span className="dots-loading-ring" />
+                      <X size={12} />
+                    </span>
                   ) : isActive && loading ? (
                     <span className="dots-loading"><span /><span /><span /></span>
                   ) : isActive && playing ? (
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
-                  ) : (
+                  ) : isActive || isCachedEp ? (
+                    // Already downloaded (this device's cache has it) - a
+                    // plain play icon, no need to download again.
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7 5v14l12-7z" /></svg>
+                  ) : (
+                    <Download size={16} />
                   )}
                 </div>
                 <div className="pill-body">
