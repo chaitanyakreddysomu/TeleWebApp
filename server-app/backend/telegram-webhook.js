@@ -4,7 +4,6 @@ const { grantPremiumDays } = require('./_lib/access');
 const { entitiesToHtml } = require('./_lib/telegram-entities');
 const { runBroadcast } = require('./remind-broadcast-background');
 const { keepAlive } = require('../server/keep-alive');
-const { migrateEpisodeToB2Safe } = require('./_lib/migrate-episode');
 
 const BOT_API = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
 
@@ -315,7 +314,7 @@ exports.handler = async (event) => {
         const channelAudio = channelJson.result.audio || channelJson.result.voice;
 
         const title = (message.caption || '').trim() || null;
-        const [insertedEpisode] = await sbFetch('episodes', {
+        await sbFetch('episodes', {
           method: 'POST',
           body: JSON.stringify({
             playlist_id: activeSession.playlistId,
@@ -326,10 +325,8 @@ exports.handler = async (event) => {
             file_size: channelAudio.file_size || null,
             duration_seconds: channelAudio.duration || null,
             source: 'bot_episodes',
-            b2_status: 'uploading',
           }),
         });
-        keepAlive(migrateEpisodeToB2Safe(insertedEpisode));
 
         // Self-counted, like the Python auto-forward bot's queue: no upfront
         // total to type in, just a running count of what's actually been added.
@@ -524,7 +521,7 @@ exports.handler = async (event) => {
   // what decides to always show the file name instead, not the insert here.
   const title = (post.caption || '').trim() || null;
   const playlistId = await resolvePlaylistId(audio.performer, title, audio.file_name);
-  const [insertedEpisode] = await sbFetch('episodes', {
+  await sbFetch('episodes', {
     method: 'POST',
     body: JSON.stringify({
       playlist_id: playlistId,
@@ -535,10 +532,11 @@ exports.handler = async (event) => {
       file_size: audio.file_size || null,
       duration_seconds: audio.duration || null,
       source: 'channel_post',
-      b2_status: 'uploading',
     }),
   });
-  keepAlive(migrateEpisodeToB2Safe(insertedEpisode));
 
+  // Cloud upload is manual for now (admin uses the "Upload to Cloud" action
+  // in the UI, which calls admin-b2-test.js) - not triggered automatically
+  // here anymore.
   return { statusCode: 200, body: 'indexed' };
 };
