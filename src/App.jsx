@@ -401,10 +401,12 @@ export default function App() {
   const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile && !showUpi && !showPremiumUsers;
   const [audioSrc, setAudioSrc] = useState(null);
   const objectUrlRef = useRef(null);
+  // Episode id still waiting on its background full-file cache download,
+  // once playback actually starts (see the effect below).
+  const pendingCacheRef = useRef(null);
 
   // Prefer a locally cached copy of this exact episode (instant, no network
-  // at all) - only fall back to the real network stream on a cache miss,
-  // and quietly cache it in the background for next time.
+  // at all) - only fall back to the real network stream on a cache miss.
   useEffect(() => {
     let cancelled = false;
     if (objectUrlRef.current) {
@@ -423,7 +425,7 @@ export default function App() {
         setAudioSrc(cachedUrl);
       } else {
         setAudioSrc(networkUrl);
-        cacheAudioInBackground(activeEpisode.id, networkUrl);
+        pendingCacheRef.current = activeEpisode.id;
       }
     });
     return () => {
@@ -433,6 +435,17 @@ export default function App() {
 
   const resuming = !!resumeInfo && resumeInfo.episodeId === activeEpisode?.id;
   const player = useAudioPlayer(audioSrc, { autoPlay: !resuming, onError: handleStreamError });
+
+  // Only kick off the full-file background cache download once playback has
+  // actually started streaming, not the moment the episode is picked. Firing
+  // it immediately raced it against the player's own requests for the same
+  // file through the same proxy, which visibly delayed when audio started.
+  useEffect(() => {
+    if (!player.playing || !activeEpisode) return;
+    if (pendingCacheRef.current !== activeEpisode.id) return;
+    pendingCacheRef.current = null;
+    cacheAudioInBackground(activeEpisode.id, streamUrl(activeEpisode.id));
+  }, [player.playing, activeEpisode]);
 
   useEffect(() => {
     if (resuming && player.duration > 0) {

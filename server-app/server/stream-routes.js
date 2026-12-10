@@ -7,6 +7,45 @@ const { sbFetch } = require('../backend/_lib/supabase');
 const { checkEpisodeAccess } = require('./stream-access');
 const { Readable } = require('stream');
 
+// The player and the background cache-save both request the same episode's
+// bytes around the same time (sometimes with several overlapping range
+// requests as the <audio> element buffers/seeks). Without this, every one of
+// those calls re-resolved the file from Telegram from scratch, serializing
+// them against each other and visibly delaying when playback actually
+// started. Telegram file links are valid for about an hour, so caching the
+// resolved URL - and de-duping concurrent resolutions for the same file_id
+// into one in-flight call - cuts that out.
+const FILE_URL_CACHE_TTL_MS = 50 * 60 * 1000;
+const fileUrlCache = new Map(); // file_id -> { url, expiresAt } | { pending: Promise<string> }
+
+async function resolveFileUrl(fileId) {
+  const cached = fileUrlCache.get(fileId);
+  if (cached) {
+    if (cached.pending) return cached.pending;
+    if (cached.expiresAt > Date.now()) return cached.url;
+    fileUrlCache.delete(fileId);
+  }
+
+  const pending = (async () => {
+    const fileInfoRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${fileId}`, {
+      signal: AbortSignal.timeout(15000),
+    });
+    const fileInfo = await fileInfoRes.json();
+    if (!fileInfo.ok) throw new Error(fileInfo.description || 'Could not resolve file from Telegram');
+    const url = `https://api.telegram.org/file/bot${process.env.TELEGRAM_BOT_TOKEN}/${fileInfo.result.file_path}`;
+    fileUrlCache.set(fileId, { url, expiresAt: Date.now() + FILE_URL_CACHE_TTL_MS });
+    return url;
+  })();
+
+  fileUrlCache.set(fileId, { pending });
+  try {
+    return await pending;
+  } catch (err) {
+    fileUrlCache.delete(fileId);
+    throw err;
+  }
+}
+
 async function streamHandler(req, res) {
   const episodeId = req.query.episodeId;
   const auth = req.query.auth;
@@ -32,18 +71,12 @@ async function streamHandler(req, res) {
   // turns a slow/rate-limited Telegram call into a real, visible failure
   // instead of a stuck "loading" <audio> element with no error ever
   // reaching the client.
-  let fileInfo, tgRes;
+  let fileUrl, tgRes;
   try {
-    const fileInfoRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${fileId}`, {
-      signal: AbortSignal.timeout(15000),
-    });
-    fileInfo = await fileInfoRes.json();
+    fileUrl = await resolveFileUrl(fileId);
   } catch (err) {
-    return res.status(504).send(`Telegram timed out resolving the file: ${err.message}`);
+    return res.status(502).send(`Could not resolve file from Telegram: ${err.message}`);
   }
-  if (!fileInfo.ok) return res.status(502).send('Could not resolve file from Telegram');
-
-  const fileUrl = `https://api.telegram.org/file/bot${process.env.TELEGRAM_BOT_TOKEN}/${fileInfo.result.file_path}`;
   try {
     tgRes = await fetch(fileUrl, { headers: range ? { range } : {}, signal: AbortSignal.timeout(15000) });
   } catch (err) {
