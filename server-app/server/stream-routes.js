@@ -4,8 +4,20 @@
 // functions use.
 const { verifyInitData } = require('../backend/_lib/telegram-auth');
 const { sbFetch } = require('../backend/_lib/supabase');
+const { getFromB2 } = require('../backend/_lib/b2');
 const { checkEpisodeAccess } = require('./stream-access');
 const { Readable } = require('stream');
+
+function buildServerTiming(timings, t0) {
+  let prev = t0;
+  return timings
+    .map(([name, t]) => {
+      const entry = `${name};dur=${t - prev}`;
+      prev = t;
+      return entry;
+    })
+    .join(', ');
+}
 
 // The player and the background cache-save both request the same episode's
 // bytes around the same time (sometimes with several overlapping range
@@ -71,7 +83,7 @@ async function streamHandler(req, res) {
   // instead of both added up.
   const [allowed, rows] = await Promise.all([
     checkEpisodeAccess({ telegramId: String(user.id), episodeId }),
-    sbFetch(`episodes?select=file_id&id=eq.${encodeURIComponent(episodeId)}`),
+    sbFetch(`episodes?select=file_id,b2_key,b2_status&id=eq.${encodeURIComponent(episodeId)}`),
   ]);
   mark('access-check+episode-lookup');
   if (!allowed) return res.status(403).send('Episode locked');
@@ -80,13 +92,36 @@ async function streamHandler(req, res) {
   if (!episode) return res.status(404).send('Episode not found');
 
   const range = req.headers.range;
+
+  // A completed B2 copy is both cheaper (free egress) and faster (no
+  // Telegram getFile round trip, no Telegram rate limits) than Telegram -
+  // prefer it whenever the background migration has finished. Falls through
+  // to Telegram on any B2 error (object briefly unavailable, credentials
+  // hiccup) instead of hard-failing, same spirit as the Telegram path's own
+  // error handling below.
+  if (episode.b2_status === 'done' && episode.b2_key) {
+    try {
+      const b2Res = await getFromB2(episode.b2_key, range);
+      mark('b2-fetch');
+      res.status(b2Res.statusCode);
+      res.setHeader('content-type', b2Res.contentType);
+      res.setHeader('accept-ranges', 'bytes');
+      if (b2Res.contentLength != null) res.setHeader('content-length', b2Res.contentLength);
+      if (b2Res.contentRange) res.setHeader('content-range', b2Res.contentRange);
+      res.setHeader('server-timing', buildServerTiming(timings, t0));
+      b2Res.body.pipe(res);
+      return;
+    } catch (err) {
+      console.error(`B2 fetch failed for episode ${episodeId}, falling back to Telegram`, err.message);
+    }
+  }
+
   const fileId = episode.file_id;
   if (!fileId) return res.status(502).send('Could not stream this episode - no Telegram file_id on record');
 
-  // Serve straight from Telegram - no B2/R2 cloud fallback. A timeout here
-  // turns a slow/rate-limited Telegram call into a real, visible failure
-  // instead of a stuck "loading" <audio> element with no error ever
-  // reaching the client.
+  // Serve straight from Telegram. A timeout here turns a slow/rate-limited
+  // Telegram call into a real, visible failure instead of a stuck "loading"
+  // <audio> element with no error ever reaching the client.
   let fileUrl, tgRes;
   try {
     fileUrl = await resolveFileUrl(fileId);
@@ -107,15 +142,7 @@ async function streamHandler(req, res) {
   if (tgRes.headers.get('content-length')) res.setHeader('content-length', tgRes.headers.get('content-length'));
   if (tgRes.headers.get('content-range')) res.setHeader('content-range', tgRes.headers.get('content-range'));
 
-  let prev = t0;
-  const serverTiming = timings
-    .map(([name, t]) => {
-      const entry = `${name};dur=${t - prev}`;
-      prev = t;
-      return entry;
-    })
-    .join(', ');
-  res.setHeader('server-timing', serverTiming);
+  res.setHeader('server-timing', buildServerTiming(timings, t0));
 
   Readable.fromWeb(tgRes.body).pipe(res);
 }
