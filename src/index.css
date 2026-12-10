@@ -153,6 +153,18 @@ main { display: flex; flex-direction: column; gap: 22px; }
   padding: 8px 16px;
 }
 
+.modal-btn-row {
+  display: flex;
+  gap: 8px;
+  align-self: flex-end;
+}
+
+.modal-select-btn {
+  background: var(--accent, #2563eb);
+  color: #fff;
+  border-color: var(--accent, #2563eb);
+}
+
 .settings-row {
   display: flex;
   align-items: center;

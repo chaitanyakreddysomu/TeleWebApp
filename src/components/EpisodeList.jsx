@@ -121,6 +121,10 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
     .filter(([, count]) => count > 1)
     .map(([n]) => n)
     .sort((a, b) => a - b);
+  const duplicateNumberSet = new Set(duplicateNumbers);
+  const duplicateEpisodeIds = episodes
+    .filter((_ep, i) => duplicateNumberSet.has(effectiveNumbers[i]))
+    .map((ep) => ep.id);
 
   // Telegram's cloud Bot API refuses to download (and therefore stream) any
   // file over 20MB - these episodes are stuck/unplayable until re-uploaded
@@ -305,9 +309,24 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
               {duplicateNumbers.length} number{duplicateNumbers.length === 1 ? '' : 's'} appear more than once
             </p>
             <div className="modal-missing-list">{duplicateNumbers.join(', ')}</div>
-            <button type="button" className="modal-close-btn" onClick={() => setShowDuplicates(false)}>
-              Close
-            </button>
+            <div className="modal-btn-row">
+              {onBulkDelete && duplicateEpisodeIds.length > 0 && (
+                <button
+                  type="button"
+                  className="modal-close-btn modal-select-btn"
+                  onClick={() => {
+                    setSelectedIds(new Set(duplicateEpisodeIds));
+                    setSelectMode(true);
+                    setShowDuplicates(false);
+                  }}
+                >
+                  Select these ({duplicateEpisodeIds.length})
+                </button>
+              )}
+              <button type="button" className="modal-close-btn" onClick={() => setShowDuplicates(false)}>
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}
