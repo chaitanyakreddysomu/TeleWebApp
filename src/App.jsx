@@ -77,6 +77,29 @@ export default function App() {
     await refreshCurrent();
   }
 
+  // Same one-request-per-episode pattern as pushPlaylistToB2 below - the
+  // backend only ever deletes one episode (and its B2/R2 object) per call,
+  // so "select multiple, delete at once" in the UI is this loop, not a new
+  // bulk endpoint. onProgress drives the "Deleting 2/5..." label.
+  async function bulkDeleteEpisodes(episodeIds, onProgress) {
+    const results = [];
+    for (let i = 0; i < episodeIds.length; i++) {
+      onProgress?.(i, episodeIds.length);
+      try {
+        await api('/api/admin-delete-episode', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ episodeId: episodeIds[i] }),
+        });
+        results.push({ episodeId: episodeIds[i], ok: true });
+      } catch (err) {
+        results.push({ episodeId: episodeIds[i], ok: false, error: err.message });
+      }
+    }
+    await refreshCurrent();
+    return { ok: true, results };
+  }
+
   async function updateEpisodeTitle(episodeId, title) {
     await api('/api/admin-update-episode', {
       method: 'POST',
@@ -484,6 +507,7 @@ export default function App() {
               isAdmin={!!me?.isAdmin}
               onEdit={setEditingPlaylist}
               onDelete={deleteEpisode}
+              onBulkDelete={bulkDeleteEpisodes}
               onEditEpisode={updateEpisodeTitle}
               onMoveEpisode={moveEpisode}
               onPushToB2={pushPlaylistToB2}

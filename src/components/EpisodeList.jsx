@@ -29,7 +29,7 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, onEditEpisode, onMoveEpisode, onPushToB2, allPlaylists, onLockedTap }) {
+export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, onBulkDelete, onEditEpisode, onMoveEpisode, onPushToB2, allPlaylists, onLockedTap }) {
   // Default to the first 100 instead of rendering every episode at once -
   // large playlists (100s of episodes) were slow to mount otherwise. null means
   // "All", which the user can still pick via the range pills.
@@ -41,7 +41,24 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
   const [movingEpisode, setMovingEpisode] = useState(null);
   const [pushingToR2, setPushingToR2] = useState(false);
   const [showTopbarTitle, setShowTopbarTitle] = useState(false);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [deletingBulk, setDeletingBulk] = useState(false);
   const titleRef = useRef(null);
+
+  function toggleSelected(id) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function exitSelectMode() {
+    setSelectMode(false);
+    setSelectedIds(new Set());
+  }
 
   // Topbar title stays hidden until the big header title scrolls out of view,
   // then it takes its place, fixed at the top - same idea as the home page's
@@ -162,6 +179,19 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                       Episodes over 20MB ({oversizedEpisodes.length})
                     </button>
                   )}
+                  {onBulkDelete && episodes.length > 0 && (
+                    <button
+                      type="button"
+                      className="dropdown-item"
+                      onClick={() => {
+                        setShowMenu(false);
+                        setSelectedIds(new Set());
+                        setSelectMode(true);
+                      }}
+                    >
+                      Select multiple
+                    </button>
+                  )}
                   {onPushToB2 && (
                     <button
                       type="button"
@@ -209,6 +239,38 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
           <div className="round-btn-spacer" />
         )}
       </div>
+
+      {selectMode && (
+        <div className="select-toolbar">
+          <button type="button" className="select-toolbar-btn" onClick={exitSelectMode} disabled={!!deletingBulk}>
+            Cancel
+          </button>
+          <span className="select-toolbar-count">{selectedIds.size} selected</span>
+          <button
+            type="button"
+            className="select-toolbar-btn select-toolbar-delete"
+            disabled={selectedIds.size === 0 || !!deletingBulk}
+            onClick={async () => {
+              const count = selectedIds.size;
+              if (!window.confirm(`Delete ${count} episode${count === 1 ? '' : 's'}? This cannot be undone.`)) return;
+              const ids = [...selectedIds];
+              setDeletingBulk('Deleting…');
+              try {
+                const res = await onBulkDelete(ids, (i, total) => setDeletingBulk(`Deleting ${i + 1}/${total}…`));
+                const failed = res.results.filter((r) => !r.ok);
+                if (failed.length) alert(`${failed.length} of ${ids.length} failed to delete.`);
+              } catch (err) {
+                alert(`Bulk delete failed: ${err.message}`);
+              } finally {
+                setDeletingBulk(false);
+                exitSelectMode();
+              }
+            }}
+          >
+            {deletingBulk || `Delete (${selectedIds.size})`}
+          </button>
+        </div>
+      )}
 
       {showMissing && (
         <div className="modal-overlay" onClick={() => setShowMissing(false)}>
@@ -352,13 +414,25 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
           const displaySize = ep.b2_file_size || ep.r2_file_size || ep.file_size;
           const meta = [fmtDuration(ep.duration_seconds), fmtSize(displaySize)].filter(Boolean).join(' · ');
           const storageClass = ep.b2_key ? ' card-on-b2' : ep.r2_key ? ' card-on-r2' : '';
+          const isSelected = selectedIds.has(ep.id);
           return (
             <div
               key={ep.id}
-              className={`card${playlist.active === false ? ' card-inactive' : ''}${storageClass}`}
-              onClick={() => (ep.locked ? onLockedTap(ep) : (isActive ? onToggle() : onPlay(ep)))}
+              className={`card${playlist.active === false ? ' card-inactive' : ''}${storageClass}${isSelected ? ' card-selected' : ''}`}
+              onClick={() => {
+                if (selectMode) {
+                  toggleSelected(ep.id);
+                  return;
+                }
+                ep.locked ? onLockedTap(ep) : (isActive ? onToggle() : onPlay(ep));
+              }}
             >
-              {isAdmin && (
+              {isAdmin && selectMode && (
+                <div className="episode-select-checkbox">
+                  <input type="checkbox" checked={isSelected} readOnly aria-label="Select episode" />
+                </div>
+              )}
+              {isAdmin && !selectMode && (
                 <div className="episode-admin-actions">
                   <button
                     type="button"
