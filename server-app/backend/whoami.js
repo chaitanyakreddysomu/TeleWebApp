@@ -1,6 +1,6 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
-const { getPremiumUntil, isPremiumActive, getCoins } = require('./_lib/access');
+const { getPremiumUntil, isPremiumActive, getCoins, isPremiumOnlyMode } = require('./_lib/access');
 const { getSetting } = require('./_lib/settings');
 
 exports.handler = async (event) => {
@@ -18,6 +18,7 @@ exports.handler = async (event) => {
   let pendingClaims = [];
   let adsEnabled = false;
   let coins = 0;
+  let premiumOnlyMode = false;
   try {
     premiumUntil = await getPremiumUntil(telegramId);
     pendingClaims = await sbFetch(
@@ -25,6 +26,7 @@ exports.handler = async (event) => {
     );
     adsEnabled = (await getSetting('ads_enabled', false)) === true;
     coins = await getCoins(telegramId);
+    premiumOnlyMode = await isPremiumOnlyMode();
   } catch (err) {
     console.error('whoami: premium/claim lookup failed (migration not run?)', err.message);
   }
@@ -42,6 +44,12 @@ exports.handler = async (event) => {
       pendingUpiClaim: pendingClaims[0] || null,
       adsEnabled,
       coins,
+      // Coins/ads and the "Go Premium" upsell are only meaningful once the
+      // app actually requires premium for anything - when this is off,
+      // access is fully free and unlimited, so the Profile screen hides
+      // both sections instead of advertising a purchase/earn flow that
+      // wouldn't unlock anything.
+      premiumOnlyMode,
     }),
   };
 };

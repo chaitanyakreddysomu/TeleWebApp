@@ -8,7 +8,7 @@ export const PREMIUM_PLANS = [
 
 const COINS_PER_AD = 10;
 
-export default function Paywall({ episode, adAvailable, coins = 0, buying, onWatchAd, onSpendCoin, onBuyPremium, onOpenUpi, onClose }) {
+export default function Paywall({ episode, adAvailable, coins = 0, premiumOnlyMode, buying, onWatchAd, onSpendCoin, onBuyPremium, onOpenUpi, onClose }) {
   if (!episode) return null;
 
   return (
@@ -17,20 +17,30 @@ export default function Paywall({ episode, adAvailable, coins = 0, buying, onWat
         <div className="paywall-icon"><Lock size={22} /></div>
         <div className="paywall-title">Episode locked</div>
         <div className="paywall-subtitle">
-          You have used up your free episodes. Watch an ad to earn coins, then spend 1 coin to unlock an episode - or go Premium for unlimited listening.
+          {premiumOnlyMode
+            ? 'This episode requires Premium.'
+            : 'You have used up your free episodes. Watch an ad to earn coins, then spend 1 coin to unlock an episode - or go Premium for unlimited listening.'}
         </div>
 
-        <div className="paywall-coin-balance">
-          <Coins size={16} /> {coins} coin{coins === 1 ? '' : 's'}
-        </div>
+        {/* Ads/coins only ever unlock something when the app isn't premium-only
+            - under premium-only mode the stream endpoint denies non-premium
+            users regardless of any coin unlock, so these would waste a coin
+            (or an ad watch) for nothing. */}
+        {!premiumOnlyMode && (
+          <>
+            <div className="paywall-coin-balance">
+              <Coins size={16} /> {coins} coin{coins === 1 ? '' : 's'}
+            </div>
 
-        <button type="button" className="paywall-ad-btn" onClick={onWatchAd} disabled={!adAvailable || buying}>
-          <PlayCircle size={18} /> {adAvailable ? `Watch an ad (+${COINS_PER_AD} coins)` : 'Ads coming soon'}
-        </button>
+            <button type="button" className="paywall-ad-btn" onClick={onWatchAd} disabled={!adAvailable || buying}>
+              <PlayCircle size={18} /> {adAvailable ? `Watch an ad (+${COINS_PER_AD} coins)` : 'Ads coming soon'}
+            </button>
 
-        <button type="button" className="paywall-coin-btn" onClick={onSpendCoin} disabled={coins < 1 || buying}>
-          <Coins size={16} /> Unlock this episode (1 coin)
-        </button>
+            <button type="button" className="paywall-coin-btn" onClick={onSpendCoin} disabled={coins < 1 || buying}>
+              <Coins size={16} /> Unlock this episode (1 coin)
+            </button>
+          </>
+        )}
 
         <div className="paywall-plans">
           {PREMIUM_PLANS.map((plan) => (

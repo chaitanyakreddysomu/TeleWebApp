@@ -815,6 +815,7 @@ export default function App() {
         episode={lockedEpisode}
         adAvailable={!!me?.adsEnabled}
         coins={me?.coins || 0}
+        premiumOnlyMode={!!me?.premiumOnlyMode}
         buying={buyingPremium}
         onWatchAd={handleWatchAd}
         onSpendCoin={handleSpendCoin}

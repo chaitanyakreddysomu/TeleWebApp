@@ -34,35 +34,39 @@ export default function Profile({ me, onBack, onOpenAdmin, onOpenUpi, onOpenPrem
         </>
       )}
 
-      <h2 className="profile-section-title">Coins</h2>
-      <div className="profile-coin-row">
-        <div className="profile-coin-balance">
-          <Coins size={18} /> {me?.coins || 0} coin{(me?.coins || 0) === 1 ? '' : 's'}
-        </div>
-        {me?.adsEnabled && (
-          <button type="button" className="profile-coin-earn-btn" onClick={onWatchAd}>
-            <PlayCircle size={16} /> Watch ad (+10)
-          </button>
-        )}
-      </div>
-      <div className="profile-coin-hint">1 coin unlocks 1 episode</div>
+      {me?.premiumOnlyMode && (
+        <>
+          <h2 className="profile-section-title">Coins</h2>
+          <div className="profile-coin-row">
+            <div className="profile-coin-balance">
+              <Coins size={18} /> {me?.coins || 0} coin{(me?.coins || 0) === 1 ? '' : 's'}
+            </div>
+            {me?.adsEnabled && (
+              <button type="button" className="profile-coin-earn-btn" onClick={onWatchAd}>
+                <PlayCircle size={16} /> Watch ad (+10)
+              </button>
+            )}
+          </div>
+          <div className="profile-coin-hint">1 coin unlocks 1 episode</div>
 
-      <h2 className="profile-section-title">Premium</h2>
+          <h2 className="profile-section-title">Premium</h2>
 
-      {me?.premiumActive ? (
-        <div className="premium-active-banner">
-          <Crown size={18} />
-          Premium active · {daysLeft}d left (until {new Date(me.premiumUntil).toLocaleDateString()})
-        </div>
-      ) : me?.pendingUpiClaim ? (
-        <div className="premium-active-banner premium-pending-banner">
-          <QrCode size={18} />
-          UPI payment of ₹{me.pendingUpiClaim.amount_inr} awaiting confirmation
-        </div>
-      ) : (
-        <button type="button" className="profile-upi-action" onClick={onOpenUpi}>
-          <QrCode size={16} /> Go Premium
-        </button>
+          {me?.premiumActive ? (
+            <div className="premium-active-banner">
+              <Crown size={18} />
+              Premium active · {daysLeft}d left (until {new Date(me.premiumUntil).toLocaleDateString()})
+            </div>
+          ) : me?.pendingUpiClaim ? (
+            <div className="premium-active-banner premium-pending-banner">
+              <QrCode size={18} />
+              UPI payment of ₹{me.pendingUpiClaim.amount_inr} awaiting confirmation
+            </div>
+          ) : (
+            <button type="button" className="profile-upi-action" onClick={onOpenUpi}>
+              <QrCode size={16} /> Go Premium
+            </button>
+          )}
+        </>
       )}
     </section>
   );

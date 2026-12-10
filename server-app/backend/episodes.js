@@ -1,6 +1,6 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
-const { FREE_EPISODE_LIMIT, isPremiumOnlyMode, getPremiumUntil, isPremiumActive, getDailyUnlockedIds, getAdUnlockedIds } = require('./_lib/access');
+const { isPremiumOnlyMode, getPremiumUntil, isPremiumActive } = require('./_lib/access');
 
 // Picks out a leading episode number from the file name (e.g. "Ep 152 - X.m4a" -> 152)
 // so episodes sort in numeric order instead of upload order.
@@ -52,18 +52,14 @@ exports.handler = async (event) => {
   const telegramId = String(user.id);
   let premiumUntil = null;
   let premiumActive = false;
-  let dailyUnlockedIds = new Set();
-  let adUnlockedIds = new Set();
-  let quotaExhausted = false;
+  let premiumOnly = false;
   try {
-    premiumUntil = await getPremiumUntil(telegramId);
-    premiumActive = isPremiumActive(premiumUntil);
-    if (!premiumActive && !(await isPremiumOnlyMode())) {
-      dailyUnlockedIds = await getDailyUnlockedIds(telegramId);
-      adUnlockedIds = await getAdUnlockedIds(telegramId, items.map((e) => e.id));
-      quotaExhausted = dailyUnlockedIds.size >= FREE_EPISODE_LIMIT;
-    } else if (!premiumActive) {
-      quotaExhausted = true;
+    premiumOnly = await isPremiumOnlyMode();
+    // Premium-only mode off means fully free, unlimited access - premium
+    // status doesn't even need checking, since nothing is locked either way.
+    if (premiumOnly) {
+      premiumUntil = await getPremiumUntil(telegramId);
+      premiumActive = isPremiumActive(premiumUntil);
     }
   } catch (err) {
     // Access-control tables not migrated yet - fall back to "nothing locked"
@@ -71,14 +67,9 @@ exports.handler = async (event) => {
     console.error('episodes: access lookup failed (migration not run?)', err.message);
   }
 
-  // The free quota is global and consumption-based (see _lib/access.js), not
-  // tied to position within this one playlist: an episode shows as playable
-  // whenever today's quota still has room, or it's already unlocked today,
-  // ad-unlocked, or the user is premium. It only locks once the day's 10 picks
-  // are used up.
   const annotated = items.map((ep) => ({
     ...ep,
-    locked: !premiumActive && !dailyUnlockedIds.has(ep.id) && !adUnlockedIds.has(ep.id) && quotaExhausted,
+    locked: premiumOnly && !premiumActive,
   }));
 
   return {
@@ -86,10 +77,9 @@ exports.handler = async (event) => {
     body: JSON.stringify({
       items: annotated,
       access: {
+        premiumOnly,
         premiumActive,
         premiumUntil: premiumUntil ? premiumUntil.toISOString() : null,
-        unlockedCount: Math.max(0, FREE_EPISODE_LIMIT - dailyUnlockedIds.size),
-        freeLimit: FREE_EPISODE_LIMIT,
       },
     }),
   };
