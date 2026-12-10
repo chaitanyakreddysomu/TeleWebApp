@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { User } from 'lucide-react';
 import { api, streamUrl, isInTelegram, clearWebInitData } from './api.js';
-import { getCachedAudioUrl, cacheAudioInBackground } from './audioCache.js';
+import { getCachedAudioUrl, saveAudioToCache } from './audioCache.js';
+import { fetchPartial, fetchFull } from './progressiveAudio.js';
 import TelegramLogin from './components/TelegramLogin.jsx';
 import { useAudioPlayer } from './useAudioPlayer.js';
 import PlaylistGrid from './components/PlaylistGrid.jsx';
@@ -401,12 +402,24 @@ export default function App() {
   const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile && !showUpi && !showPremiumUsers;
   const [audioSrc, setAudioSrc] = useState(null);
   const objectUrlRef = useRef(null);
-  // Episode id still waiting on its background full-file cache download,
-  // once playback actually starts (see the effect below).
-  const pendingCacheRef = useRef(null);
+  // Episode id still waiting on its full-file fetch, once playback actually
+  // starts (see the effect below).
+  const pendingFullRef = useRef(null);
+  // Latest activeEpisode id, readable from inside async callbacks below
+  // without them closing over a stale value.
+  const activeEpisodeIdRef = useRef(null);
+
+  useEffect(() => {
+    activeEpisodeIdRef.current = activeEpisode?.id ?? null;
+  }, [activeEpisode]);
 
   // Prefer a locally cached copy of this exact episode (instant, no network
-  // at all) - only fall back to the real network stream on a cache miss.
+  // at all). On a cache miss, manually fetch only the first ~20% of the file
+  // (one request) and play that straight away instead of handing the full
+  // network URL to <audio> - letting the element manage its own buffering
+  // turned into several overlapping range requests per play. The remaining
+  // full file is fetched as a single second request once playback starts
+  // (see the effect below).
   useEffect(() => {
     let cancelled = false;
     if (objectUrlRef.current) {
@@ -418,14 +431,26 @@ export default function App() {
       return;
     }
     const networkUrl = streamUrl(activeEpisode.id);
-    getCachedAudioUrl(activeEpisode.id).then((cachedUrl) => {
+    getCachedAudioUrl(activeEpisode.id).then(async (cachedUrl) => {
       if (cancelled) return;
       if (cachedUrl) {
         objectUrlRef.current = cachedUrl;
         setAudioSrc(cachedUrl);
-      } else {
+        return;
+      }
+      try {
+        const partialBlob = await fetchPartial(networkUrl, 0.2);
+        if (cancelled) return;
+        const partialUrl = URL.createObjectURL(partialBlob);
+        objectUrlRef.current = partialUrl;
+        setAudioSrc(partialUrl);
+        pendingFullRef.current = activeEpisode.id;
+      } catch {
+        // Manual partial fetch failed (network hiccup, bad response) - fall
+        // back to letting <audio> stream the network URL directly so
+        // playback still has a chance to work.
+        if (cancelled) return;
         setAudioSrc(networkUrl);
-        pendingCacheRef.current = activeEpisode.id;
       }
     });
     return () => {
@@ -436,15 +461,45 @@ export default function App() {
   const resuming = !!resumeInfo && resumeInfo.episodeId === activeEpisode?.id;
   const player = useAudioPlayer(audioSrc, { autoPlay: !resuming, onError: handleStreamError });
 
-  // Only kick off the full-file background cache download once playback has
-  // actually started streaming, not the moment the episode is picked. Firing
-  // it immediately raced it against the player's own requests for the same
-  // file through the same proxy, which visibly delayed when audio started.
+  // Once playback has actually started on the partial blob, fetch the
+  // complete episode (one request) and swap it in at the same playback
+  // position - the player ends up with the full file (seekable anywhere,
+  // no more network calls) and it's saved to the local cache for next time.
   useEffect(() => {
     if (!player.playing || !activeEpisode) return;
-    if (pendingCacheRef.current !== activeEpisode.id) return;
-    pendingCacheRef.current = null;
-    cacheAudioInBackground(activeEpisode.id, streamUrl(activeEpisode.id));
+    if (pendingFullRef.current !== activeEpisode.id) return;
+    pendingFullRef.current = null;
+
+    const episodeId = activeEpisode.id;
+    const networkUrl = streamUrl(episodeId);
+    (async () => {
+      try {
+        const fullBlob = await fetchFull(networkUrl);
+        saveAudioToCache(episodeId, fullBlob);
+        if (activeEpisodeIdRef.current !== episodeId) return; // user moved on already
+
+        const audio = player.audioRef.current;
+        const resumeAt = audio ? audio.currentTime : 0;
+        const wasPlaying = audio ? !audio.paused : false;
+        const fullUrl = URL.createObjectURL(fullBlob);
+        if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = fullUrl;
+        setAudioSrc(fullUrl);
+
+        const a = player.audioRef.current;
+        if (a) {
+          const onLoaded = () => {
+            a.currentTime = resumeAt;
+            if (wasPlaying) a.play().catch(() => {});
+            a.removeEventListener('loadedmetadata', onLoaded);
+          };
+          a.addEventListener('loadedmetadata', onLoaded);
+        }
+      } catch {
+        // Best-effort: playback continues on the partial blob already
+        // loaded; it just won't be able to play past that point or cache.
+      }
+    })();
   }, [player.playing, activeEpisode]);
 
   useEffect(() => {

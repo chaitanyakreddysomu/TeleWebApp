@@ -37,20 +37,19 @@ export async function getCachedAudioUrl(episodeId) {
   }
 }
 
-// Downloads the full file in the background and stores it, so the NEXT play
-// of this same episode is instant and offline-capable. Caps how many
-// episodes stay cached (oldest evicted first) so this doesn't grow
-// unbounded on the user's device.
-export async function cacheAudioInBackground(episodeId, networkUrl) {
+// Stores an already-downloaded full episode (see progressiveAudio.js, which
+// does the one full-file fetch) so the NEXT play of this same episode is
+// instant and offline-capable. Caps how many episodes stay cached (oldest
+// evicted first) so this doesn't grow unbounded on the user's device.
+export async function saveAudioToCache(episodeId, blob) {
   if (!('caches' in window)) return;
   try {
     const cache = await caches.open(CACHE_NAME);
     const existing = await cache.match(keyFor(episodeId));
     if (existing) return;
 
-    const res = await fetch(networkUrl);
-    if (!res.ok) return;
-    await cache.put(keyFor(episodeId), res);
+    const response = new Response(blob, { headers: { 'content-type': blob.type || 'audio/mpeg' } });
+    await cache.put(keyFor(episodeId), response);
 
     const order = getOrder().filter((id) => id !== episodeId);
     order.push(episodeId);
@@ -60,7 +59,7 @@ export async function cacheAudioInBackground(episodeId, networkUrl) {
     }
     setOrder(order);
   } catch {
-    // Best-effort: offline, quota exceeded, etc. just means no local cache
-    // for this episode - playback itself already happened from the network.
+    // Best-effort: quota exceeded etc. just means no local cache for this
+    // episode - playback itself already happened fine either way.
   }
 }
