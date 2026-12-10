@@ -6,6 +6,7 @@ const { verifyInitData } = require('../backend/_lib/telegram-auth');
 const { sbFetch } = require('../backend/_lib/supabase');
 const { getFromB2 } = require('../backend/_lib/b2');
 const { getFromR2 } = require('../backend/_lib/r2');
+const { mintEdgeToken } = require('../backend/_lib/edge-token');
 const { checkEpisodeAccess } = require('./stream-access');
 const { Readable } = require('stream');
 
@@ -113,6 +114,20 @@ async function streamHandler(req, res) {
   // re-migrated. Falls through to the next tier on any storage error (object
   // briefly unavailable, credentials hiccup) instead of hard-failing.
   if (episode.b2_status === 'done' && episode.b2_key) {
+    // Once the Cloudflare Worker is deployed and wired up (EDGE_WORKER_URL +
+    // EDGE_STREAM_SECRET set), hand the client off to it with a short-lived
+    // signed token instead of proxying bytes through this Node server
+    // ourselves - the Worker's edge cache is shared across every user
+    // requesting the same episode, so repeat plays stop hitting B2's origin
+    // (or this server) at all. The token carries no access logic of its own;
+    // it's only minted here, after checkEpisodeAccess has already passed.
+    if (process.env.EDGE_WORKER_URL && process.env.EDGE_STREAM_SECRET) {
+      const token = mintEdgeToken(episode.b2_key);
+      mark('edge-redirect');
+      res.setHeader('server-timing', buildServerTiming(timings, t0));
+      res.redirect(302, `${process.env.EDGE_WORKER_URL}/?token=${encodeURIComponent(token)}`);
+      return;
+    }
     try {
       const b2Res = await getFromB2(episode.b2_key, range);
       mark('b2-fetch');
