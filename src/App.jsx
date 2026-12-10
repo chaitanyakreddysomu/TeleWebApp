@@ -418,6 +418,7 @@ export default function App() {
   // then left showing that final number (not cleared).
   const downloadStartRef = useRef({});
   const [loadTimes, setLoadTimes] = useState({});
+  const [fullyDownloadedTimes, setFullyDownloadedTimes] = useState({});
   const [liveElapsed, setLiveElapsed] = useState(null);
 
   useEffect(() => {
@@ -448,6 +449,14 @@ export default function App() {
   }
 
   const resuming = !!resumeInfo && resumeInfo.episodeId === activeEpisode?.id;
+
+  function recordFullyDownloaded(episodeId) {
+    const start = downloadStartRef.current[episodeId];
+    if (start == null) return;
+    setFullyDownloadedTimes((prev) =>
+      prev[episodeId] != null ? prev : { ...prev, [episodeId]: (performance.now() - start) / 1000 }
+    );
+  }
 
   // Prefer a locally cached copy of this exact episode (instant, no network
   // at all - already fully downloaded from a previous play). On a cache
@@ -491,12 +500,19 @@ export default function App() {
         delete next[activeEpisode.id];
         return next;
       });
+      setFullyDownloadedTimes((prev) => {
+        if (prev[activeEpisode.id] == null) return prev;
+        const next = { ...prev };
+        delete next[activeEpisode.id];
+        return next;
+      });
 
       if (resuming) {
         try {
           const fullBlob = await fetchFull(networkUrl, controller.signal);
           if (cancelled) return;
           saveAudioToCache(activeEpisode.id, fullBlob);
+          recordFullyDownloaded(activeEpisode.id);
           const fullUrl = URL.createObjectURL(fullBlob);
           objectUrlRef.current = fullUrl;
           setAudioSrc(fullUrl);
@@ -561,6 +577,7 @@ export default function App() {
       try {
         const fullBlob = await fetchFull(networkUrl, controller?.signal);
         saveAudioToCache(episodeId, fullBlob);
+        recordFullyDownloaded(episodeId);
         if (activeEpisodeIdRef.current !== episodeId) return; // user moved on already
 
         const audio = player.audioRef.current;
@@ -679,6 +696,7 @@ export default function App() {
               loading={player.loading}
               downloadingId={downloadingId}
               loadTimes={loadTimes}
+              fullyDownloadedTimes={fullyDownloadedTimes}
               liveElapsed={liveElapsed}
               onPlay={playEpisode}
               onToggle={player.toggle}
