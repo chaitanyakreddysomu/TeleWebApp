@@ -574,21 +574,19 @@ h2.playlist-header-title {
   height: 38px;
   flex-shrink: 0;
 }
-.episode-topbar-selectall {
-  flex: 1;
-  min-width: 0;
+.playlist-header-selectall {
+  align-self: flex-start;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  font-size: 0.78em;
+  color: var(--muted);
+  font-weight: 600;
 }
-.episode-topbar-selectall input {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
+.playlist-header-selectall input {
+  width: 16px;
+  height: 16px;
   accent-color: var(--accent, #2563eb);
-}
-.episode-topbar-selectall .episode-topbar-title {
-  text-align: left;
 }
 .episode-menu-wrap {
   position: relative;
