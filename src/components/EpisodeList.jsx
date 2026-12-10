@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2 } from 'lucide-react';
 
 // Same leading-number extraction episodes.js uses to sort/rank episodes, so
 // the range pills line up with what the server already treats as the order.
@@ -58,6 +58,24 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
   function exitSelectMode() {
     setSelectMode(false);
     setSelectedIds(new Set());
+  }
+
+  async function confirmAndDeleteSelected() {
+    const count = selectedIds.size;
+    if (count === 0) return;
+    if (!window.confirm(`Delete ${count} episode${count === 1 ? '' : 's'}? This cannot be undone.`)) return;
+    const ids = [...selectedIds];
+    setDeletingBulk(true);
+    try {
+      const res = await onBulkDelete(ids, () => {});
+      const failed = res.results.filter((r) => !r.ok);
+      if (failed.length) alert(`${failed.length} of ${ids.length} failed to delete.`);
+    } catch (err) {
+      alert(`Bulk delete failed: ${err.message}`);
+    } finally {
+      setDeletingBulk(false);
+      exitSelectMode();
+    }
   }
 
   // Topbar title stays hidden until the big header title scrolls out of view,
@@ -120,11 +138,31 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
   return (
     <section className="episodes">
       <div className="episode-topbar">
-        <button type="button" className="round-btn" onClick={onBack} aria-label="Back to series">
+        <button
+          type="button"
+          className="round-btn"
+          onClick={() => (selectMode ? exitSelectMode() : onBack())}
+          aria-label={selectMode ? 'Cancel selection' : 'Back to series'}
+        >
           <ArrowLeft size={20} />
         </button>
-        {showTopbarTitle && <div className="episode-topbar-title">{playlist.title}</div>}
-        {isAdmin ? (
+        {selectMode ? (
+          <div className="episode-topbar-title">{selectedIds.size} selected</div>
+        ) : (
+          showTopbarTitle && <div className="episode-topbar-title">{playlist.title}</div>
+        )}
+        {isAdmin && selectMode && (
+          <button
+            type="button"
+            className="round-btn"
+            onClick={confirmAndDeleteSelected}
+            disabled={selectedIds.size === 0 || deletingBulk}
+            aria-label="Delete selected episodes"
+          >
+            {deletingBulk ? <span className="dots-loading"><span /><span /><span /></span> : <Trash2 size={18} />}
+          </button>
+        )}
+        {isAdmin && !selectMode ? (
           <div className="episode-menu-wrap">
             <button type="button" className="round-btn" onClick={() => setShowMenu((v) => !v)} aria-label="More options">
               <MoreVertical size={18} />
@@ -235,42 +273,10 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
               </>
             )}
           </div>
-        ) : (
+        ) : !isAdmin ? (
           <div className="round-btn-spacer" />
-        )}
+        ) : null}
       </div>
-
-      {selectMode && (
-        <div className="select-toolbar">
-          <button type="button" className="select-toolbar-btn" onClick={exitSelectMode} disabled={!!deletingBulk}>
-            Cancel
-          </button>
-          <span className="select-toolbar-count">{selectedIds.size} selected</span>
-          <button
-            type="button"
-            className="select-toolbar-btn select-toolbar-delete"
-            disabled={selectedIds.size === 0 || !!deletingBulk}
-            onClick={async () => {
-              const count = selectedIds.size;
-              if (!window.confirm(`Delete ${count} episode${count === 1 ? '' : 's'}? This cannot be undone.`)) return;
-              const ids = [...selectedIds];
-              setDeletingBulk('Deleting…');
-              try {
-                const res = await onBulkDelete(ids, (i, total) => setDeletingBulk(`Deleting ${i + 1}/${total}…`));
-                const failed = res.results.filter((r) => !r.ok);
-                if (failed.length) alert(`${failed.length} of ${ids.length} failed to delete.`);
-              } catch (err) {
-                alert(`Bulk delete failed: ${err.message}`);
-              } finally {
-                setDeletingBulk(false);
-                exitSelectMode();
-              }
-            }}
-          >
-            {deletingBulk || `Delete (${selectedIds.size})`}
-          </button>
-        </div>
-      )}
 
       {showMissing && (
         <div className="modal-overlay" onClick={() => setShowMissing(false)}>

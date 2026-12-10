@@ -1094,44 +1094,6 @@ h2.playlist-header-title {
   box-shadow: 0 0 0 2px var(--accent, #2563eb);
 }
 
-.select-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  background: #fff;
-  border-bottom: 1px solid var(--border);
-}
-
-.select-toolbar-count {
-  flex: 1;
-  font-size: 13px;
-  color: var(--muted, #6b7280);
-}
-
-.select-toolbar-btn {
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: #fff;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.select-toolbar-btn:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.select-toolbar-delete {
-  color: #fff;
-  background: #ef4444;
-  border-color: #ef4444;
-}
-
 .episode-delete-btn,
 .episode-edit-btn {
   width: 24px;
