@@ -47,6 +47,14 @@ async function resolveFileUrl(fileId) {
 }
 
 async function streamHandler(req, res) {
+  // Server-Timing surfaces each phase's cost right in the browser's Network
+  // tab (click the request -> Timing) without needing server log access -
+  // this is how we found 10s was going by before the first byte even
+  // started moving, not during the transfer itself.
+  const t0 = Date.now();
+  const timings = [];
+  const mark = (name) => timings.push([name, Date.now()]);
+
   const episodeId = req.query.episodeId;
   const auth = req.query.auth;
   if (!episodeId) return res.status(400).send('episodeId is required');
@@ -55,13 +63,16 @@ async function streamHandler(req, res) {
   // as a query param here instead of the usual X-Telegram-Init-Data header.
   const user = verifyInitData(auth, process.env.TELEGRAM_BOT_TOKEN);
   if (!user) return res.status(401).send('Unauthorized');
+  mark('auth');
 
   const allowed = await checkEpisodeAccess({ telegramId: String(user.id), episodeId });
   if (!allowed) return res.status(403).send('Episode locked');
+  mark('access-check');
 
   const rows = await sbFetch(`episodes?select=file_id&id=eq.${encodeURIComponent(episodeId)}`);
   const episode = rows[0];
   if (!episode) return res.status(404).send('Episode not found');
+  mark('episode-lookup');
 
   const range = req.headers.range;
   const fileId = episode.file_id;
@@ -77,17 +88,30 @@ async function streamHandler(req, res) {
   } catch (err) {
     return res.status(502).send(`Could not resolve file from Telegram: ${err.message}`);
   }
+  mark('telegram-resolve');
   try {
     tgRes = await fetch(fileUrl, { headers: range ? { range } : {}, signal: AbortSignal.timeout(15000) });
   } catch (err) {
     return res.status(504).send(`Telegram timed out starting the download: ${err.message}`);
   }
+  mark('telegram-fetch-headers');
 
   res.status(tgRes.status);
   res.setHeader('content-type', tgRes.headers.get('content-type') || 'audio/mpeg');
   res.setHeader('accept-ranges', 'bytes');
   if (tgRes.headers.get('content-length')) res.setHeader('content-length', tgRes.headers.get('content-length'));
   if (tgRes.headers.get('content-range')) res.setHeader('content-range', tgRes.headers.get('content-range'));
+
+  let prev = t0;
+  const serverTiming = timings
+    .map(([name, t]) => {
+      const entry = `${name};dur=${t - prev}`;
+      prev = t;
+      return entry;
+    })
+    .join(', ');
+  res.setHeader('server-timing', serverTiming);
+
   Readable.fromWeb(tgRes.body).pipe(res);
 }
 
