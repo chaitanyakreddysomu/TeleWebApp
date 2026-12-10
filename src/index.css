@@ -1046,6 +1046,78 @@ h2.playlist-header-title {
 .premium-user-name { font-weight: 700; font-size: 0.92em; }
 .premium-user-username { font-size: 0.78em; color: var(--muted); }
 .premium-user-meta { text-align: right; flex-shrink: 0; }
+
+.usage-section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.88em;
+  color: var(--muted);
+  margin: 18px 0 8px;
+}
+.usage-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+.usage-card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.88em;
+  margin-bottom: 8px;
+}
+.usage-card-hint {
+  font-size: 0.74em;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.usage-bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.usage-bar-track {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--border);
+  overflow: hidden;
+}
+.usage-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.3s ease;
+}
+.usage-bar-ok { background: #16a34a; }
+.usage-bar-warn { background: #f59e0b; }
+.usage-bar-danger { background: #dc2626; }
+.usage-bar-none { background: var(--muted); }
+.usage-bar-label {
+  font-size: 0.78em;
+  color: var(--muted);
+}
+.usage-bar-label-warn { color: #b45309; font-weight: 600; }
+.usage-bar-label-danger { color: #dc2626; font-weight: 700; }
+.usage-limit-input {
+  margin-top: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.85em;
+}
+.usage-footnote {
+  font-size: 0.74em;
+  color: var(--muted);
+  margin-top: 14px;
+  line-height: 1.5;
+}
 .premium-user-plan { font-weight: 700; font-size: 0.82em; }
 .premium-user-until { font-size: 0.74em; color: var(--muted); }
 .upi-plan-tabs {

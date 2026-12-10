@@ -7,8 +7,22 @@ const { sbFetch } = require('../backend/_lib/supabase');
 const { getFromB2 } = require('../backend/_lib/b2');
 const { getFromR2 } = require('../backend/_lib/r2');
 const { mintEdgeToken } = require('../backend/_lib/edge-token');
+const { logStreamBytes } = require('../backend/_lib/usage');
 const { checkEpisodeAccess } = require('./stream-access');
 const { Readable } = require('stream');
+
+// How many bytes a Range header actually covers, for logging purposes - the
+// worker-redirect path never passes real bytes through this Node server (the
+// client goes straight to Cloudflare), so this is the only way to estimate
+// what it served.
+function rangeByteCount(rangeHeader, totalBytes) {
+  if (!totalBytes) return null;
+  const match = /bytes=(\d+)-(\d*)/.exec(rangeHeader || '');
+  if (!match) return totalBytes;
+  const start = parseInt(match[1], 10);
+  const end = match[2] ? parseInt(match[2], 10) : totalBytes - 1;
+  return Math.max(0, Math.min(end, totalBytes - 1) - start + 1);
+}
 
 function buildServerTiming(timings, t0) {
   let prev = t0;
@@ -97,7 +111,7 @@ async function streamHandler(req, res) {
   // instead of both added up.
   const [allowed, rows] = await Promise.all([
     checkEpisodeAccess({ telegramId: String(user.id), episodeId }),
-    sbFetch(`episodes?select=file_id,b2_key,b2_status,r2_key,r2_status&id=eq.${encodeURIComponent(episodeId)}`),
+    sbFetch(`episodes?select=file_id,file_size,b2_key,b2_file_size,b2_status,r2_key,r2_status&id=eq.${encodeURIComponent(episodeId)}`),
   ]);
   mark('access-check+episode-lookup');
   if (!allowed) return res.status(403).send('Episode locked');
@@ -125,12 +139,14 @@ async function streamHandler(req, res) {
       const token = mintEdgeToken(episode.b2_key);
       mark('edge-redirect');
       res.setHeader('server-timing', buildServerTiming(timings, t0));
+      logStreamBytes('worker', rangeByteCount(range, episode.b2_file_size));
       res.redirect(302, `${process.env.EDGE_WORKER_URL}/?token=${encodeURIComponent(token)}`);
       return;
     }
     try {
       const b2Res = await getFromB2(episode.b2_key, range);
       mark('b2-fetch');
+      logStreamBytes('b2', b2Res.contentLength);
       pipeBucketResponse(res, b2Res, timings, t0);
       return;
     } catch (err) {
@@ -142,6 +158,7 @@ async function streamHandler(req, res) {
     try {
       const r2Res = await getFromR2(episode.r2_key, range);
       mark('r2-fetch');
+      logStreamBytes('r2', r2Res.contentLength);
       pipeBucketResponse(res, r2Res, timings, t0);
       return;
     } catch (err) {
@@ -176,6 +193,7 @@ async function streamHandler(req, res) {
   if (tgRes.headers.get('content-range')) res.setHeader('content-range', tgRes.headers.get('content-range'));
 
   res.setHeader('server-timing', buildServerTiming(timings, t0));
+  logStreamBytes('telegram', Number(tgRes.headers.get('content-length')) || rangeByteCount(range, episode.file_size));
 
   Readable.fromWeb(tgRes.body).pipe(res);
 }
