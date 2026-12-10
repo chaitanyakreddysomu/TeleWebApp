@@ -14,6 +14,13 @@
 // both our stream endpoint and Telegram's file server, so only the
 // requested bytes ever get sent. Needs the episode's known total size
 // up front (already present on the episode object - no extra request).
+// Below this many bytes, a cut risks landing inside leading metadata (an
+// ID3v2 tag's embedded cover art can easily be several hundred KB) before
+// any real audio frame - which decodes as a hard error, not just a short
+// clip. A plain percentage with no floor hit this once the ratio dropped
+// to 5%.
+const MIN_PARTIAL_BYTES = 1_200_000;
+
 export async function fetchPartial(url, totalBytes, ratio = 0.2, signal) {
   if (!totalBytes) {
     // No known size (older record missing it) - can't target a byte range,
@@ -22,7 +29,8 @@ export async function fetchPartial(url, totalBytes, ratio = 0.2, signal) {
     if (!res.ok) throw new Error(`Stream failed: ${res.status}`);
     return res.blob();
   }
-  const end = Math.max(0, Math.ceil(totalBytes * ratio) - 1);
+  const target = Math.max(Math.ceil(totalBytes * ratio), Math.min(MIN_PARTIAL_BYTES, totalBytes));
+  const end = Math.max(0, target - 1);
   const res = await fetch(url, { headers: { range: `bytes=0-${end}` }, signal });
   if (!res.ok && res.status !== 206) throw new Error(`Stream failed: ${res.status}`);
   return res.blob();
