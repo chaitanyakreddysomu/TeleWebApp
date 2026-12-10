@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { User } from 'lucide-react';
 import { api, streamUrl, isInTelegram, clearWebInitData } from './api.js';
 import { getCachedAudioUrl, saveAudioToCache } from './audioCache.js';
-import { fetchPartial, fetchFull } from './progressiveAudio.js';
+import { fetchFull } from './progressiveAudio.js';
 import TelegramLogin from './components/TelegramLogin.jsx';
 import { useAudioPlayer } from './useAudioPlayer.js';
 import PlaylistGrid from './components/PlaylistGrid.jsx';
@@ -402,24 +402,41 @@ export default function App() {
   const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile && !showUpi && !showPremiumUsers;
   const [audioSrc, setAudioSrc] = useState(null);
   const objectUrlRef = useRef(null);
-  // Episode id still waiting on its full-file fetch, once playback actually
-  // starts (see the effect below).
-  const pendingFullRef = useRef(null);
-  // Latest activeEpisode id, readable from inside async callbacks below
-  // without them closing over a stale value.
-  const activeEpisodeIdRef = useRef(null);
+  // Tracks the handoff from the local 5s intro clip to the real episode:
+  // swaps over once BOTH the intro has played out and the full file has
+  // finished downloading, whichever finishes second.
+  const introStateRef = useRef({ episodeId: null, blob: null, ready: false, introEnded: false, swapped: false });
 
-  useEffect(() => {
-    activeEpisodeIdRef.current = activeEpisode?.id ?? null;
-  }, [activeEpisode]);
+  const resuming = !!resumeInfo && resumeInfo.episodeId === activeEpisode?.id;
+  const player = useAudioPlayer(audioSrc, { autoPlay: !resuming, onError: handleStreamError });
 
-  // Prefer a locally cached copy of this exact episode (instant, no network
-  // at all). On a cache miss, manually fetch only the first ~20% of the file
-  // (one request) and play that straight away instead of handing the full
-  // network URL to <audio> - letting the element manage its own buffering
-  // turned into several overlapping range requests per play. The remaining
-  // full file is fetched as a single second request once playback starts
-  // (see the effect below).
+  function swapToRealAudio(episodeId) {
+    const state = introStateRef.current;
+    if (state.episodeId !== episodeId || state.swapped) return;
+    if (!state.ready || !state.introEnded) return;
+    state.swapped = true;
+    const fullUrl = URL.createObjectURL(state.blob);
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    objectUrlRef.current = fullUrl;
+    setAudioSrc(fullUrl);
+    const audio = player.audioRef.current;
+    if (audio) {
+      const onLoaded = () => {
+        audio.currentTime = 0;
+        audio.play().catch(() => {});
+        audio.removeEventListener('loadedmetadata', onLoaded);
+      };
+      audio.addEventListener('loadedmetadata', onLoaded);
+    }
+  }
+
+  // Resuming a saved session jumps straight to a specific timestamp in the
+  // REAL episode, so the 5s intro doesn't apply there - fetch (or reuse the
+  // cache) and load the full file directly, same as before this feature.
+  // A fresh play instead starts the local intro clip immediately (ships with
+  // the app, no network wait at all) while the real episode downloads fully
+  // in the background as a single request, then hands off to it the moment
+  // both the intro has finished and the download is done.
   useEffect(() => {
     let cancelled = false;
     if (objectUrlRef.current) {
@@ -428,79 +445,73 @@ export default function App() {
     }
     if (!activeEpisode) {
       setAudioSrc(null);
+      introStateRef.current = { episodeId: null, blob: null, ready: false, introEnded: false, swapped: false };
       return;
     }
+
+    introStateRef.current = { episodeId: activeEpisode.id, blob: null, ready: false, introEnded: false, swapped: false };
     const networkUrl = streamUrl(activeEpisode.id);
-    getCachedAudioUrl(activeEpisode.id).then(async (cachedUrl) => {
+
+    getCachedAudioUrl(activeEpisode.id).then((cachedUrl) => {
       if (cancelled) return;
       if (cachedUrl) {
+        introStateRef.current.swapped = true; // already have the full file - no intro needed
         objectUrlRef.current = cachedUrl;
         setAudioSrc(cachedUrl);
         return;
       }
-      try {
-        const partialBlob = await fetchPartial(networkUrl, 0.2);
-        if (cancelled) return;
-        const partialUrl = URL.createObjectURL(partialBlob);
-        objectUrlRef.current = partialUrl;
-        setAudioSrc(partialUrl);
-        pendingFullRef.current = activeEpisode.id;
-      } catch {
-        // Manual partial fetch failed (network hiccup, bad response) - fall
-        // back to letting <audio> stream the network URL directly so
-        // playback still has a chance to work.
-        if (cancelled) return;
-        setAudioSrc(networkUrl);
+
+      if (resuming) {
+        fetchFull(networkUrl)
+          .then((blob) => {
+            if (cancelled) return;
+            saveAudioToCache(activeEpisode.id, blob);
+            introStateRef.current.swapped = true;
+            const fullUrl = URL.createObjectURL(blob);
+            objectUrlRef.current = fullUrl;
+            setAudioSrc(fullUrl);
+          })
+          .catch(() => {});
+        return;
       }
+
+      setAudioSrc('/intro.mp3');
+      fetchFull(networkUrl)
+        .then((blob) => {
+          if (cancelled || introStateRef.current.episodeId !== activeEpisode.id) return;
+          saveAudioToCache(activeEpisode.id, blob);
+          introStateRef.current.blob = blob;
+          introStateRef.current.ready = true;
+          swapToRealAudio(activeEpisode.id);
+        })
+        .catch(() => {
+          // Download failed - the intro will just play out and stop; the
+          // generic stream-error path elsewhere covers outright failures.
+        });
     });
+
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeEpisode?.id]);
 
-  const resuming = !!resumeInfo && resumeInfo.episodeId === activeEpisode?.id;
-  const player = useAudioPlayer(audioSrc, { autoPlay: !resuming, onError: handleStreamError });
-
-  // Once playback has actually started on the partial blob, fetch the
-  // complete episode (one request) and swap it in at the same playback
-  // position - the player ends up with the full file (seekable anywhere,
-  // no more network calls) and it's saved to the local cache for next time.
+  // The intro clip is exactly 5s - once it ends, hand off to the real audio
+  // if the download already finished, or let the download's own completion
+  // above trigger the handoff a moment later.
   useEffect(() => {
-    if (!player.playing || !activeEpisode) return;
-    if (pendingFullRef.current !== activeEpisode.id) return;
-    pendingFullRef.current = null;
-
-    const episodeId = activeEpisode.id;
-    const networkUrl = streamUrl(episodeId);
-    (async () => {
-      try {
-        const fullBlob = await fetchFull(networkUrl);
-        saveAudioToCache(episodeId, fullBlob);
-        if (activeEpisodeIdRef.current !== episodeId) return; // user moved on already
-
-        const audio = player.audioRef.current;
-        const resumeAt = audio ? audio.currentTime : 0;
-        const wasPlaying = audio ? !audio.paused : false;
-        const fullUrl = URL.createObjectURL(fullBlob);
-        if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
-        objectUrlRef.current = fullUrl;
-        setAudioSrc(fullUrl);
-
-        const a = player.audioRef.current;
-        if (a) {
-          const onLoaded = () => {
-            a.currentTime = resumeAt;
-            if (wasPlaying) a.play().catch(() => {});
-            a.removeEventListener('loadedmetadata', onLoaded);
-          };
-          a.addEventListener('loadedmetadata', onLoaded);
-        }
-      } catch {
-        // Best-effort: playback continues on the partial blob already
-        // loaded; it just won't be able to play past that point or cache.
-      }
-    })();
-  }, [player.playing, activeEpisode]);
+    const audio = player.audioRef.current;
+    if (!audio) return;
+    function onIntroEnded() {
+      const state = introStateRef.current;
+      if (state.swapped) return;
+      state.introEnded = true;
+      swapToRealAudio(state.episodeId);
+    }
+    audio.addEventListener('ended', onIntroEnded);
+    return () => audio.removeEventListener('ended', onIntroEnded);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [audioSrc]);
 
   useEffect(() => {
     if (resuming && player.duration > 0) {
