@@ -1,5 +1,7 @@
 const { sbFetch } = require('./supabase');
 const { getSetting } = require('./settings');
+const accessCache = require('./access-cache');
+const { keepAlive } = require('../../server/keep-alive');
 
 const FREE_EPISODE_LIMIT = 10;
 
@@ -8,7 +10,9 @@ const FREE_EPISODE_LIMIT = 10;
 // Stored in app_settings (key "premium_only_mode"), not hardcoded, so the admin
 // can flip it from the app itself with no code push - see admin-settings.js.
 async function isPremiumOnlyMode() {
-  return (await getSetting('premium_only_mode', false)) === true;
+  const value = (await getSetting('premium_only_mode', false)) === true;
+  accessCache.setPremiumOnlyMode(value);
+  return value;
 }
 
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -20,7 +24,9 @@ function todayIST() {
 
 async function getPremiumUntil(telegramId) {
   const rows = await sbFetch(`app_users?select=premium_until&telegram_id=eq.${encodeURIComponent(telegramId)}`);
-  return rows[0]?.premium_until ? new Date(rows[0].premium_until) : null;
+  const premiumUntil = rows[0]?.premium_until ? new Date(rows[0].premium_until) : null;
+  accessCache.setPremium(telegramId, premiumUntil);
+  return premiumUntil;
 }
 
 function isPremiumActive(premiumUntil) {
@@ -34,21 +40,38 @@ async function getDailyUnlockedIds(telegramId) {
   const rows = await sbFetch(
     `daily_episode_unlocks?select=episode_id&telegram_id=eq.${encodeURIComponent(telegramId)}&unlocked_date=eq.${todayIST()}`
   );
-  return new Set(rows.map((r) => r.episode_id));
+  const ids = rows.map((r) => r.episode_id);
+  accessCache.setDailyUnlocked(telegramId, ids, todayIST());
+  return new Set(ids);
 }
 
 // Call when a user is about to play an episode: replaying something already
 // unlocked today is always allowed; a fresh episode is allowed only while
 // today's count is under FREE_EPISODE_LIMIT, and consumes one slot of it.
+//
+// This is the stream endpoint's hot path, run on every single play - it was
+// re-fetching this same user's data from Supabase every time. It now reuses
+// whatever's already warm in the cache from calls earlier in the session
+// (whoami on login, opening a playlist - see episodes.js) instead, and only
+// falls back to a real fetch on a genuine cache miss (e.g. a resumed session
+// that never went through the episode list first). The actual unlock write
+// isn't awaited - the in-memory Set is updated immediately so the decision
+// is correct right away, and the Supabase write happens in the background
+// (keepAlive keeps it running past the response on Vercel).
 async function consumeDailyUnlock(telegramId, episodeId) {
-  const dailyIds = await getDailyUnlockedIds(telegramId);
+  let dailyIds = accessCache.getDailyUnlockedIfFresh(telegramId, todayIST());
+  if (!dailyIds) dailyIds = await getDailyUnlockedIds(telegramId);
   if (dailyIds.has(episodeId)) return true;
   if (dailyIds.size >= FREE_EPISODE_LIMIT) return false;
-  await sbFetch('daily_episode_unlocks?on_conflict=telegram_id,unlocked_date,episode_id', {
-    method: 'POST',
-    body: JSON.stringify({ telegram_id: telegramId, unlocked_date: todayIST(), episode_id: episodeId }),
-    prefer: 'resolution=merge-duplicates,return=minimal',
-  });
+
+  accessCache.markDailyUnlocked(telegramId, episodeId);
+  keepAlive(
+    sbFetch('daily_episode_unlocks?on_conflict=telegram_id,unlocked_date,episode_id', {
+      method: 'POST',
+      body: JSON.stringify({ telegram_id: telegramId, unlocked_date: todayIST(), episode_id: episodeId }),
+      prefer: 'resolution=merge-duplicates,return=minimal',
+    })
+  );
   return true;
 }
 
@@ -85,7 +108,9 @@ async function getAdUnlockedIds(telegramId, episodeIds) {
   const rows = await sbFetch(
     `episode_ad_unlocks?select=episode_id&telegram_id=eq.${encodeURIComponent(telegramId)}&episode_id=in.(${episodeIds.join(',')})`
   );
-  return new Set(rows.map((r) => r.episode_id));
+  const ids = rows.map((r) => r.episode_id);
+  accessCache.mergeAdUnlocked(telegramId, ids);
+  return new Set(ids);
 }
 
 // Coin wallet: watching an ad credits coins (see earn-coins.js), spending one
