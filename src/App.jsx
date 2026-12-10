@@ -527,7 +527,7 @@ export default function App() {
       }
 
       try {
-        const partialBlob = await fetchPartial(networkUrl, 0.2, controller.signal);
+        const partialBlob = await fetchPartial(networkUrl, activeEpisode.file_size, 0.2, controller.signal);
         if (cancelled) return;
         const partialUrl = URL.createObjectURL(partialBlob);
         objectUrlRef.current = partialUrl;
