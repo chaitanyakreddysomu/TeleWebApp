@@ -238,31 +238,43 @@ export default function App() {
   // paywall case, instead of treating every error as "locked" (which wrongly
   // popped the paywall even for premium users on an unrelated glitch).
   // The partial (first-chunk) blob is a truncated file, cut at an arbitrary
-  // byte - some encodes (missing trailing index, a frame boundary the
-  // decoder can't resync on) throw a MediaError on it even though the
-  // episode itself is fine. Treat that case as "need the rest of the file
-  // sooner", not as a real stream failure (which would otherwise wrongly
-  // dismiss the player and show the probe-fetch dance below).
+  // byte - some encodes (a moov atom placed at the END of an mp4/m4a instead
+  // of the front, a VBR header the decoder needs that isn't in range yet)
+  // throw a MediaError on ANY truncated prefix, no matter how large - so
+  // re-fetching a bigger (or even the full) blob and handing it to <audio>
+  // the same way just hits the identical error again, or makes the user wait
+  // out the whole download before playback can start. Hand the raw network
+  // URL to <audio> instead: the browser makes its own range requests
+  // (including jumping to the tail for trailing metadata) and generally
+  // plays these fine where a single pre-fetched blob can't. Still fetch+cache
+  // the full file in the background for next time, just no longer gating
+  // playback on it.
   async function handlePlaybackError() {
     const ep = activeEpisode;
     if (ep && pendingFullRef.current === ep.id) {
       pendingFullRef.current = null;
-      try {
-        const fullBlob = await fetchFull(streamUrl(ep.id), downloadAbortRef.current?.signal);
-        if (activeEpisodeIdRef.current !== ep.id) return;
-        saveAudioToCache(ep.id, fullBlob);
-        recordFullyDownloaded(ep.id);
-        const fullUrl = URL.createObjectURL(fullBlob);
-        if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
-        objectUrlRef.current = fullUrl;
-        setAudioSrc(fullUrl);
-        setDownloadingId((id) => (id === ep.id ? null : id));
-        downloadAbortRef.current = null;
-        return;
-      } catch (err) {
-        if (err?.name === 'AbortError') return;
-        // Full fetch failed too - fall through to the real error handling.
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
       }
+      setAudioSrc(streamUrl(ep.id));
+      (async () => {
+        try {
+          const fullBlob = await fetchFull(streamUrl(ep.id), downloadAbortRef.current?.signal);
+          if (activeEpisodeIdRef.current !== ep.id) return;
+          saveAudioToCache(ep.id, fullBlob);
+          recordFullyDownloaded(ep.id);
+        } catch {
+          // Best-effort cache warm - native streaming above still works
+          // regardless of whether this background fetch succeeds.
+        } finally {
+          if (activeEpisodeIdRef.current === ep.id) {
+            setDownloadingId((id) => (id === ep.id ? null : id));
+          }
+          downloadAbortRef.current = null;
+        }
+      })();
+      return;
     }
     handleStreamError();
   }
