@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, HardDrive, Cloud, Gauge } from 'lucide-react';
+import { ArrowLeft, HardDrive, Cloud, Gauge, Database } from 'lucide-react';
 import { api } from '../api.js';
 
 function formatBytes(bytes) {
@@ -32,6 +32,28 @@ function UsageBar({ usedBytes, limitGb }) {
       <div className={`usage-bar-label usage-bar-label-${level}`}>
         {formatBytes(usedBytes)}
         {limitGb ? ` / ${limitGb} GB (${pct.toFixed(0)}%)` : ''}
+      </div>
+    </div>
+  );
+}
+
+// For providers that give us the real total (Supabase's disk size, unlike
+// B2/Vercel/Telegram where there's no API for the plan's actual cap) - an
+// exact percentage, no manually-typed limit needed.
+function UsageBarExact({ usedBytes, totalBytes }) {
+  const pct = totalBytes ? (usedBytes / totalBytes) * 100 : null;
+  const level = pct == null ? 'none' : pct >= 95 ? 'danger' : pct >= 75 ? 'warn' : 'ok';
+  return (
+    <div className="usage-bar-row">
+      <div className="usage-bar-track">
+        <div
+          className={`usage-bar-fill usage-bar-${level}`}
+          style={{ width: `${pct == null ? 0 : Math.min(100, pct)}%` }}
+        />
+      </div>
+      <div className={`usage-bar-label usage-bar-label-${level}`}>
+        {formatBytes(usedBytes)}
+        {totalBytes ? ` / ${formatBytes(totalBytes)} (${pct.toFixed(0)}%)` : ''}
       </div>
     </div>
   );
@@ -126,6 +148,26 @@ export default function AdminUsage({ onBack }) {
               value={thresholds.r2StorageGb ?? ''}
               onChange={(e) => setThreshold('r2StorageGb', e.target.value)}
             />
+          </div>
+
+          <div className="usage-card">
+            <div className="usage-card-title"><Database size={14} /> Supabase disk</div>
+            {data.storage.supabaseDisk ? (
+              <>
+                <UsageBarExact
+                  usedBytes={data.storage.supabaseDisk.usedBytes}
+                  totalBytes={data.storage.supabaseDisk.totalBytes}
+                />
+                <div className="usage-card-hint">
+                  {formatBytes(data.storage.supabaseDisk.availBytes)} free · as of{' '}
+                  {new Date(data.storage.supabaseDisk.asOf).toLocaleString()}
+                </div>
+              </>
+            ) : (
+              <div className="usage-card-hint">
+                Set SUPABASE_ACCESS_TOKEN (a Management API personal access token) on the server for this.
+              </div>
+            )}
           </div>
 
           <h3 className="usage-section-title"><Gauge size={16} /> Bandwidth this month</h3>

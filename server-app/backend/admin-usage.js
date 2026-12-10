@@ -2,6 +2,7 @@ const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
 const { getSetting, setSetting } = require('./_lib/settings');
 const { getR2StorageUsage } = require('./_lib/cloudflare-r2-analytics');
+const { getSupabaseDiskUsage } = require('./_lib/supabase-usage');
 
 function startOfMonthUTC() {
   const d = new Date();
@@ -27,12 +28,16 @@ exports.handler = async (event) => {
     return { statusCode: 200, body: JSON.stringify({ ok: true }) };
   }
 
-  const [thresholds, episodes, usageRows, r2Cloudflare] = await Promise.all([
+  const [thresholds, episodes, usageRows, r2Cloudflare, supabaseDisk] = await Promise.all([
     getSetting('usage_thresholds', {}),
     sbFetch('episodes?select=b2_file_size,b2_status,r2_file_size,r2_status'),
     sbFetch(`stream_usage_daily?select=source,bytes&day=gte.${startOfMonthUTC()}`),
     getR2StorageUsage().catch((err) => {
       console.error('getR2StorageUsage failed', err.message);
+      return null;
+    }),
+    getSupabaseDiskUsage().catch((err) => {
+      console.error('getSupabaseDiskUsage failed', err.message);
       return null;
     }),
   ]);
@@ -61,6 +66,7 @@ exports.handler = async (event) => {
         b2Bytes: b2StorageBytes,
         r2BytesFromDb: r2StorageBytesFromDb,
         r2Cloudflare,
+        supabaseDisk,
       },
       monthBandwidthBySource: monthBySource,
       vercelBandwidthBytes,
