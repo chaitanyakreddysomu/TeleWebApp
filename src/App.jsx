@@ -146,6 +146,16 @@ export default function App() {
     return { ok: true, results };
   }
 
+  async function deletePlaylist(playlistId) {
+    await api('/api/admin-delete-playlist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playlistId }),
+    });
+    setActivePlaylist(null);
+    await refreshPlaylists();
+  }
+
   async function createPlaylist(title) {
     await api('/api/admin-create-playlist', {
       method: 'POST',
@@ -506,6 +516,7 @@ export default function App() {
               onBack={() => setActivePlaylist(null)}
               isAdmin={!!me?.isAdmin}
               onEdit={setEditingPlaylist}
+              onDeletePlaylist={deletePlaylist}
               onDelete={deleteEpisode}
               onBulkDelete={bulkDeleteEpisodes}
               onEditEpisode={updateEpisodeTitle}

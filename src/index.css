@@ -165,6 +165,52 @@ main { display: flex; flex-direction: column; gap: 22px; }
   border-color: var(--accent, #2563eb);
 }
 
+.modal-confirm-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.modal-confirm-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.modal-copy-btn {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 0.8em;
+}
+.modal-confirm-hint {
+  margin: 0;
+  font-size: 0.78em;
+  color: var(--muted);
+}
+.modal-confirm-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #ddd);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.9em;
+  box-sizing: border-box;
+}
+.modal-delete-btn {
+  background: #dc2626;
+  color: #fff;
+  border-color: #dc2626;
+}
+.modal-delete-btn:disabled {
+  opacity: 0.5;
+}
+
 .settings-row {
   display: flex;
   align-items: center;
@@ -623,6 +669,9 @@ h2.playlist-header-title {
 }
 .dropdown-item:active {
   background: var(--bg);
+}
+.dropdown-item-danger {
+  color: #dc2626;
 }
 .topbar-right-group {
   display: flex;

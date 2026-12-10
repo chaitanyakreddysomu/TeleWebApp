@@ -29,7 +29,7 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, onBulkDelete, onEditEpisode, onMoveEpisode, onPushToB2, allPlaylists, onLockedTap }) {
+export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onPushToB2, allPlaylists, onLockedTap }) {
   // Default to the first 100 instead of rendering every episode at once -
   // large playlists (100s of episodes) were slow to mount otherwise. null means
   // "All", which the user can still pick via the range pills.
@@ -44,7 +44,24 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [deletingBulk, setDeletingBulk] = useState(false);
+  const [showDeletePlaylist, setShowDeletePlaylist] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletingPlaylist, setDeletingPlaylist] = useState(false);
+  const [copiedName, setCopiedName] = useState(false);
   const titleRef = useRef(null);
+
+  async function confirmDeletePlaylist() {
+    setDeletingPlaylist(true);
+    try {
+      await onDeletePlaylist(playlist.id);
+    } catch (err) {
+      alert(`Delete failed: ${err.message}`);
+    } finally {
+      setDeletingPlaylist(false);
+      setShowDeletePlaylist(false);
+      setDeleteConfirmText('');
+    }
+  }
 
   function toggleSelected(id) {
     setSelectedIds((prev) => {
@@ -284,6 +301,19 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                       {pushingToR2 || 'Push to B2 (test)'}
                     </button>
                   )}
+                  {onDeletePlaylist && (
+                    <button
+                      type="button"
+                      className="dropdown-item dropdown-item-danger"
+                      onClick={() => {
+                        setShowMenu(false);
+                        setDeleteConfirmText('');
+                        setShowDeletePlaylist(true);
+                      }}
+                    >
+                      Delete playlist
+                    </button>
+                  )}
                 </div>
               </>
             )}
@@ -360,6 +390,66 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
             <button type="button" className="modal-close-btn" onClick={() => setShowOversized(false)}>
               Close
             </button>
+          </div>
+        </div>
+      )}
+
+      {showDeletePlaylist && (
+        <div
+          className="modal-overlay"
+          onClick={() => {
+            setShowDeletePlaylist(false);
+            setDeleteConfirmText('');
+          }}
+        >
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3>Delete playlist</h3>
+            <p className="modal-summary">
+              This deletes every episode in this channel, and removes them from cloud storage too. This cannot be undone.
+            </p>
+            <div className="modal-confirm-name-row">
+              <span className="modal-confirm-name">{playlist.title}</span>
+              <button
+                type="button"
+                className="modal-copy-btn"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(playlist.title);
+                  setCopiedName(true);
+                  setTimeout(() => setCopiedName(false), 1500);
+                }}
+              >
+                {copiedName ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+            <p className="modal-confirm-hint">Type the channel name above to confirm.</p>
+            <input
+              type="text"
+              className="modal-confirm-input"
+              value={deleteConfirmText}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              placeholder="Channel name"
+              autoFocus
+            />
+            <div className="modal-btn-row">
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => {
+                  setShowDeletePlaylist(false);
+                  setDeleteConfirmText('');
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="modal-close-btn modal-delete-btn"
+                disabled={deleteConfirmText !== playlist.title || deletingPlaylist}
+                onClick={confirmDeletePlaylist}
+              >
+                {deletingPlaylist ? 'Deleting…' : 'Delete'}
+              </button>
+            </div>
           </div>
         </div>
       )}
