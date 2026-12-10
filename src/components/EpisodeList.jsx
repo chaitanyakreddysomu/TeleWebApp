@@ -628,9 +628,9 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
           const isActive = ep.id === activeId;
           const isDownloading = downloadingId === ep.id;
           const isCachedEp = cachedIds.has(ep.id);
-          // Admin-only: once an episode is migrated, show the compressed
-          // size from whichever storage it landed on, instead of the
-          // original Telegram file_size.
+          // Once an episode is migrated, show the compressed size from
+          // whichever storage it landed on, instead of Telegram's original
+          // upload size - that's what's actually served now.
           const displaySize = ep.b2_file_size || ep.r2_file_size || ep.file_size;
           const meta = [fmtDuration(ep.duration_seconds), fmtSize(displaySize)].filter(Boolean).join(' · ');
           const storageClass = ep.b2_key ? ' card-on-b2' : ep.r2_key ? ' card-on-r2' : '';
