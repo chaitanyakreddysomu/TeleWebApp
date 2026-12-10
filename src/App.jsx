@@ -413,10 +413,29 @@ export default function App() {
   const activeEpisodeIdRef = useRef(null);
   // Lets the download-cancel (X) button abort an in-flight fetch.
   const downloadAbortRef = useRef(null);
+  // Admin-only diagnostic: press-to-playing timing per episode. Started the
+  // moment a download begins, frozen the moment playback actually starts,
+  // then left showing that final number (not cleared).
+  const downloadStartRef = useRef({});
+  const [loadTimes, setLoadTimes] = useState({});
+  const [liveElapsed, setLiveElapsed] = useState(null);
 
   useEffect(() => {
     activeEpisodeIdRef.current = activeEpisode?.id ?? null;
   }, [activeEpisode]);
+
+  // Ticks the in-progress timer while something is downloading.
+  useEffect(() => {
+    if (!downloadingId) {
+      setLiveElapsed(null);
+      return;
+    }
+    const id = setInterval(() => {
+      const start = downloadStartRef.current[downloadingId];
+      if (start != null) setLiveElapsed((performance.now() - start) / 1000);
+    }, 100);
+    return () => clearInterval(id);
+  }, [downloadingId]);
 
   function cancelDownload() {
     if (downloadAbortRef.current) {
@@ -465,6 +484,13 @@ export default function App() {
       const controller = new AbortController();
       downloadAbortRef.current = controller;
       setDownloadingId(activeEpisode.id);
+      downloadStartRef.current[activeEpisode.id] = performance.now();
+      setLoadTimes((prev) => {
+        if (prev[activeEpisode.id] == null) return prev;
+        const next = { ...prev };
+        delete next[activeEpisode.id];
+        return next;
+      });
 
       if (resuming) {
         try {
@@ -507,6 +533,16 @@ export default function App() {
   }, [activeEpisode?.id]);
 
   const player = useAudioPlayer(audioSrc, { autoPlay: !resuming, onError: handleStreamError });
+
+  // Freezes the admin-only load timer the first time playback actually
+  // starts for whichever episode's download it was timing.
+  useEffect(() => {
+    if (!player.playing || !activeEpisode) return;
+    const id = activeEpisode.id;
+    const start = downloadStartRef.current[id];
+    if (start == null) return;
+    setLoadTimes((prev) => (prev[id] != null ? prev : { ...prev, [id]: (performance.now() - start) / 1000 }));
+  }, [player.playing, activeEpisode]);
 
   // Once playback has actually started on the partial blob, fetch the
   // complete episode (one request) and swap it in at the same playback
@@ -642,6 +678,8 @@ export default function App() {
               playing={player.playing}
               loading={player.loading}
               downloadingId={downloadingId}
+              loadTimes={loadTimes}
+              liveElapsed={liveElapsed}
               onPlay={playEpisode}
               onToggle={player.toggle}
               onCancelDownload={cancelDownload}

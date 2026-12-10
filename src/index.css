@@ -1246,6 +1246,12 @@ h2.playlist-header-title {
   font-weight: 600;
   margin-top: 2px;
 }
+
+.pill-admin-timer {
+  font-size: 0.72em;
+  color: var(--muted-foreground, #888);
+  font-weight: 600;
+}
 .pill-r2-failed {
   color: #dc2626;
 }

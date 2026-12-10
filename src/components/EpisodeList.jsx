@@ -30,7 +30,7 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, downloadingId, onCancelDownload, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, allPlaylists, onLockedTap }) {
+export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, downloadingId, onCancelDownload, loadTimes, liveElapsed, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, allPlaylists, onLockedTap }) {
   // Which episodes are already fully downloaded on this device (Telegram-style:
   // a download arrow before that, a plain play icon once cached - no need to
   // re-fetch). Checked whenever the episode list changes.
@@ -741,6 +741,12 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                   )}
                   {isAdmin && (ep.b2_status === 'failed' || ep.r2_status === 'failed') && (
                     <div className="pill-r2-status pill-r2-failed">⚠️ Cloud upload failed</div>
+                  )}
+                  {isAdmin && isDownloading && liveElapsed != null && (
+                    <div className="pill-meta pill-admin-timer">⏱ {liveElapsed.toFixed(1)}s…</div>
+                  )}
+                  {isAdmin && !isDownloading && loadTimes?.[ep.id] != null && (
+                    <div className="pill-meta pill-admin-timer">⏱ started playing in {loadTimes[ep.id].toFixed(1)}s</div>
                   )}
                 </div>
               </div>
