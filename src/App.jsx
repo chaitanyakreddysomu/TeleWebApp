@@ -240,34 +240,26 @@ export default function App() {
   // The partial (first-chunk) blob is a truncated file, cut at an arbitrary
   // byte - some encodes (a moov atom placed at the END of an mp4/m4a instead
   // of the front, a VBR header the decoder needs that isn't in range yet)
-  // throw a MediaError on ANY truncated prefix, no matter how large. Handing
-  // the raw network URL to <audio> instead (letting the browser make its own
-  // range requests) was tried and made it worse: it raced several small
-  // native probe requests against our own background full-file fetch for the
-  // same file, taking longer overall and occasionally failing outright. Just
-  // wait for the one full-file blob fetch (already in flight for caching) and
-  // play that - slower than the partial-blob path when it works, but a single
-  // reliable request instead of several competing ones.
+  // throw a MediaError on ANY truncated prefix, no matter how large. Rather
+  // than block on fetching the whole file as a second blob (slow, and an
+  // extra big request racing nothing), hand <audio> the raw network URL
+  // once instead: pendingFullRef is left set, so the moment this native
+  // stream actually starts playing, the normal "fetch+cache the full file in
+  // the background once playback begins" effect below picks it up on its
+  // own - no duplicate/competing request, and playback starts as soon as the
+  // browser has buffered enough of its own range requests. Only a second
+  // failure on the same episode (native streaming didn't work either) falls
+  // through to the real error handling.
   async function handlePlaybackError() {
     const ep = activeEpisode;
-    if (ep && pendingFullRef.current === ep.id) {
-      pendingFullRef.current = null;
-      try {
-        const fullBlob = await fetchFull(streamUrl(ep.id), downloadAbortRef.current?.signal);
-        if (activeEpisodeIdRef.current !== ep.id) return;
-        saveAudioToCache(ep.id, fullBlob);
-        recordFullyDownloaded(ep.id);
-        const fullUrl = URL.createObjectURL(fullBlob);
-        if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
-        objectUrlRef.current = fullUrl;
-        setAudioSrc(fullUrl);
-        setDownloadingId((id) => (id === ep.id ? null : id));
-        downloadAbortRef.current = null;
-        return;
-      } catch (err) {
-        if (err?.name === 'AbortError') return;
-        // Full fetch failed too - fall through to the real error handling.
+    if (ep && pendingFullRef.current === ep.id && nativeFallbackRef.current !== ep.id) {
+      nativeFallbackRef.current = ep.id;
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
       }
+      setAudioSrc(streamUrl(ep.id));
+      return;
     }
     handleStreamError();
   }
@@ -448,6 +440,11 @@ export default function App() {
   const activeEpisodeIdRef = useRef(null);
   // Lets the download-cancel (X) button abort an in-flight fetch.
   const downloadAbortRef = useRef(null);
+  // Episode id for which the partial blob has already been retried as a raw
+  // native stream (see handlePlaybackError) - a second failure on the same
+  // episode falls through to the real error handling instead of retrying
+  // forever.
+  const nativeFallbackRef = useRef(null);
   // Admin-only diagnostic: press-to-playing timing per episode. Started the
   // moment a download begins, frozen the moment playback actually starts,
   // then left showing that final number (not cleared).
@@ -512,6 +509,7 @@ export default function App() {
       downloadAbortRef.current = null;
     }
     setDownloadingId(null);
+    nativeFallbackRef.current = null;
     if (!activeEpisode) {
       setAudioSrc(null);
       return;
