@@ -122,9 +122,20 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
     .map(([n]) => n)
     .sort((a, b) => a - b);
   const duplicateNumberSet = new Set(duplicateNumbers);
-  const duplicateEpisodeIds = episodes
-    .filter((_ep, i) => duplicateNumberSet.has(effectiveNumbers[i]))
-    .map((ep) => ep.id);
+  // One pick per duplicate number, not every copy - prefer the larger file
+  // (more likely the better-quality upload) so the smaller duplicate stays
+  // selected for cleanup while the bigger one is left alone.
+  const effectiveSize = (ep) => ep.b2_file_size || ep.r2_file_size || ep.file_size || 0;
+  const duplicateBestByNumber = new Map();
+  episodes.forEach((ep, i) => {
+    const n = effectiveNumbers[i];
+    if (!duplicateNumberSet.has(n)) return;
+    const current = duplicateBestByNumber.get(n);
+    if (!current || effectiveSize(ep) > effectiveSize(current)) {
+      duplicateBestByNumber.set(n, ep);
+    }
+  });
+  const duplicateEpisodeIds = [...duplicateBestByNumber.values()].map((ep) => ep.id);
 
   // Telegram's cloud Bot API refuses to download (and therefore stream) any
   // file over 20MB - these episodes are stuck/unplayable until re-uploaded
