@@ -65,14 +65,19 @@ async function streamHandler(req, res) {
   if (!user) return res.status(401).send('Unauthorized');
   mark('auth');
 
-  const allowed = await checkEpisodeAccess({ telegramId: String(user.id), episodeId });
+  // Neither of these depends on the other's result (one just needs
+  // episodeId, the other also needs telegramId) - running them together
+  // instead of one after another cuts this phase to whichever is slower
+  // instead of both added up.
+  const [allowed, rows] = await Promise.all([
+    checkEpisodeAccess({ telegramId: String(user.id), episodeId }),
+    sbFetch(`episodes?select=file_id&id=eq.${encodeURIComponent(episodeId)}`),
+  ]);
+  mark('access-check+episode-lookup');
   if (!allowed) return res.status(403).send('Episode locked');
-  mark('access-check');
 
-  const rows = await sbFetch(`episodes?select=file_id&id=eq.${encodeURIComponent(episodeId)}`);
   const episode = rows[0];
   if (!episode) return res.status(404).send('Episode not found');
-  mark('episode-lookup');
 
   const range = req.headers.range;
   const fileId = episode.file_id;

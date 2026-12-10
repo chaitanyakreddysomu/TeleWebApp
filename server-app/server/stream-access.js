@@ -5,9 +5,9 @@ const { sbFetch } = require('../backend/_lib/supabase');
 const { isPremiumOnlyMode, getPremiumUntil, isPremiumActive, consumeDailyUnlock } = require('../backend/_lib/access');
 
 async function checkEpisodeAccess({ telegramId, episodeId }) {
-  const epRows = await sbFetch(`episodes?select=id&id=eq.${encodeURIComponent(episodeId)}`);
-  if (!epRows[0]) return false;
-
+  // No existence check here anymore - the caller (stream-routes.js) already
+  // looks the episode up itself and 404s if it's missing, so this used to
+  // be a second, redundant round trip to Supabase for the same thing.
   const premiumUntil = await getPremiumUntil(telegramId);
   if (isPremiumActive(premiumUntil)) return true;
 
