@@ -12,10 +12,44 @@ export function useAudioPlayer(src, { autoPlay = true, onError } = {}) {
     const audio = audioRef.current;
     if (!audio || !src) return;
     setProgress(0);
-    if (autoPlay) {
-      setLoading(true);
+    if (!autoPlay) return;
+
+    setLoading(true);
+    let started = false;
+
+    // buffered.end() vs duration approximates how much of the file has
+    // actually downloaded so far. A cached (blob:) episode reports its
+    // whole length buffered instantly, so this fires right away for those -
+    // only a real network stream actually waits for the 20% mark, instead
+    // of sitting on the full download before audio starts.
+    function bufferedRatio() {
+      if (!audio.duration || !isFinite(audio.duration) || audio.buffered.length === 0) return 0;
+      return audio.buffered.end(audio.buffered.length - 1) / audio.duration;
+    }
+
+    function tryStart() {
+      if (started || bufferedRatio() < 0.2) return;
+      started = true;
       audio.play().catch(() => {});
     }
+
+    audio.addEventListener('progress', tryStart);
+    audio.addEventListener('loadedmetadata', tryStart);
+    // Safety net: duration/buffered can fail to settle (slow network, a
+    // server that doesn't report content-length) - start anyway after a
+    // few seconds rather than leaving playback stuck forever.
+    const fallback = setTimeout(() => {
+      if (!started) {
+        started = true;
+        audio.play().catch(() => {});
+      }
+    }, 4000);
+
+    return () => {
+      audio.removeEventListener('progress', tryStart);
+      audio.removeEventListener('loadedmetadata', tryStart);
+      clearTimeout(fallback);
+    };
     // autoPlay intentionally not in deps: it reflects the choice made at the
     // moment this src was set (e.g. restoring a saved session paused).
     // eslint-disable-next-line react-hooks/exhaustive-deps

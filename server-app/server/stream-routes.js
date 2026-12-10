@@ -5,9 +5,6 @@
 const { verifyInitData } = require('../backend/_lib/telegram-auth');
 const { sbFetch } = require('../backend/_lib/supabase');
 const { checkEpisodeAccess } = require('./stream-access');
-const { getFromR2 } = require('../backend/_lib/r2');
-const { getFromB2 } = require('../backend/_lib/b2');
-const { mintEdgeToken } = require('../backend/_lib/edge-token');
 const { Readable } = require('stream');
 
 async function streamHandler(req, res) {
@@ -23,73 +20,18 @@ async function streamHandler(req, res) {
   const allowed = await checkEpisodeAccess({ telegramId: String(user.id), episodeId });
   if (!allowed) return res.status(403).send('Episode locked');
 
-  const rows = await sbFetch(`episodes?select=file_id,r2_key,b2_key&id=eq.${encodeURIComponent(episodeId)}`);
+  const rows = await sbFetch(`episodes?select=file_id&id=eq.${encodeURIComponent(episodeId)}`);
   const episode = rows[0];
   if (!episode) return res.status(404).send('Episode not found');
 
   const range = req.headers.range;
-  const direct = req.query.direct === '1';
-
-  // Once a Cloudflare Worker edge/CDN URL is configured, hand B2-hosted
-  // episodes off to it instead of proxying bytes through this server - the
-  // real access check above has already run, so this is just a short-lived
-  // capability token, not a second authorization step. Falls back to
-  // proxying directly from B2 (Phase 2 behavior) if the Worker isn't set up
-  // yet, so this stays safe to deploy before the Worker exists. The client
-  // can also force this bypass with ?direct=1 - its one-shot retry when the
-  // CDN layer itself is what's down, so a Worker/B2 outage doesn't take
-  // playback down with it.
-  if (episode.b2_key && process.env.EDGE_WORKER_URL && !direct) {
-    const token = mintEdgeToken(episode.b2_key);
-    const redirectUrl = `${process.env.EDGE_WORKER_URL}/stream?token=${encodeURIComponent(token)}`;
-    return res.redirect(302, redirectUrl);
-  }
-
-  // Each storage backend's failure falls through to the next instead of
-  // failing the request outright, so one provider's outage/limit never
-  // crashes playback as long as something further down the chain still
-  // works - B2 (primary) -> R2 (legacy episodes) -> Telegram (always
-  // available as a last resort, since every episode still has a file_id).
-  if (episode.b2_key) {
-    try {
-      const b2Res = await getFromB2(episode.b2_key, range);
-      res.status(b2Res.statusCode);
-      res.setHeader('content-type', b2Res.contentType);
-      res.setHeader('accept-ranges', 'bytes');
-      res.setHeader('cache-control', 'private, max-age=31536000, immutable');
-      if (b2Res.contentLength != null) res.setHeader('content-length', b2Res.contentLength);
-      if (b2Res.contentRange) res.setHeader('content-range', b2Res.contentRange);
-      b2Res.body.pipe(res);
-      return;
-    } catch (err) {
-      console.error(`B2 fetch failed for episode ${episodeId}, falling back:`, err.message);
-    }
-  }
-
-  if (episode.r2_key) {
-    try {
-      const r2Res = await getFromR2(episode.r2_key, range);
-      res.status(r2Res.statusCode);
-      res.setHeader('content-type', r2Res.contentType);
-      res.setHeader('accept-ranges', 'bytes');
-      res.setHeader('cache-control', 'private, max-age=31536000, immutable');
-      if (r2Res.contentLength != null) res.setHeader('content-length', r2Res.contentLength);
-      if (r2Res.contentRange) res.setHeader('content-range', r2Res.contentRange);
-      r2Res.body.pipe(res);
-      return;
-    } catch (err) {
-      console.error(`R2 fetch failed for episode ${episodeId}, falling back to Telegram:`, err.message);
-    }
-  }
-
   const fileId = episode.file_id;
-  if (!fileId) return res.status(502).send('Could not stream this episode - storage is unavailable and there is no Telegram fallback for it');
+  if (!fileId) return res.status(502).send('Could not stream this episode - no Telegram file_id on record');
 
-  // Telegram's bot API is shared with the background R2-migration work
-  // (same bot token) - if that's busy or Telegram is slow/rate-limiting,
-  // these calls could otherwise hang indefinitely with no error ever
-  // reaching the <audio> element (stuck "loading" forever). A timeout turns
-  // that into a real, visible failure instead.
+  // Serve straight from Telegram - no B2/R2 cloud fallback. A timeout here
+  // turns a slow/rate-limited Telegram call into a real, visible failure
+  // instead of a stuck "loading" <audio> element with no error ever
+  // reaching the client.
   let fileInfo, tgRes;
   try {
     const fileInfoRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${fileId}`, {
