@@ -843,19 +843,26 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                     <div className="pill-performer pill-now-playing">
                       {loading ? 'Loading…' : `Now playing • ${fmtTime(progress)}`}
                     </div>
-                  ) : ep.locked ? (
-                    <div className="pill-performer">Locked</div>
+                  ) : isAdmin ? (
+                    ep.locked ? (
+                      <div className="pill-performer">Locked</div>
+                    ) : (
+                      <div className="pill-meta-row">
+                        <span className="pill-meta-item"><Clock size={12} /> {fmtDuration(ep.duration_seconds) || '—'}</span>
+                        {displaySize && (
+                          <>
+                            <span className="pill-meta-dot">●</span>
+                            <span className="pill-meta-item"><HardDrive size={12} /> {fmtSize(displaySize)}</span>
+                          </>
+                        )}
+                        <span className="pill-meta-dot">●</span>
+                        <span className="pill-meta-item"><Eye size={12} /> {fmtViews(ep.view_count)}</span>
+                      </div>
+                    )
                   ) : (
-                    <div className="pill-meta-row">
-                      <span className="pill-meta-item"><Clock size={12} /> {fmtDuration(ep.duration_seconds) || '—'}</span>
-                      {displaySize && (
-                        <>
-                          <span className="pill-meta-dot">●</span>
-                          <span className="pill-meta-item"><HardDrive size={12} /> {fmtSize(displaySize)}</span>
-                        </>
-                      )}
-                      <span className="pill-meta-dot">●</span>
-                      <span className="pill-meta-item"><Eye size={12} /> {fmtViews(ep.view_count)}</span>
+                    <div className="pill-performer">
+                      {ep.locked ? 'Locked' : (ep.performer || playlist.title || 'Unknown Artist')}
+                      {!ep.locked && <span className="pill-performer-meta"> • {fmtDuration(ep.duration_seconds)}</span>}
                     </div>
                   )}
                   {isAdmin && (ep.b2_status === 'uploading' || ep.r2_status === 'uploading') && (
