@@ -82,7 +82,13 @@ exports.handler = async (event) => {
   // else calling this endpoint breaks.
   const limit = event.queryStringParameters?.limit ? parseInt(event.queryStringParameters.limit, 10) : null;
   const offset = parseInt(event.queryStringParameters?.offset, 10) || 0;
-  const page = limit != null ? annotated.slice(offset, offset + limit) : annotated;
+  // offset must apply on its own too (the background "rest of the list"
+  // fetch sends offset with no limit) - previously only limit's presence
+  // triggered slicing at all, so an offset-only request fell through to the
+  // untouched full list and got appended on top of the page already shown,
+  // showing every episode twice.
+  const sliced = offset > 0 ? annotated.slice(offset) : annotated;
+  const page = limit != null ? sliced.slice(0, limit) : sliced;
 
   return {
     statusCode: 200,
