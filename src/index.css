@@ -841,7 +841,10 @@ h2.playlist-hero-title {
   gap: 8px;
   position: sticky;
   top: 0;
-  z-index: 20;
+  /* Above the desktop account badge (z-index: 40) - on wide-but-not-huge
+     windows the two sit in the same top-right corner, and the admin's "..."
+     menu needs to stay clickable, not covered by it. */
+  z-index: 45;
   margin: -20px -16px 0;
   padding: 20px 16px 10px;
   background: var(--tg-theme-bg-color, var(--bg));
