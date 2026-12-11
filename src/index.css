@@ -407,36 +407,206 @@ main { display: flex; flex-direction: column; gap: 22px; }
   border-radius: var(--radius);
 }
 
-.playlist-header {
+/* Series hero banner - dark regardless of the app's own light theme, same
+   idea as a streaming app's show page: a poster-style backdrop above the
+   (still light-themed) episode list below it. */
+.playlist-hero {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  margin-bottom: 18px;
+  gap: 14px;
+  margin: -20px -16px 20px;
+  padding: 24px 16px;
+  background: linear-gradient(160deg, #1a1d24, #0c0d10);
+  color: #fff;
 }
-.playlist-cover {
-  width: 140px;
-  height: 140px;
+.playlist-hero-cover {
+  width: 160px;
+  height: 160px;
   object-fit: cover;
   border-radius: var(--radius);
-  box-shadow: var(--shadow-md);
-  margin-bottom: 10px;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45);
+  flex-shrink: 0;
 }
-h2.playlist-header-title {
-  text-transform: none;
-  font-size: 1.1em;
-  font-weight: 700;
-  letter-spacing: normal;
-  color: var(--text);
+.playlist-hero-content {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
+  gap: 10px;
+}
+.playlist-hero-tag {
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  padding: 4px 12px;
+  border-radius: 999px;
+}
+h2.playlist-hero-title {
+  text-transform: none;
+  font-size: 1.3em;
+  font-weight: 800;
+  letter-spacing: normal;
+  color: #fff;
   margin: 0;
 }
-.playlist-header-count {
-  align-self: flex-start;
-  font-size: 0.78em;
-  color: var(--muted);
-  font-weight: 600;
+.playlist-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
 }
+.playlist-hero-play-btn, .playlist-hero-library-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85em;
+  font-weight: 700;
+  border: none;
+  border-radius: 999px;
+  padding: 11px 20px;
+  cursor: pointer;
+}
+.playlist-hero-play-btn {
+  background: var(--primary);
+  color: #fff;
+}
+.playlist-hero-library-btn {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+.playlist-hero-desc {
+  max-width: 640px;
+  color: rgba(255, 255, 255, 0.75);
+}
+.playlist-hero-desc p {
+  margin: 0;
+  font-size: 0.85em;
+  line-height: 1.5;
+}
+.playlist-hero-desc-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.playlist-hero-more-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  margin-top: 4px;
+  font-size: 0.8em;
+  font-weight: 700;
+  color: #fff;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.playlist-hero .playlist-meta-row { justify-content: center; }
+.playlist-hero .playlist-status-running { color: #bcd9ff; }
+.playlist-hero .playlist-status-completed { color: #86efac; }
+.playlist-header-count { font-size: 0.78em; font-weight: 600; }
+.playlist-hero .playlist-header-count { color: rgba(255, 255, 255, 0.65); }
+.playlist-hero .playlist-header-selectall { color: #fff; }
+.playlist-hero-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75em;
+  color: rgba(255, 255, 255, 0.5);
+}
+.playlist-hero-breadcrumb button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  font-size: inherit;
+}
+.playlist-hero-breadcrumb span {
+  color: rgba(255, 255, 255, 0.75);
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Desktop: hero goes horizontal (poster left, content right), and the
+   episode list gets a sticky info sidebar next to it - same two pieces as
+   the phone layout, just laid out the way the extra width allows. */
+@media (min-width: 860px) {
+  .playlist-hero {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 32px;
+    margin: -20px -16px 24px;
+    padding: 40px;
+    border-radius: 0 0 20px 20px;
+  }
+  .playlist-hero-cover { width: 220px; height: 220px; }
+  .playlist-hero-content { align-items: flex-start; text-align: left; }
+  .playlist-hero-actions { justify-content: flex-start; }
+  .playlist-hero .playlist-meta-row { justify-content: flex-start; gap: 14px; }
+  h2.playlist-hero-title { font-size: 2em; }
+
+  .playlist-layout {
+    display: flex;
+    align-items: flex-start;
+    gap: 28px;
+  }
+  .playlist-main { flex: 1; min-width: 0; }
+  .playlist-sidebar {
+    display: block;
+    width: 260px;
+    flex-shrink: 0;
+    position: sticky;
+    top: 20px;
+  }
+}
+.playlist-sidebar { display: none; }
+.playlist-sidebar-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+}
+.playlist-sidebar-cover {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
+.playlist-sidebar-title { font-size: 1.05em; font-weight: 700; color: var(--text); }
+.playlist-sidebar-play-btn, .playlist-sidebar-library-btn { width: 100%; justify-content: center; }
+.playlist-sidebar-library-btn { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+.playlist-sidebar-about { width: 100%; margin-top: 6px; text-align: left; }
+.playlist-sidebar-about-title {
+  font-size: 0.78em;
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.playlist-sidebar-about-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.85em;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+}
+.playlist-sidebar-about-row span:first-child { color: var(--muted); }
 
 .list {
   display: flex;
@@ -1395,7 +1565,7 @@ section.admin {
 }
 form { display: flex; flex-direction: column; gap: 12px; margin-top: 2px; }
 label { display: flex; flex-direction: column; gap: 6px; font-size: 0.82em; font-weight: 600; color: var(--text); }
-input[type="text"], input[type="file"], select {
+input[type="text"], input[type="file"], select, textarea {
   padding: 9px 11px;
   border-radius: 8px;
   border: 1px solid var(--border);
@@ -1403,8 +1573,9 @@ input[type="text"], input[type="file"], select {
   color: var(--text);
   font-size: 0.9em;
   font-family: inherit;
+  resize: vertical;
 }
-input[type="text"]:focus, select:focus {
+input[type="text"]:focus, select:focus, textarea:focus {
   outline: none;
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--primary-soft);

@@ -34,7 +34,7 @@ exports.handler = async (event) => {
   }
 
   const { fields, fileBuffer, mimeType } = await parseMultipart(event);
-  const { playlistId, title, status, genre, episodeCountOverride, active } = fields;
+  const { playlistId, title, status, genre, description, episodeCountOverride, active } = fields;
   if (!playlistId) {
     return { statusCode: 400, body: JSON.stringify({ error: 'playlistId is required' }) };
   }
@@ -46,6 +46,7 @@ exports.handler = async (event) => {
   if (title && title.trim()) patch.title = title.trim();
   if (status) patch.status = status;
   if (genre !== undefined) patch.genre = genre.trim() || null;
+  if (description !== undefined) patch.description = description.trim() || null;
   if (episodeCountOverride !== undefined) {
     patch.episode_count_override = episodeCountOverride.trim() ? parseInt(episodeCountOverride, 10) : null;
   }

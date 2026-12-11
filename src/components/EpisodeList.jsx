@@ -1,6 +1,18 @@
 import { useState, useRef, useEffect } from 'react';
-import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download, Play, Plus, Check, ChevronRight } from 'lucide-react';
 import { isCached } from '../audioCache.js';
+
+// "Add to library" is a lightweight, device-local bookmark list - no backend
+// table for it, just so the hero/sidebar button in the new layout actually
+// does something instead of sitting there decorative.
+const LIBRARY_KEY = 'telemini_library';
+function readLibrary() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(LIBRARY_KEY) || '[]'));
+  } catch {
+    return new Set();
+  }
+}
 
 // Same leading-number extraction episodes.js uses to sort/rank episodes, so
 // the range pills line up with what the server already treats as the order.
@@ -71,7 +83,20 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
   const [copiedName, setCopiedName] = useState(false);
   const [showMoveAll, setShowMoveAll] = useState(false);
   const [movingAll, setMovingAll] = useState(false);
+  const [library, setLibrary] = useState(readLibrary);
+  const [descExpanded, setDescExpanded] = useState(false);
   const titleRef = useRef(null);
+  const inLibrary = library.has(playlist.id);
+
+  function toggleLibrary() {
+    setLibrary((prev) => {
+      const next = new Set(prev);
+      if (next.has(playlist.id)) next.delete(playlist.id);
+      else next.add(playlist.id);
+      localStorage.setItem(LIBRARY_KEY, JSON.stringify([...next]));
+      return next;
+    });
+  }
 
   async function confirmDeletePlaylist() {
     setDeletingPlaylist(true);
@@ -559,50 +584,77 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
         </div>
       )}
 
-      <div className="playlist-header">
+      <div className="playlist-hero">
         {playlist.imageUrl && (
           <img
-            className="playlist-cover"
+            className="playlist-hero-cover"
             src={playlist.imageUrl}
             alt=""
             draggable={false}
             onContextMenu={(e) => e.preventDefault()}
           />
         )}
-        <h2 className="playlist-header-title" ref={titleRef}>{playlist.title}</h2>
-        <div className={`playlist-meta-row${playlist.genre ? '' : ' playlist-meta-row-centered'}`}>
-          {playlist.status === 'completed' ? (
-            <div className="playlist-status playlist-status-completed">
-              <CheckCircle2 size={15} /> Completed
-            </div>
-          ) : (
-            <div className="playlist-status playlist-status-running">New Episodes Daily</div>
-          )}
-          {playlist.genre && <div className="genre-pill">{playlist.genre}</div>}
-        </div>
-        {selectMode ? (
-          <label className="playlist-header-selectall">
-            <input
-              type="checkbox"
-              checked={visibleEpisodes.length > 0 && visibleEpisodes.every((ep) => selectedIds.has(ep.id))}
-              onChange={(e) => {
-                setSelectedIds((prev) => {
-                  const next = new Set(prev);
-                  if (e.target.checked) visibleEpisodes.forEach((ep) => next.add(ep.id));
-                  else visibleEpisodes.forEach((ep) => next.delete(ep.id));
-                  return next;
-                });
-              }}
-            />
-            Select all
-          </label>
-        ) : (
-          <div className="playlist-header-count">
-            {episodes.length} episode{episodes.length === 1 ? '' : 's'}
+        <div className="playlist-hero-content">
+          {playlist.genre && <div className="playlist-hero-tag">{playlist.genre}</div>}
+          <h2 className="playlist-hero-title" ref={titleRef}>{playlist.title}</h2>
+          <div className="playlist-hero-actions">
+            {episodes.length > 0 && (
+              <button type="button" className="playlist-hero-play-btn" onClick={() => onPlay(episodes[0])}>
+                <Play size={16} fill="currentColor" /> Play Ep-1
+              </button>
+            )}
+            <button type="button" className="playlist-hero-library-btn" onClick={toggleLibrary}>
+              {inLibrary ? <Check size={16} /> : <Plus size={16} />} {inLibrary ? 'In library' : 'Add to library'}
+            </button>
           </div>
-        )}
+          {playlist.description && (
+            <div className="playlist-hero-desc">
+              <p className={descExpanded ? '' : 'playlist-hero-desc-clamped'}>{playlist.description}</p>
+              <button type="button" className="playlist-hero-more-btn" onClick={() => setDescExpanded((v) => !v)}>
+                {descExpanded ? 'Less' : 'More'}
+              </button>
+            </div>
+          )}
+          <div className={`playlist-meta-row${playlist.genre ? '' : ' playlist-meta-row-centered'}`}>
+            {playlist.status === 'completed' ? (
+              <div className="playlist-status playlist-status-completed">
+                <CheckCircle2 size={15} /> Completed
+              </div>
+            ) : (
+              <div className="playlist-status playlist-status-running">New Episodes Daily</div>
+            )}
+            {selectMode ? (
+              <label className="playlist-header-selectall">
+                <input
+                  type="checkbox"
+                  checked={visibleEpisodes.length > 0 && visibleEpisodes.every((ep) => selectedIds.has(ep.id))}
+                  onChange={(e) => {
+                    setSelectedIds((prev) => {
+                      const next = new Set(prev);
+                      if (e.target.checked) visibleEpisodes.forEach((ep) => next.add(ep.id));
+                      else visibleEpisodes.forEach((ep) => next.delete(ep.id));
+                      return next;
+                    });
+                  }}
+                />
+                Select all
+              </label>
+            ) : (
+              <div className="playlist-header-count">
+                {episodes.length} episode{episodes.length === 1 ? '' : 's'}
+              </div>
+            )}
+          </div>
+          <div className="playlist-hero-breadcrumb">
+            <button type="button" onClick={onBack}>Home</button>
+            <ChevronRight size={13} />
+            <span>{playlist.title}</span>
+          </div>
+        </div>
       </div>
 
+      <div className="playlist-layout">
+      <div className="playlist-main">
       {ranges.length > 1 && (
         <div className="genre-pills">
           <button type="button" className={`genre-pill-btn${!range ? ' active' : ''}`} onClick={() => setRange(null)}>
@@ -756,6 +808,37 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
             </div>
           );
         })}
+      </div>
+      </div>
+
+      <aside className="playlist-sidebar">
+        <div className="playlist-sidebar-card">
+          {playlist.imageUrl && <img className="playlist-sidebar-cover" src={playlist.imageUrl} alt="" />}
+          <div className="playlist-sidebar-title">{playlist.title}</div>
+          {episodes.length > 0 && (
+            <button type="button" className="playlist-hero-play-btn playlist-sidebar-play-btn" onClick={() => onPlay(episodes[0])}>
+              <Play size={16} fill="currentColor" /> Play Ep-1
+            </button>
+          )}
+          <button type="button" className="playlist-hero-library-btn playlist-sidebar-library-btn" onClick={toggleLibrary}>
+            {inLibrary ? <Check size={16} /> : <Plus size={16} />} {inLibrary ? 'In library' : 'Add to library'}
+          </button>
+          <div className="playlist-sidebar-about">
+            <div className="playlist-sidebar-about-title">About</div>
+            {playlist.genre && (
+              <div className="playlist-sidebar-about-row"><span>Genre</span><span>{playlist.genre}</span></div>
+            )}
+            <div className="playlist-sidebar-about-row">
+              <span>Episodes</span>
+              <span>{episodes.length}{playlist.status !== 'completed' ? ' · Ongoing' : ''}</span>
+            </div>
+            <div className="playlist-sidebar-about-row">
+              <span>Status</span>
+              <span>{playlist.status === 'completed' ? 'Completed' : 'Ongoing'}</span>
+            </div>
+          </div>
+        </div>
+      </aside>
       </div>
     </section>
   );
