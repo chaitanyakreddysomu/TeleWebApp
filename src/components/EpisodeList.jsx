@@ -781,7 +781,7 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                   ) : (
                     <div className="pill-performer">{ep.locked ? 'Locked' : (ep.performer || 'Unknown Artist')}</div>
                   )}
-                  {meta && <div className="pill-meta">{meta}</div>}
+                  {meta && !isActive && <div className="pill-meta">{meta}</div>}
                   {isAdmin && (ep.b2_status === 'uploading' || ep.r2_status === 'uploading') && (
                     <div className="pill-r2-status">☁️ Uploading to cloud…</div>
                   )}
