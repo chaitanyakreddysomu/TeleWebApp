@@ -407,25 +407,20 @@ main { display: flex; flex-direction: column; gap: 22px; }
   border-radius: var(--radius);
 }
 
-/* Series hero banner - dark regardless of the app's own light theme, same
-   idea as a streaming app's show page: a poster-style backdrop above the
-   (still light-themed) episode list below it. */
+/* Series hero banner - plain light theme, same as the rest of the app. */
 .playlist-hero {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  margin: -20px -16px 20px;
-  padding: 24px 16px;
-  background: linear-gradient(160deg, #1a1d24, #0c0d10);
-  color: #fff;
+  margin-bottom: 20px;
 }
 .playlist-hero-cover {
   width: 160px;
   height: 160px;
   object-fit: cover;
   border-radius: var(--radius);
-  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--shadow-md);
   flex-shrink: 0;
 }
 .playlist-hero-content {
@@ -441,8 +436,8 @@ main { display: flex; flex-direction: column; gap: 22px; }
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.14);
+  color: var(--primary);
+  background: var(--primary-soft);
   padding: 4px 12px;
   border-radius: 999px;
 }
@@ -451,7 +446,7 @@ h2.playlist-hero-title {
   font-size: 1.3em;
   font-weight: 800;
   letter-spacing: normal;
-  color: #fff;
+  color: var(--text);
   margin: 0;
 }
 .playlist-hero-actions {
@@ -460,7 +455,7 @@ h2.playlist-hero-title {
   justify-content: center;
   gap: 10px;
 }
-.playlist-hero-play-btn, .playlist-hero-library-btn {
+.playlist-hero-play-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -470,18 +465,12 @@ h2.playlist-hero-title {
   border-radius: 999px;
   padding: 11px 20px;
   cursor: pointer;
-}
-.playlist-hero-play-btn {
   background: var(--primary);
-  color: #fff;
-}
-.playlist-hero-library-btn {
-  background: rgba(255, 255, 255, 0.14);
   color: #fff;
 }
 .playlist-hero-desc {
   max-width: 640px;
-  color: rgba(255, 255, 255, 0.75);
+  color: var(--muted);
 }
 .playlist-hero-desc p {
   margin: 0;
@@ -501,33 +490,29 @@ h2.playlist-hero-title {
   margin-top: 4px;
   font-size: 0.8em;
   font-weight: 700;
-  color: #fff;
+  color: var(--primary);
   text-decoration: underline;
   cursor: pointer;
 }
 .playlist-hero .playlist-meta-row { justify-content: center; }
-.playlist-hero .playlist-status-running { color: #bcd9ff; }
-.playlist-hero .playlist-status-completed { color: #86efac; }
-.playlist-header-count { font-size: 0.78em; font-weight: 600; }
-.playlist-hero .playlist-header-count { color: rgba(255, 255, 255, 0.65); }
-.playlist-hero .playlist-header-selectall { color: #fff; }
+.playlist-header-count { font-size: 0.78em; font-weight: 600; color: var(--muted); }
 .playlist-hero-breadcrumb {
   display: flex;
   align-items: center;
   gap: 4px;
   font-size: 0.75em;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--muted);
 }
 .playlist-hero-breadcrumb button {
   background: none;
   border: none;
   padding: 0;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--muted);
   cursor: pointer;
   font-size: inherit;
 }
 .playlist-hero-breadcrumb span {
-  color: rgba(255, 255, 255, 0.75);
+  color: var(--text);
   max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -542,9 +527,6 @@ h2.playlist-hero-title {
     flex-direction: row;
     align-items: flex-end;
     gap: 32px;
-    margin: -20px -16px 24px;
-    padding: 40px;
-    border-radius: 0 0 20px 20px;
   }
   .playlist-hero-cover { width: 220px; height: 220px; }
   .playlist-hero-content { align-items: flex-start; text-align: left; }
@@ -586,8 +568,7 @@ h2.playlist-hero-title {
   border-radius: var(--radius);
 }
 .playlist-sidebar-title { font-size: 1.05em; font-weight: 700; color: var(--text); }
-.playlist-sidebar-play-btn, .playlist-sidebar-library-btn { width: 100%; justify-content: center; }
-.playlist-sidebar-library-btn { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+.playlist-sidebar-play-btn { width: 100%; justify-content: center; }
 .playlist-sidebar-about { width: 100%; margin-top: 6px; text-align: left; }
 .playlist-sidebar-about-title {
   font-size: 0.78em;
@@ -1634,9 +1615,9 @@ button.secondary {
 }
 button.secondary:disabled { opacity: 0.6; cursor: default; }
 
-/* Player bar - a floating dark pill, same look on mobile and desktop, that
-   sits just above the bottom of the viewport instead of stretching flush to
-   its edges. */
+/* Player bar - a floating glass pill (translucent + blurred, not an opaque
+   dark fill), same look on mobile and desktop, sitting just above the bottom
+   of the viewport instead of stretching flush to its edges. */
 .player-bar {
   position: fixed;
   left: 12px;
@@ -1649,9 +1630,12 @@ button.secondary:disabled { opacity: 0.6; cursor: default; }
   align-items: center;
   gap: 12px;
   padding: 8px 10px;
-  background: linear-gradient(135deg, #2a2d36, #16171c);
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.5);
   border-radius: 999px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15);
 }
 .player-art {
   width: 46px;
@@ -1668,14 +1652,14 @@ button.secondary:disabled { opacity: 0.6; cursor: default; }
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--primary-soft);
   font-size: 18px;
 }
 .play-btn {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--primary);
   color: #fff;
   display: flex;
   align-items: center;
@@ -1687,7 +1671,7 @@ button.secondary:disabled { opacity: 0.6; cursor: default; }
 .player-title {
   font-size: 0.85em;
   font-weight: 700;
-  color: #fff;
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1698,7 +1682,7 @@ button.secondary:disabled { opacity: 0.6; cursor: default; }
   font-weight: 600;
   letter-spacing: 0.03em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1708,8 +1692,8 @@ button.secondary:disabled { opacity: 0.6; cursor: default; }
   margin-top: 3px;
   font-size: 0.68em;
   font-weight: 700;
-  color: #fff;
-  background: #e0334f;
+  color: var(--primary);
+  background: var(--primary-soft);
   padding: 1px 7px;
   border-radius: 5px;
 }
@@ -1720,7 +1704,7 @@ button.secondary:disabled { opacity: 0.6; cursor: default; }
   height: 34px;
   border-radius: 50%;
   background: none;
-  color: #fff;
+  color: var(--text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1731,7 +1715,7 @@ button.secondary:disabled { opacity: 0.6; cursor: default; }
   position: absolute;
   font-size: 0.56em;
   font-weight: 700;
-  color: #fff;
+  color: var(--text);
 }
 .player-time { font-size: 0.7em; color: var(--muted); min-width: 30px; font-weight: 500; }
 

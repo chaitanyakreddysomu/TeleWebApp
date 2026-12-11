@@ -1,18 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download, Play, Plus, Check, ChevronRight } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download, Play, ChevronRight } from 'lucide-react';
 import { isCached } from '../audioCache.js';
-
-// "Add to library" is a lightweight, device-local bookmark list - no backend
-// table for it, just so the hero/sidebar button in the new layout actually
-// does something instead of sitting there decorative.
-const LIBRARY_KEY = 'telemini_library';
-function readLibrary() {
-  try {
-    return new Set(JSON.parse(localStorage.getItem(LIBRARY_KEY) || '[]'));
-  } catch {
-    return new Set();
-  }
-}
 
 // Same leading-number extraction episodes.js uses to sort/rank episodes, so
 // the range pills line up with what the server already treats as the order.
@@ -83,20 +71,8 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
   const [copiedName, setCopiedName] = useState(false);
   const [showMoveAll, setShowMoveAll] = useState(false);
   const [movingAll, setMovingAll] = useState(false);
-  const [library, setLibrary] = useState(readLibrary);
   const [descExpanded, setDescExpanded] = useState(false);
   const titleRef = useRef(null);
-  const inLibrary = library.has(playlist.id);
-
-  function toggleLibrary() {
-    setLibrary((prev) => {
-      const next = new Set(prev);
-      if (next.has(playlist.id)) next.delete(playlist.id);
-      else next.add(playlist.id);
-      localStorage.setItem(LIBRARY_KEY, JSON.stringify([...next]));
-      return next;
-    });
-  }
 
   async function confirmDeletePlaylist() {
     setDeletingPlaylist(true);
@@ -603,9 +579,6 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                 <Play size={16} fill="currentColor" /> Play Ep-1
               </button>
             )}
-            <button type="button" className="playlist-hero-library-btn" onClick={toggleLibrary}>
-              {inLibrary ? <Check size={16} /> : <Plus size={16} />} {inLibrary ? 'In library' : 'Add to library'}
-            </button>
           </div>
           {playlist.description && (
             <div className="playlist-hero-desc">
@@ -820,9 +793,6 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
               <Play size={16} fill="currentColor" /> Play Ep-1
             </button>
           )}
-          <button type="button" className="playlist-hero-library-btn playlist-sidebar-library-btn" onClick={toggleLibrary}>
-            {inLibrary ? <Check size={16} /> : <Plus size={16} />} {inLibrary ? 'In library' : 'Add to library'}
-          </button>
           <div className="playlist-sidebar-about">
             <div className="playlist-sidebar-about-title">About</div>
             {playlist.genre && (
