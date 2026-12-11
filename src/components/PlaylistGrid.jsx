@@ -5,6 +5,10 @@ import { Search, CheckCircle2, Plus, Settings, Ban } from 'lucide-react';
 // from a channel post - treated as recent for a couple minutes after it shows up.
 const UPDATING_WINDOW_MS = 2 * 60 * 1000;
 
+// Sentinel for the admin-only "No Genre" pill - distinct from null (which
+// means "All", no filter applied at all) so the two stay unambiguous.
+const NO_GENRE = '__no_genre__';
+
 function isUpdating(playlist) {
   if (!playlist.latestEpisodeAt) return false;
   return Date.now() - new Date(playlist.latestEpisodeAt).getTime() < UPDATING_WINDOW_MS;
@@ -29,7 +33,11 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePla
     const q = search.trim().toLowerCase();
     return playlists
       .filter((p) => {
-        if (selectedGenre && p.genre !== selectedGenre) return false;
+        if (selectedGenre === NO_GENRE) {
+          if (p.genre) return false;
+        } else if (selectedGenre && p.genre !== selectedGenre) {
+          return false;
+        }
         if (q && !p.title.toLowerCase().includes(q)) return false;
         return true;
       })
@@ -73,7 +81,7 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePla
           )}
         </div>
 
-        {genres.length > 0 && (
+        {(genres.length > 0 || isAdmin) && (
           <div className="genre-pills">
             <button
               type="button"
@@ -82,6 +90,15 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePla
             >
               All
             </button>
+            {isAdmin && (
+              <button
+                type="button"
+                className={`genre-pill-btn${selectedGenre === NO_GENRE ? ' active' : ''}`}
+                onClick={() => setSelectedGenre((cur) => (cur === NO_GENRE ? null : NO_GENRE))}
+              >
+                No Genre
+              </button>
+            )}
             {genres.map((g) => (
               <button
                 type="button"
