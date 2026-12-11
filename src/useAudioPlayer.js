@@ -8,13 +8,26 @@ export function useAudioPlayer(src, { autoPlay = true, onError, onEnded } = {}) 
   const [duration, setDuration] = useState(0);
   const [speed, setSpeed] = useState(1);
 
+  // Switching to a new src used to show a flash of stale state ("Now playing
+  // 0:00" from the *old* episode's leftover loading=false) for one frame
+  // before the effect below ran setLoading(true) - effects fire after the
+  // browser has already committed/painted the render they were queued from.
+  // Adjusting state during render instead (React's sanctioned pattern for
+  // "reset state when a prop changes") applies immediately, in the same
+  // render pass, so there's nothing stale to paint.
+  const prevSrcRef = useRef(src);
+  if (prevSrcRef.current !== src) {
+    prevSrcRef.current = src;
+    setProgress(0);
+    setPlaying(false);
+    if (autoPlay) setLoading(true);
+  }
+
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio || !src) return;
-    setProgress(0);
     if (!autoPlay) return;
 
-    setLoading(true);
     let started = false;
 
     // buffered.end() vs duration approximates how much of the file has
