@@ -307,21 +307,25 @@ export default function App() {
     setActiveEpisode(ep);
   }
 
+  // A resumed session (home screen, nothing opened yet) starts with an
+  // empty playingEpisodes - fetched on demand here instead of
+  // unconditionally in the background the moment the player resumes. Used
+  // both by an actual next/prev tap and by opening the full-screen player
+  // (which needs the list too, for its "Up next" section).
+  async function ensurePlayingEpisodes() {
+    if (playingEpisodes.length > 0 || !playingPlaylist) return playingEpisodes;
+    try {
+      const { items } = await api(`/api/episodes?playlistId=${encodeURIComponent(playingPlaylist.id)}`);
+      setPlayingEpisodes(items);
+      return items;
+    } catch {
+      return [];
+    }
+  }
+
   async function playAtOffset(offset) {
     if (!activeEpisode) return;
-    // A resumed session (home screen, nothing opened yet) starts with an
-    // empty playingEpisodes - only fetched now, on an actual tap, instead of
-    // unconditionally in the background the moment the player resumes.
-    let list = playingEpisodes;
-    if (list.length === 0 && playingPlaylist) {
-      try {
-        const { items } = await api(`/api/episodes?playlistId=${encodeURIComponent(playingPlaylist.id)}`);
-        list = items;
-        setPlayingEpisodes(items);
-      } catch {
-        return;
-      }
-    }
+    const list = await ensurePlayingEpisodes();
     const idx = list.findIndex((e) => e.id === activeEpisode.id);
     if (idx === -1) return;
     const next = list[idx + offset];
@@ -932,7 +936,10 @@ export default function App() {
           duration={player.duration}
           toggle={player.toggle}
           seek={player.seek}
-          onOpenFull={() => setShowNowPlaying(true)}
+          onOpenFull={() => {
+            setShowNowPlaying(true);
+            ensurePlayingEpisodes();
+          }}
           onDismiss={dismissPlayer}
         />
       )}
