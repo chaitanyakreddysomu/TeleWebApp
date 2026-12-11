@@ -678,7 +678,12 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
           // whichever storage it landed on, instead of Telegram's original
           // upload size - that's what's actually served now.
           const displaySize = ep.b2_file_size || ep.r2_file_size || ep.file_size;
-          const meta = [fmtDuration(ep.duration_seconds), fmtSize(displaySize)].filter(Boolean).join(' · ');
+          // Size is an admin/debug detail (which storage tier it landed on,
+          // roughly how big the upload was) - regular users just get the
+          // duration, already in the same spot it always was.
+          const meta = isAdmin
+            ? [fmtDuration(ep.duration_seconds), fmtSize(displaySize)].filter(Boolean).join(' · ')
+            : fmtDuration(ep.duration_seconds);
           const storageClass = ep.b2_key ? ' card-on-b2' : ep.r2_key ? ' card-on-r2' : '';
           const isSelected = selectedIds.has(ep.id);
           return (
@@ -691,7 +696,10 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                   return;
                 }
                 if (ep.locked) return onLockedTap(ep);
-                if (isActive && isDownloading) return onCancelDownload();
+                // Once playback has actually started, a tap means play/pause,
+                // even if the background full-file download (still tagged
+                // "downloading" for the cache) is still going on behind it.
+                if (isActive && isDownloading && !playing) return onCancelDownload();
                 isActive ? onToggle() : onPlay(ep);
               }}
             >
@@ -749,18 +757,21 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                 <div className="pill-icon">
                   {ep.locked ? (
                     <Lock size={16} />
+                  ) : isActive && playing ? (
+                    // Once playback has actually started, always show pause -
+                    // even if the background full-file download (still
+                    // tagged "downloading" for the cache) is still going on
+                    // behind it, that's no longer what this icon is about.
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
                   ) : isDownloading ? (
                     // Telegram-style: spinner + X while the file is downloading
-                    // (even after playback itself has already started on the
-                    // first ~20%) - tapping it cancels the download.
+                    // and hasn't started playing yet - tapping it cancels.
                     <span className="pill-download-spinner">
                       <span className="dots-loading-ring" />
                       <X size={12} />
                     </span>
                   ) : isActive && loading ? (
                     <span className="dots-loading"><span /><span /><span /></span>
-                  ) : isActive && playing ? (
-                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
                   ) : isActive || isCachedEp ? (
                     // Already downloaded (this device's cache has it) - a
                     // plain play icon, no need to download again.
