@@ -228,6 +228,19 @@ export default function App() {
     await refreshPlaylists();
   }
 
+  // Opening a series (or going back to the home grid) should start at the
+  // top - without this, the browser kept whatever scroll position was left
+  // over from wherever you were before, and now that the skeleton fills the
+  // page with full-height placeholder rows right away (instead of one small
+  // spinner, which was too short to actually show any leftover scroll), that
+  // stale offset was immediately visible as "landed a few rows down".
+  // Keyed on just the id, not the whole activePlaylist object, so a
+  // background refresh of the series you're already reading (same id, a
+  // freshly-fetched object) doesn't yank you back to the top mid-read.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [activePlaylist?.id]);
+
   // While the home grid is visible, poll for new episodes landing live (e.g. a
   // channel post syncing in) so the "Uploading..." pill reflects real progress.
   useEffect(() => {
