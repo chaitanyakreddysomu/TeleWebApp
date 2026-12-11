@@ -1716,6 +1716,18 @@ button.secondary:disabled { opacity: 0.6; cursor: default; }
   border: 1px solid rgba(255, 255, 255, 0.5);
   border-radius: 999px;
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15);
+  overflow: hidden;
+}
+/* Thin progress edge along the very top of the pill, filling left-to-right
+   with playback - clipped to the pill's rounded corners by the bar's own
+   overflow: hidden above. */
+.player-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 3px;
+  background: var(--primary);
+  transition: width 0.25s linear;
 }
 /* Desktop/laptop: a compact pill centered on the whole screen, not a bar
    stretched out to the app column's width - mobile keeps the wider version

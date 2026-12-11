@@ -47,6 +47,8 @@ export default function Player({ episode, playlist, playing, loading, progress, 
     seek(Math.max(0, Math.min(duration || 0, progress + delta)));
   }
 
+  const pct = duration ? Math.min(100, (progress / duration) * 100) : 0;
+
   return (
     <div
       className="player-bar"
@@ -59,6 +61,7 @@ export default function Player({ episode, playlist, playing, loading, progress, 
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
     >
+      <div className="player-progress" style={{ width: `${pct}%` }} />
       <div className="player-art" onClick={onOpenFull}>
         {playlist?.imageUrl ? (
           <img src={playlist.imageUrl} alt="" draggable={false} onContextMenu={(e) => e.preventDefault()} />
@@ -68,7 +71,7 @@ export default function Player({ episode, playlist, playing, loading, progress, 
       </div>
       <div className="player-body" onClick={onOpenFull}>
         <div className="player-title">{stripExtension(episode.file_name) || episode.title || 'Untitled'}</div>
-        {episode.performer && <div className="player-performer">{episode.performer}</div>}
+        {playlist?.title && <div className="player-performer">{playlist.title}</div>}
         <div className="player-elapsed">{fmt(progress)}</div>
       </div>
       <div className="player-controls">
