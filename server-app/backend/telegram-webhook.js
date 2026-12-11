@@ -2,8 +2,17 @@ const { sbFetch } = require('./_lib/supabase');
 const { resolvePlaylistId } = require('./_lib/resolve-playlist');
 const { grantPremiumDays } = require('./_lib/access');
 const { entitiesToHtml } = require('./_lib/telegram-entities');
+const { saveMiniAppUser } = require('./_lib/mini-users');
 const { runBroadcast } = require('./remind-broadcast-background');
 const { keepAlive } = require('../server/keep-alive');
+
+// Shown on /start (and as the chat's persistent menu button) so opening the
+// app is a single tap instead of typing anything - set once, e.g.
+// https://your-app.netlify.app.
+const MINI_APP_URL = process.env.MINI_APP_URL;
+const openAppButton = MINI_APP_URL
+  ? [[{ text: '🎧 Open app - browse series', web_app: { url: MINI_APP_URL } }]]
+  : [];
 
 const BOT_API = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
 
@@ -89,20 +98,6 @@ async function setLastPlaylist(telegramId, playlistId, playlistTitle) {
   });
 }
 
-// Recipient list for /remind: every user who has ever pressed /start, kept
-// separate from app_users (which is premium-status only).
-async function saveMiniAppUser(user) {
-  await sbFetch('mini_users?on_conflict=user_id', {
-    method: 'POST',
-    body: JSON.stringify({
-      user_id: user.id,
-      full_name: [user.first_name, user.last_name].filter(Boolean).join(' ') || null,
-      username: user.username ? `@${user.username}` : null,
-    }),
-    prefer: 'resolution=merge-duplicates,return=minimal',
-  });
-}
-
 // 3 buttons per row, 5 rows per page = 15 playlists per page, alphabetical
 // (playlists arrive pre-sorted by title.asc), plus a nav row when there's more
 // than one page.
@@ -176,6 +171,7 @@ exports.handler = async (event) => {
             '/episodes - upload episodes to a playlist',
             '/remind - broadcast a message to every bot user',
           ].join('\n'),
+          reply_markup: openAppButton.length ? { inline_keyboard: openAppButton } : undefined,
         });
         return { statusCode: 200, body: 'start' };
       }
@@ -362,6 +358,7 @@ exports.handler = async (event) => {
       await callBot('sendMessage', {
         chat_id: message.chat.id,
         text: `Hello ${message.from.first_name || 'there'}! 👋\n\nOpen the app to start listening.`,
+        reply_markup: openAppButton.length ? { inline_keyboard: openAppButton } : undefined,
       });
       return { statusCode: 200, body: 'start saved' };
     }

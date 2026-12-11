@@ -2,6 +2,8 @@ const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
 const { getPremiumUntil, isPremiumActive, getCoins, isPremiumOnlyMode } = require('./_lib/access');
 const { getSetting } = require('./_lib/settings');
+const { saveMiniAppUser } = require('./_lib/mini-users');
+const { keepAlive } = require('../server/keep-alive');
 
 exports.handler = async (event) => {
   const initData = getInitData(event);
@@ -11,6 +13,14 @@ exports.handler = async (event) => {
   }
   const telegramId = String(user.id);
   const isAdmin = telegramId === String(process.env.ADMIN_TELEGRAM_ID);
+
+  // Record every authenticated open of the app here, not just /start - this
+  // runs for the Telegram Mini App's own auto-login and for the browser
+  // Login Widget flow too (both end up with valid initData by the time this
+  // handler runs), so /remind's recipient list fills in without the user
+  // ever having to message the bot first. Fire-and-forget: whoami's response
+  // shouldn't wait on it.
+  keepAlive(saveMiniAppUser(user));
 
   // These read tables added for the premium/UPI feature - if that migration
   // hasn't been run yet, degrade instead of failing the whole request.
