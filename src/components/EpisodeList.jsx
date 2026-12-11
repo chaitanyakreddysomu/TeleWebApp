@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download, Play, ChevronRight } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download, Play, ChevronRight, ChevronDown } from 'lucide-react';
 import { isCached } from '../audioCache.js';
 
 // Same leading-number extraction episodes.js uses to sort/rank episodes, so
@@ -72,6 +72,7 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
   const [showMoveAll, setShowMoveAll] = useState(false);
   const [movingAll, setMovingAll] = useState(false);
   const [descExpanded, setDescExpanded] = useState(false);
+  const [showRangeMenu, setShowRangeMenu] = useState(false);
   const titleRef = useRef(null);
 
   async function confirmDeletePlaylist() {
@@ -628,23 +629,43 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
 
       <div className="playlist-layout">
       <div className="playlist-main">
-      {ranges.length > 1 && (
-        <div className="genre-pills">
-          <button type="button" className={`genre-pill-btn${!range ? ' active' : ''}`} onClick={() => setRange(null)}>
-            All
-          </button>
-          {ranges.map(([start, end]) => (
-            <button
-              type="button"
-              key={start}
-              className={`genre-pill-btn${range?.[0] === start ? ' active' : ''}`}
-              onClick={() => setRange([start, end])}
-            >
-              {start}-{end}
-            </button>
-          ))}
+      <div className="list-header">
+        <div className="list-header-count">
+          {episodes.length} episode{episodes.length === 1 ? '' : 's'}
         </div>
-      )}
+        {ranges.length > 1 && (
+          <div className="range-dropdown-wrap">
+            <button type="button" className="range-dropdown-btn" onClick={() => setShowRangeMenu((v) => !v)}>
+              {range ? `Episodes ${range[0]}-${range[1]}` : 'All episodes'}
+              <ChevronDown size={16} />
+            </button>
+            {showRangeMenu && (
+              <>
+                <div className="dropdown-backdrop" onClick={() => setShowRangeMenu(false)} />
+                <div className="dropdown-menu range-dropdown-menu">
+                  <button
+                    type="button"
+                    className={`dropdown-item${!range ? ' active' : ''}`}
+                    onClick={() => { setRange(null); setShowRangeMenu(false); }}
+                  >
+                    All episodes
+                  </button>
+                  {ranges.map(([start, end]) => (
+                    <button
+                      type="button"
+                      key={start}
+                      className={`dropdown-item${range?.[0] === start ? ' active' : ''}`}
+                      onClick={() => { setRange([start, end]); setShowRangeMenu(false); }}
+                    >
+                      Episodes {start}-{end}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </div>
 
       {episodes.length === 0 && <p className="empty">No episodes yet. Check back soon.</p>}
       {episodes.length > 0 && visibleEpisodes.length === 0 && <p className="empty">No episodes in this range.</p>}

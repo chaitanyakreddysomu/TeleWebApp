@@ -783,6 +783,34 @@ h2.playlist-hero-title {
   box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
+.list-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.list-header-count { font-size: 1.15em; font-weight: 800; color: var(--text); }
+.range-dropdown-wrap { position: relative; flex-shrink: 0; }
+.range-dropdown-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-size: 0.8em;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 999px;
+}
+.range-dropdown-menu {
+  max-height: 280px;
+  overflow-y: auto;
+  min-width: 170px;
+}
+.dropdown-item.active { background: var(--primary-soft); color: var(--primary); font-weight: 700; }
+
 .genre-pills {
   display: flex;
   gap: 8px;
@@ -1546,6 +1574,46 @@ h2.playlist-hero-title {
   font-family: 'SFMono-Regular', Consolas, monospace;
   margin-top: 3px;
   opacity: 0.75;
+}
+
+/* Mobile episode rows: flat list (no card box), bigger bold title, a plain
+   outline play circle on the right instead of a filled one on the left -
+   still the same light theme, just a simpler row. Desktop keeps the boxed
+   card look above untouched. */
+@media (max-width: 859.98px) {
+  .card {
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .card:hover { box-shadow: none; }
+  .card:last-child { border-bottom: none; }
+  .card-inactive, .card-on-r2, .card-on-b2, .card-selected {
+    border-radius: var(--radius);
+    padding: 12px 14px;
+  }
+  .pill-icon {
+    order: 2;
+    background: none;
+    border: 1.5px solid var(--border);
+    color: var(--text);
+    box-shadow: none;
+  }
+  .pill.active .pill-icon {
+    background: none;
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .pill.locked .pill-icon {
+    background: none;
+    border-color: var(--border);
+    color: var(--muted);
+  }
+  .pill-body { order: 1; }
+  .pill-title { font-size: 1.02em; font-weight: 700; }
 }
 
 /* Admin card */
