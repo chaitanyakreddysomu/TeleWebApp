@@ -348,27 +348,27 @@ main { display: flex; flex-direction: column; gap: 22px; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* Skeleton loading placeholders - each bone shape is a flat, light tone
-   with its own soft highlight band continuously sweeping across it (clipped
-   to the shape via overflow: hidden), rather than one big block fading
-   between two close colors - closer to the classic shimmer look than a
-   subtle background-position fade. */
+/* Skeleton loading placeholders. .skel-shimmer is generic: combine it with
+   any real element's own class (tile, pill-icon, genre-pill-btn, logo, a
+   hero button...) to keep that element's exact size/shape while swapping
+   its look for a flat light tone plus a soft highlight band that keeps
+   sweeping across it (clipped via overflow: hidden) - the classic shimmer
+   look, not a one-shot fade between two close colors. */
 @keyframes skeleton-shimmer {
   0% { transform: translateX(-100%); }
   100% { transform: translateX(100%); }
 }
-.skel-tile,
-.pill-icon.skel-circle,
-.skel-line {
+.skel-shimmer {
   position: relative;
   overflow: hidden;
   background: #eef1f6 !important;
   border: none !important;
   box-shadow: none !important;
+  color: transparent !important;
+  cursor: default !important;
+  pointer-events: none;
 }
-.skel-tile::after,
-.pill-icon.skel-circle::after,
-.skel-line::after {
+.skel-shimmer::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -376,13 +376,8 @@ main { display: flex; flex-direction: column; gap: 22px; }
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
   animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
-.skel-tile { cursor: default; }
-.skel-row { cursor: default; }
-/* pill-icon already sets this shape's width/height/border-radius (and, on
-   mobile, which side of the row it sits on) - skel-circle only needs to
-   override its color with the shimmer above. The row itself (.card) keeps
-   its normal card background/border - only the bone shapes inside shimmer,
-   not the whole row as one block. */
+/* A standalone bone bar for text lines with no matching real element to
+   borrow a shape from (e.g. the "Hi, name - admin" line, episode counts). */
 .skel-line {
   height: 12px;
   border-radius: 6px;

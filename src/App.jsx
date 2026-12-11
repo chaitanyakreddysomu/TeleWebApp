@@ -12,7 +12,7 @@ import AdminUpload from './components/AdminUpload.jsx';
 import PlaylistEdit from './components/PlaylistEdit.jsx';
 import Player from './components/Player.jsx';
 import NowPlaying from './components/NowPlaying.jsx';
-import { PlaylistGridSkeleton, EpisodeListSkeleton } from './components/Skeleton.jsx';
+import { HomeSkeleton } from './components/Skeleton.jsx';
 import Profile from './components/Profile.jsx';
 import Paywall from './components/Paywall.jsx';
 import UpiPay from './components/UpiPay.jsx';
@@ -786,11 +786,19 @@ export default function App() {
     <div id="app">
       {showHeader && (
         <header>
-          <img src="/logo.jpg" alt="" className="logo" />
+          {playlistsLoading ? (
+            <div className="logo skel-shimmer" />
+          ) : (
+            <img src="/logo.jpg" alt="" className="logo" />
+          )}
           <div className="header-text">
             <h1>Telugu Podcast</h1>
             <div className="muted">
-              {authError || (me && `Hi, ${me.firstName}${me.isAdmin ? ' · admin' : ''}`)}
+              {playlistsLoading ? (
+                <div className="skel-line skel-shimmer" style={{ width: 110, margin: 0 }} />
+              ) : (
+                authError || (me && `Hi, ${me.firstName}${me.isAdmin ? ' · admin' : ''}`)
+              )}
             </div>
           </div>
           <button type="button" className="icon-btn" onClick={() => setShowProfile(true)} aria-label="Profile">
@@ -841,12 +849,10 @@ export default function App() {
             onBack={() => setEditingPlaylist(null)}
           />
         ) : activePlaylist ? (
-          episodesLoading ? (
-            <EpisodeListSkeleton />
-          ) : (
             <EpisodeList
               playlist={activePlaylist}
               episodes={episodes}
+              listLoading={episodesLoading}
               activeId={activeEpisode?.id}
               playing={player.playing}
               loading={player.loading}
@@ -872,9 +878,8 @@ export default function App() {
               onLockedTap={handleLockedTap}
               onShareLink={shareLink}
             />
-          )
         ) : playlistsLoading ? (
-          <PlaylistGridSkeleton />
+          <HomeSkeleton />
         ) : (
           <PlaylistGrid
             playlists={playlists}

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download, Play, ChevronDown } from 'lucide-react';
 import { isCached } from '../audioCache.js';
+import { EpisodeListSkeleton } from './Skeleton.jsx';
 
 // Same leading-number extraction episodes.js uses to sort/rank episodes, so
 // the range pills line up with what the server already treats as the order.
@@ -48,7 +49,7 @@ function fmtRelativeDate(iso) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, progress, downloadingId, onCancelDownload, loadTimes, fullyDownloadedTimes, liveElapsed, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, allPlaylists, onLockedTap, onShareLink }) {
+export default function EpisodeList({ playlist, episodes, listLoading, onPlay, onToggle, onBack, activeId, playing, loading, progress, downloadingId, onCancelDownload, loadTimes, fullyDownloadedTimes, liveElapsed, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, allPlaylists, onLockedTap, onShareLink }) {
   // Which episodes are already fully downloaded on this device (Telegram-style:
   // a download arrow before that, a plain play icon once cached - no need to
   // re-fetch). Checked whenever the episode list changes.
@@ -592,23 +593,35 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
       )}
 
       <div className="playlist-hero">
-        {playlist.imageUrl && (
-          <img
-            className="playlist-hero-cover"
-            src={playlist.imageUrl}
-            alt=""
-            draggable={false}
-            onContextMenu={(e) => e.preventDefault()}
-          />
+        {listLoading ? (
+          <div className="playlist-hero-cover skel-shimmer" />
+        ) : (
+          playlist.imageUrl && (
+            <img
+              className="playlist-hero-cover"
+              src={playlist.imageUrl}
+              alt=""
+              draggable={false}
+              onContextMenu={(e) => e.preventDefault()}
+            />
+          )
         )}
         <div className="playlist-hero-content">
-          {playlist.genre && <div className="playlist-hero-tag">{playlist.genre}</div>}
+          {listLoading ? (
+            <div className="playlist-hero-tag skel-shimmer" style={{ width: 70, height: 22 }} />
+          ) : (
+            playlist.genre && <div className="playlist-hero-tag">{playlist.genre}</div>
+          )}
           <h2 className="playlist-hero-title" ref={titleRef}>{playlist.title}</h2>
           <div className="playlist-hero-actions">
-            {episodes.length > 0 && (
-              <button type="button" className="playlist-hero-play-btn" onClick={() => onPlay(episodes[0])}>
-                <Play size={16} fill="currentColor" /> Play Ep-1
-              </button>
+            {listLoading ? (
+              <div className="playlist-hero-play-btn skel-shimmer" style={{ width: 120, height: 40 }} />
+            ) : (
+              episodes.length > 0 && (
+                <button type="button" className="playlist-hero-play-btn" onClick={() => onPlay(episodes[0])}>
+                  <Play size={16} fill="currentColor" /> Play Ep-1
+                </button>
+              )
             )}
           </div>
           {playlist.description && (
@@ -620,7 +633,9 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
             </div>
           )}
           <div className={`playlist-meta-row${playlist.genre ? '' : ' playlist-meta-row-centered'}`}>
-            {playlist.status === 'completed' ? (
+            {listLoading ? (
+              <div className="skel-line skel-shimmer" style={{ width: 110 }} />
+            ) : playlist.status === 'completed' ? (
               <div className="playlist-status playlist-status-completed">
                 <CheckCircle2 size={15} /> Completed
               </div>
@@ -643,6 +658,8 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                 />
                 Select all
               </label>
+            ) : listLoading ? (
+              <div className="skel-line skel-shimmer" style={{ width: 80 }} />
             ) : (
               <div className="playlist-header-count">
                 {episodes.length} episode{episodes.length === 1 ? '' : 's'}
@@ -655,9 +672,13 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
       <div className="playlist-layout">
       <div className="playlist-main">
       <div className="list-header">
-        <div className="list-header-count">
-          {episodes.length} episode{episodes.length === 1 ? '' : 's'}
-        </div>
+        {listLoading ? (
+          <div className="skel-line skel-shimmer" style={{ width: 90, height: 18 }} />
+        ) : (
+          <div className="list-header-count">
+            {episodes.length} episode{episodes.length === 1 ? '' : 's'}
+          </div>
+        )}
         {ranges.length > 1 && (
           <div className="range-dropdown-wrap">
             <button type="button" className="range-dropdown-btn" onClick={() => setShowRangeMenu((v) => !v)}>
@@ -692,6 +713,10 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
         )}
       </div>
 
+      {listLoading ? (
+        <EpisodeListSkeleton />
+      ) : (
+        <>
       {episodes.length === 0 && <p className="empty">No episodes yet. Check back soon.</p>}
       {episodes.length > 0 && visibleEpisodes.length === 0 && <p className="empty">No episodes in this range.</p>}
       <div className="list">
@@ -841,6 +866,8 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
           );
         })}
       </div>
+        </>
+      )}
       </div>
 
       <aside className="playlist-sidebar">
@@ -851,7 +878,7 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
           )}
           <div className="playlist-sidebar-about-row">
             <span>Episodes</span>
-            <span>{episodes.length}</span>
+            {listLoading ? <div className="skel-line skel-shimmer" style={{ width: 24, height: 10, margin: 0 }} /> : <span>{episodes.length}</span>}
           </div>
           <div className="playlist-sidebar-about-row">
             <span>Status</span>
