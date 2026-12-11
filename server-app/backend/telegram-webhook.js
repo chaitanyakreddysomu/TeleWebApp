@@ -159,7 +159,7 @@ exports.handler = async (event) => {
       const chatId = message.chat.id;
       const text = (message.text || '').trim();
 
-      if (text === '/start') {
+      if (text === '/start' || text.startsWith('/start ')) {
         await saveMiniAppUser(message.from);
         await callBot('sendMessage', {
           chat_id: chatId,
@@ -355,7 +355,10 @@ exports.handler = async (event) => {
     }
 
     // Anyone else: just the /start -> save-as-remind-recipient + greeting flow.
-    if ((message.text || '').trim() === '/start') {
+    // Deep links (t.me/<bot>?start=<payload>) arrive as "/start <payload>",
+    // not a bare "/start" - match the prefix too, not just the exact command.
+    const startText = (message.text || '').trim();
+    if (startText === '/start' || startText.startsWith('/start ')) {
       await saveMiniAppUser(message.from);
       await callBot('sendMessage', {
         chat_id: message.chat.id,
