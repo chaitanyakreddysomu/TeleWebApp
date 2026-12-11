@@ -1,13 +1,6 @@
 import { useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, RotateCw } from 'lucide-react';
 
-function fmt(s) {
-  if (!isFinite(s) || s < 0) return '0:00';
-  const m = Math.floor(s / 60);
-  const sec = Math.floor(s % 60).toString().padStart(2, '0');
-  return `${m}:${sec}`;
-}
-
 function stripExtension(name) {
   if (!name) return '';
   return name.replace(/\.[^./\\]+$/, '');
@@ -72,7 +65,6 @@ export default function Player({ episode, playlist, playing, loading, progress, 
       <div className="player-body" onClick={onOpenFull}>
         <div className="player-title">{stripExtension(episode.file_name) || episode.title || 'Untitled'}</div>
         {playlist?.title && <div className="player-performer">{playlist.title}</div>}
-        <div className="player-elapsed">{fmt(progress)}</div>
       </div>
       <div className="player-controls">
         <button

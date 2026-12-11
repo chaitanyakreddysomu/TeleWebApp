@@ -1787,16 +1787,6 @@ button.secondary:disabled { opacity: 0.6; cursor: default; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.player-elapsed {
-  display: inline-block;
-  margin-top: 3px;
-  font-size: 0.68em;
-  font-weight: 700;
-  color: var(--primary);
-  background: var(--primary-soft);
-  padding: 1px 7px;
-  border-radius: 5px;
-}
 .player-controls { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .player-skip-btn {
   position: relative;
