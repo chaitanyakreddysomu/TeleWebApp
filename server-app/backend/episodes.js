@@ -32,7 +32,7 @@ exports.handler = async (event) => {
   // much larger than the compressed copy everyone actually streams.
   const selectFields = isAdmin
     ? 'id,title,performer,file_name,file_size,duration_seconds,created_at,r2_key,r2_file_size,r2_status,b2_key,b2_file_size,b2_status,view_count'
-    : 'id,title,performer,file_name,file_size,duration_seconds,created_at,r2_file_size,b2_file_size';
+    : 'id,title,performer,file_name,file_size,duration_seconds,created_at,r2_file_size,b2_file_size,view_count';
   const episodes = await sbFetch(
     `episodes?select=${selectFields}&playlist_id=eq.${encodeURIComponent(playlistId)}&order=created_at.asc`
   );

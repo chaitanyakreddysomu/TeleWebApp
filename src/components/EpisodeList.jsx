@@ -847,12 +847,8 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                           <span className="pill-meta-item"><HardDrive size={12} /> {fmtSize(displaySize)}</span>
                         </>
                       )}
-                      {isAdmin && (
-                        <>
-                          <span className="pill-meta-dot">●</span>
-                          <span className="pill-meta-item"><Eye size={12} /> {ep.view_count || 0}</span>
-                        </>
-                      )}
+                      <span className="pill-meta-dot">●</span>
+                      <span className="pill-meta-item"><Eye size={12} /> {ep.view_count || 0}</span>
                     </div>
                   )}
                   {isAdmin && (ep.b2_status === 'uploading' || ep.r2_status === 'uploading') && (
