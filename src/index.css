@@ -56,6 +56,46 @@ img {
   padding: 20px 16px 110px;
 }
 
+/* Desktop-browser-only name/avatar badge, top-right corner of the full page
+   (not inside #app's own narrow header) - hidden below the same breakpoint
+   that widens #app, so the Telegram app (always phone-width) never sees it
+   and keeps using the regular header's "Hi, <name>" line instead. */
+.desktop-user-badge {
+  display: none;
+  position: fixed;
+  top: 18px;
+  right: 24px;
+  z-index: 40;
+  align-items: center;
+  gap: 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow);
+  padding: 6px 14px 6px 6px;
+  cursor: pointer;
+}
+.desktop-user-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.desktop-user-avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.desktop-user-text { text-align: left; line-height: 1.25; }
+.desktop-user-name { font-size: 0.85em; font-weight: 700; color: var(--text); }
+.desktop-user-username { font-size: 0.78em; color: var(--muted); }
+@media (min-width: 860px) {
+  .desktop-user-badge { display: flex; }
+}
+
 header {
   display: flex;
   align-items: center;

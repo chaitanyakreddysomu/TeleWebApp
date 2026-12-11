@@ -25,6 +25,7 @@ exports.handler = async (event) => {
       first_name: telegramUser.first_name,
       last_name: telegramUser.last_name,
       username: telegramUser.username,
+      photo_url: telegramUser.photo_url,
     },
     process.env.TELEGRAM_BOT_TOKEN
   );

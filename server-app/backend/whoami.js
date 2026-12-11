@@ -48,6 +48,7 @@ exports.handler = async (event) => {
       firstName: user.first_name,
       lastName: user.last_name,
       username: user.username,
+      photoUrl: user.photo_url || null,
       isAdmin,
       premiumActive: isPremiumActive(premiumUntil),
       premiumUntil: premiumUntil ? premiumUntil.toISOString() : null,

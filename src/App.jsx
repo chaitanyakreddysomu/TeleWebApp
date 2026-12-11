@@ -668,7 +668,25 @@ export default function App() {
   }
 
   return (
-    <div id="app">
+    <>
+      {me && (
+        // Desktop-only (see .desktop-user-badge's media query) - on a wide
+        // browser window the name/username sit in the corner of the full
+        // page itself, instead of squeezed inside the phone-width header
+        // that's still what the Telegram app (always phone-width) gets.
+        <button type="button" className="desktop-user-badge" onClick={() => setShowProfile(true)}>
+          {me.photoUrl ? (
+            <img src={me.photoUrl} alt="" className="desktop-user-avatar" />
+          ) : (
+            <div className="desktop-user-avatar desktop-user-avatar-fallback"><User size={16} /></div>
+          )}
+          <div className="desktop-user-text">
+            <div className="desktop-user-name">{me.firstName}{me.lastName ? ` ${me.lastName}` : ''}</div>
+            {me.username && <div className="desktop-user-username">@{me.username}</div>}
+          </div>
+        </button>
+      )}
+      <div id="app">
       {showHeader && (
         <header>
           <img src="/logo.jpg" alt="" className="logo" />
@@ -823,6 +841,7 @@ export default function App() {
         onOpenUpi={openUpi}
         onClose={() => setLockedEpisode(null)}
       />
-    </div>
+      </div>
+    </>
   );
 }
