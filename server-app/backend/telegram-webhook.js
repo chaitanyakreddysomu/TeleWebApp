@@ -6,12 +6,14 @@ const { saveMiniAppUser } = require('./_lib/mini-users');
 const { runBroadcast } = require('./remind-broadcast-background');
 const { keepAlive } = require('../server/keep-alive');
 
-// Shown on /start (and as the chat's persistent menu button) so opening the
-// app is a single tap instead of typing anything - set once, e.g.
-// https://your-app.netlify.app.
+// Shown on /start so opening the app is a single tap instead of typing
+// anything. This is the bot's Mini App *direct link* from BotFather
+// (t.me/<bot>/<shortname>, e.g. https://t.me/allpocketfmseriestelugubot/telugupodcast),
+// not the raw Netlify URL - a plain `url` button (not `web_app`) is what
+// makes Telegram open it as the Mini App instead of as a browser page.
 const MINI_APP_URL = process.env.MINI_APP_URL;
 const openAppButton = MINI_APP_URL
-  ? [[{ text: '🎧 Open app - browse series', web_app: { url: MINI_APP_URL } }]]
+  ? [[{ text: '🎧 Open app - browse series', url: MINI_APP_URL }]]
   : [];
 
 const BOT_API = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;

@@ -37,7 +37,7 @@ Copy `server-app/.env.example` → set real values on **both** Netlify (frontend
 - `TELEGRAM_BOT_TOKEN`
 - `TELEGRAM_CHANNEL_ID`
 - `ADMIN_TELEGRAM_ID` — your own Telegram numeric user ID (message `@userinfobot` to get it)
-- `MINI_APP_URL` — your deployed Netlify URL (step 6), so `/start` can show an "Open app" button
+- `MINI_APP_URL` — the bot's Mini App direct link from BotFather, `t.me/<bot>/<shortname>` (not the raw Netlify URL), so `/start` can show an "Open app" button
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
 
