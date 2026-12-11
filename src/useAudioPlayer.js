@@ -27,10 +27,27 @@ export function useAudioPlayer(src, { autoPlay = true, onError } = {}) {
       return audio.buffered.end(audio.buffered.length - 1) / audio.duration;
     }
 
+    // A play() rejection (most commonly a strict in-app browser - Telegram's
+    // own included - refusing autoplay that isn't tied closely enough to a
+    // user gesture) used to be swallowed silently here, leaving the UI
+    // stuck on "loading" forever with no way out. One retry shortly after
+    // covers a transient rejection; if it still fails, surface it as a real
+    // error instead of hanging.
+    function attemptPlay() {
+      audio.play().catch(() => {
+        setTimeout(() => {
+          audio.play().catch(() => {
+            setLoading(false);
+            onError?.();
+          });
+        }, 300);
+      });
+    }
+
     function tryStart() {
       if (started || bufferedRatio() < 0.2) return;
       started = true;
-      audio.play().catch(() => {});
+      attemptPlay();
     }
 
     audio.addEventListener('progress', tryStart);
@@ -41,7 +58,7 @@ export function useAudioPlayer(src, { autoPlay = true, onError } = {}) {
     const fallback = setTimeout(() => {
       if (!started) {
         started = true;
-        audio.play().catch(() => {});
+        attemptPlay();
       }
     }, 4000);
 

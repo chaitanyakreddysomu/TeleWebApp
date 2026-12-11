@@ -196,7 +196,23 @@ export default function App() {
     return () => clearInterval(id);
   }, [activePlaylist, episodes]);
 
+  // Telegram's own in-app browser enforces autoplay rules more strictly than
+  // a regular mobile/desktop browser: audio.play() is only allowed when it's
+  // a direct result of a user gesture, and the real play() call here happens
+  // much later - after the progressive fetch has buffered ~20% of the file,
+  // several async steps removed from this click. Calling play() once, right
+  // here, synchronously inside the tap that picked this episode "arms" the
+  // <audio> element for the rest of the session, so that later, actually-
+  // deferred play() call (in useAudioPlayer, once there's enough buffered)
+  // is still treated as gesture-approved instead of silently rejected -
+  // which is what was leaving playback stuck on "loading" forever in-app
+  // while the same code worked fine on the web, where autoplay is laxer.
+  function unlockAudioForGesture() {
+    player.audioRef.current?.play().catch(() => {});
+  }
+
   function playEpisode(ep) {
+    unlockAudioForGesture();
     setActiveEpisode(ep);
     setPlayingPlaylist(activePlaylist);
     setPlayingEpisodes(episodes);
@@ -207,6 +223,7 @@ export default function App() {
       setLockedEpisode(ep);
       return;
     }
+    unlockAudioForGesture();
     setActiveEpisode(ep);
   }
 
@@ -220,6 +237,7 @@ export default function App() {
       setLockedEpisode(next);
       return;
     }
+    unlockAudioForGesture();
     setActiveEpisode(next);
   }
 
