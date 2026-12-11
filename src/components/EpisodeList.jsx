@@ -600,19 +600,26 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
       )}
 
       <div className="playlist-hero">
-        {listLoading ? (
-          <div className="playlist-hero-cover skel-shimmer" />
-        ) : (
-          playlist.imageUrl && (
-            <img
-              className="playlist-hero-cover"
-              src={playlist.imageUrl}
-              alt=""
-              draggable={false}
-              onContextMenu={(e) => e.preventDefault()}
-            />
-          )
-        )}
+        <div className="playlist-hero-cover-wrap">
+          {listLoading ? (
+            <div className="playlist-hero-cover skel-shimmer" />
+          ) : (
+            playlist.imageUrl && (
+              <img
+                className="playlist-hero-cover"
+                src={playlist.imageUrl}
+                alt=""
+                draggable={false}
+                onContextMenu={(e) => e.preventDefault()}
+              />
+            )
+          )}
+          {isAdmin && !listLoading && (
+            <div className="playlist-hero-views-badge">
+              <Eye size={12} /> {fmtViews(episodes.reduce((sum, ep) => sum + (ep.view_count || 0), 0))}
+            </div>
+          )}
+        </div>
         <div className="playlist-hero-content">
           {listLoading ? (
             <div className="playlist-hero-tag skel-shimmer" style={{ width: 70, height: 22 }} />
