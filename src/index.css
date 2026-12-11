@@ -1514,7 +1514,7 @@ h2.playlist-hero-title {
   font-size: 0.78em;
   color: var(--muted);
   font-weight: 500;
-  margin-top: 1px;
+  margin-top: 6px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1526,7 +1526,7 @@ h2.playlist-hero-title {
   font-size: 0.78em;
   color: var(--muted);
   font-weight: 500;
-  margin-top: 1px;
+  margin-top: 6px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
