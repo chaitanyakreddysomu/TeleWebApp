@@ -55,15 +55,37 @@ export default function App() {
     return items;
   }
 
+  const EPISODE_PAGE_SIZE = 100;
+
   async function openPlaylist(playlist) {
     setActivePlaylist(playlist);
     setEpisodes([]);
     setEpisodesLoading(true);
     try {
-      const { items } = await api(`/api/episodes?playlistId=${encodeURIComponent(playlist.id)}`);
+      // First page only, so a big series (hundreds/thousands of episodes)
+      // shows its first 100 rows right away instead of waiting on the whole
+      // list's JSON to arrive. The rest loads in the background below and
+      // gets appended once it's in - by then the user's already looking at
+      // episode 1.
+      const { items, total } = await api(
+        `/api/episodes?playlistId=${encodeURIComponent(playlist.id)}&limit=${EPISODE_PAGE_SIZE}&offset=0`
+      );
       setEpisodes(items);
-    } finally {
       setEpisodesLoading(false);
+
+      if (total > items.length) {
+        api(`/api/episodes?playlistId=${encodeURIComponent(playlist.id)}&offset=${items.length}`)
+          .then(({ items: rest }) => {
+            setEpisodes((prev) => [...prev, ...rest]);
+          })
+          .catch(() => {
+            // Non-fatal: the first page is already showing. A manual
+            // refresh (reopening the series) retries the full list.
+          });
+      }
+    } catch (err) {
+      setEpisodesLoading(false);
+      throw err;
     }
   }
 

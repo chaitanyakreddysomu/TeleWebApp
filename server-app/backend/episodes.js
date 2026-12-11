@@ -72,10 +72,23 @@ exports.handler = async (event) => {
     locked: premiumOnly && !premiumActive,
   }));
 
+  // A big series (hundreds-to-thousands of episodes) sends a correspondingly
+  // big JSON payload, which is most of what makes opening it feel slow - the
+  // sort above still needs every row (the episode number lives inside the
+  // filename, not a column Postgres can sort/paginate on by itself), but the
+  // *response* can be cut down: the client asks for just the first page
+  // (limit/offset) to render immediately, then fetches the rest in the
+  // background. No limit param = the old unpaginated behavior, so nothing
+  // else calling this endpoint breaks.
+  const limit = event.queryStringParameters?.limit ? parseInt(event.queryStringParameters.limit, 10) : null;
+  const offset = parseInt(event.queryStringParameters?.offset, 10) || 0;
+  const page = limit != null ? annotated.slice(offset, offset + limit) : annotated;
+
   return {
     statusCode: 200,
     body: JSON.stringify({
-      items: annotated,
+      items: page,
+      total: annotated.length,
       access: {
         premiumOnly,
         premiumActive,
