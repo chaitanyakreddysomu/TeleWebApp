@@ -33,6 +33,13 @@ function fmtSize(bytes) {
   return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
 }
 
+function fmtViews(n) {
+  const count = n || 0;
+  if (count < 10000) return `${count}`;
+  if (count < 1000000) return `${(count / 1000).toFixed(count % 1000 === 0 ? 0 : 1)}k`;
+  return `${(count / 1000000).toFixed(count % 1000000 === 0 ? 0 : 1)}M`;
+}
+
 function stripExtension(name) {
   if (!name) return '';
   return name.replace(/\.[^./\\]+$/, '');
@@ -848,7 +855,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                         </>
                       )}
                       <span className="pill-meta-dot">●</span>
-                      <span className="pill-meta-item"><Eye size={12} /> {ep.view_count || 0}</span>
+                      <span className="pill-meta-item"><Eye size={12} /> {fmtViews(ep.view_count)}</span>
                     </div>
                   )}
                   {isAdmin && (ep.b2_status === 'uploading' || ep.r2_status === 'uploading') && (
