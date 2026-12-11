@@ -771,6 +771,7 @@ export default function App() {
               activeId={activeEpisode?.id}
               playing={player.playing}
               loading={player.loading}
+              progress={player.progress}
               downloadingId={downloadingId}
               loadTimes={loadTimes}
               fullyDownloadedTimes={fullyDownloadedTimes}

@@ -19,6 +19,13 @@ function fmtDuration(s) {
   return `${m}:${sec}`;
 }
 
+function fmtTime(s) {
+  if (!isFinite(s) || s < 0) return '0:00';
+  const m = Math.floor(s / 60);
+  const sec = Math.floor(s % 60).toString().padStart(2, '0');
+  return `${m}:${sec}`;
+}
+
 function fmtSize(bytes) {
   if (!bytes) return '';
   const mb = bytes / (1024 * 1024);
@@ -30,7 +37,7 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, downloadingId, onCancelDownload, loadTimes, fullyDownloadedTimes, liveElapsed, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, allPlaylists, onLockedTap }) {
+export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, progress, downloadingId, onCancelDownload, loadTimes, fullyDownloadedTimes, liveElapsed, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, allPlaylists, onLockedTap }) {
   // Which episodes are already fully downloaded on this device (Telegram-style:
   // a download arrow before that, a plain play icon once cached - no need to
   // re-fetch). Checked whenever the episode list changes.
@@ -787,7 +794,7 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                   )}
                   {isActive ? (
                     <div className="pill-performer pill-now-playing">
-                      {loading ? 'Loading…' : 'Now playing'}
+                      {loading ? 'Loading…' : `Now playing • ${fmtTime(progress)}`}
                     </div>
                   ) : (
                     <div className="pill-performer">
