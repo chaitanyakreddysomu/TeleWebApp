@@ -11,6 +11,13 @@
   --radius: 12px;
   --shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.06), 0 1px 2px -1px rgba(15, 23, 42, 0.06);
   --shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.07), 0 2px 4px -2px rgba(15, 23, 42, 0.06);
+  /* Telegram's own Mini App window is always phone-width, even on desktop -
+     only a real desktop browser tab is ever wide enough to hit this, so one
+     breakpoint is enough to tell the two apart without any JS detection. */
+  --app-max-width: 480px;
+}
+@media (min-width: 860px) {
+  :root { --app-max-width: 1100px; }
 }
 
 * { box-sizing: border-box; }
@@ -43,7 +50,7 @@ img {
 }
 
 #app {
-  max-width: 480px;
+  max-width: var(--app-max-width);
   margin: 0 auto;
   min-height: 100vh;
   padding: 20px 16px 110px;
@@ -413,6 +420,9 @@ h2.playlist-header-title {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 12px;
+}
+@media (min-width: 860px) {
+  .grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 }
 .tile {
   position: relative;
@@ -1420,7 +1430,7 @@ button.secondary:disabled { opacity: 0.6; cursor: default; }
   left: 0;
   right: 0;
   z-index: 60;
-  max-width: 480px;
+  max-width: var(--app-max-width);
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -1515,7 +1525,7 @@ input.seek::-moz-range-thumb {
   flex-direction: column;
   align-items: center;
   padding: 20px 24px 40px;
-  max-width: 480px;
+  max-width: var(--app-max-width);
   margin: 0 auto;
   overflow-y: auto;
   animation: nowPlayingSlideUp 0.28s ease-out;
