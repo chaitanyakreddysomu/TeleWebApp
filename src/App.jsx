@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { User } from 'lucide-react';
 import { api, streamUrl, isInTelegram, clearWebInitData, buildPlaylistShareLink, getStartParam } from './api.js';
 import { getCachedAudioUrl, saveAudioToCache } from './audioCache.js';
@@ -638,7 +638,14 @@ export default function App() {
   // fetches the rest as a single second request once playback actually
   // starts (see the effect below) - letting <audio> manage its own range
   // requests instead turned into several overlapping requests per play.
-  useEffect(() => {
+  // useLayoutEffect, not useEffect: this clears audioSrc to null (and pauses
+  // the stale <audio> element) the instant activeEpisode changes, BEFORE the
+  // browser paints that render. With a plain useEffect, the browser painted
+  // one frame first - activeId already pointing at the new episode (so its
+  // row shows isActive=true) while audioSrc/player state still reflected
+  // whatever the OLD episode was doing, which looked like "Now playing 0:00"
+  // flashing on the new row before it caught up to the real loading state.
+  useLayoutEffect(() => {
     let cancelled = false;
     if (objectUrlRef.current) {
       URL.revokeObjectURL(objectUrlRef.current);
