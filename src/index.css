@@ -543,18 +543,21 @@ h2.playlist-hero-title {
   .playlist-hero .playlist-meta-row { justify-content: flex-start; gap: 14px; }
   h2.playlist-hero-title { font-size: 2em; }
 
+  /* 75/25 split - the sidebar column also sets how tall that grid row is
+     allowed to be, so position: sticky has room to actually follow the
+     scroll instead of just sitting at the top of a short row. */
   .playlist-layout {
-    display: flex;
-    align-items: flex-start;
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(240px, 1fr);
+    align-items: start;
     gap: 28px;
   }
-  .playlist-main { flex: 1; min-width: 0; }
+  .playlist-main { min-width: 0; }
   .playlist-sidebar {
     display: block;
-    width: 260px;
-    flex-shrink: 0;
     position: sticky;
     top: 20px;
+    align-self: start;
   }
 }
 .playlist-sidebar { display: none; }
