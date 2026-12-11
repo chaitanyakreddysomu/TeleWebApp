@@ -464,6 +464,12 @@ h2.playlist-hero-title {
   }
 }
 
+/* Hidden by default (mobile); the desktop media query below turns it back
+   on. This rule must come BEFORE that query in source order - same
+   specificity, so whichever rule is later in the file wins, and the sidebar
+   must lose this tie-break on mobile but win it on desktop. */
+.playlist-sidebar { display: none; }
+
 /* Desktop: hero goes horizontal (poster left, content right), and the
    episode list gets a sticky info sidebar next to it - same two pieces as
    the phone layout, just laid out the way the extra width allows. */
@@ -496,7 +502,6 @@ h2.playlist-hero-title {
     align-self: start;
   }
 }
-.playlist-sidebar { display: none; }
 /* Just an About box - the full-width hero above already has the cover,
    title and Play/Add buttons, so the sidebar doesn't repeat them. */
 .playlist-sidebar-card {
