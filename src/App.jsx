@@ -496,22 +496,24 @@ export default function App() {
 
       try {
         const saved = JSON.parse(localStorage.getItem(PLAYBACK_STORAGE_KEY) || 'null');
-        if (saved?.playlistId && saved?.episodeId) {
-          const [{ items: pls }, { items: eps }] = await Promise.all([
-            api('/api/playlists'),
-            api(`/api/episodes?playlistId=${encodeURIComponent(saved.playlistId)}`),
-          ]);
-          const pl = pls.find((p) => p.id === saved.playlistId);
-          const ep = eps.find((e) => e.id === saved.episodeId);
-          if (pl && ep) {
+        if (saved?.episodeId) {
+          // Just the one episode (+ its playlist's basics) - resuming the
+          // floating player doesn't need that series' whole episode list,
+          // which used to be fetched in full here just to find this single
+          // row. The full list (needed for next/prev) loads separately,
+          // in the background, once the player's already showing.
+          const { episode: ep, playlist: pl } = await api(`/api/episode?episodeId=${encodeURIComponent(saved.episodeId)}`);
+          if (ep && pl) {
             setPlayingPlaylist(pl);
-            setPlayingEpisodes(eps);
             setActiveEpisode(ep);
             setResumeInfo({ episodeId: ep.id, progress: saved.progress || 0 });
+            api(`/api/episodes?playlistId=${encodeURIComponent(pl.id)}`)
+              .then(({ items }) => setPlayingEpisodes(items))
+              .catch(() => {});
           }
         }
       } catch {
-        // ignore a missing/invalid saved session
+        // ignore a missing/invalid saved session, or one whose episode/playlist was since removed
       } finally {
         setHydrated(true);
       }
