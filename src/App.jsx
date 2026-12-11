@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { User } from 'lucide-react';
-import { api, streamUrl, isInTelegram, clearWebInitData } from './api.js';
+import { api, streamUrl, isInTelegram, clearWebInitData, buildPlaylistShareLink, getStartParam } from './api.js';
 import { getCachedAudioUrl, saveAudioToCache } from './audioCache.js';
 import { fetchPartial, fetchFull } from './progressiveAudio.js';
 import TelegramLogin from './components/TelegramLogin.jsx';
@@ -52,6 +52,7 @@ export default function App() {
   async function refreshPlaylists() {
     const { items } = await api('/api/playlists');
     setPlaylists(items);
+    return items;
   }
 
   async function openPlaylist(playlist) {
@@ -69,6 +70,34 @@ export default function App() {
   async function refreshCurrent() {
     await refreshPlaylists();
     if (activePlaylist) await openPlaylist(activePlaylist);
+  }
+
+  // Copies a t.me link that reopens this exact series directly (via
+  // Telegram's Mini App startapp deep link) instead of landing on the home
+  // grid - see getStartParam()'s use in the startup effect below.
+  async function shareLink(playlist) {
+    const link = buildPlaylistShareLink(playlist.id);
+    try {
+      await navigator.clipboard.writeText(link);
+      alert('Link copied! Anyone who opens it goes straight to this series.');
+    } catch {
+      // Clipboard API can be unavailable/blocked (older in-app WebView,
+      // insecure context) - fall back to a legacy copy command.
+      const textarea = document.createElement('textarea');
+      textarea.value = link;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        alert('Link copied! Anyone who opens it goes straight to this series.');
+      } catch {
+        prompt('Copy this link:', link);
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
   }
 
   async function deleteEpisode(episodeId) {
@@ -423,10 +452,24 @@ export default function App() {
         }
         setAuthError(err.status === 401 ? 'Could not verify Telegram session.' : err.message);
       }
+      let loadedPlaylists = [];
       try {
-        await refreshPlaylists();
+        loadedPlaylists = await refreshPlaylists();
       } finally {
         setPlaylistsLoading(false);
+      }
+
+      // A series shared via the "Share link" admin action opens with
+      // ?startapp=pl_<id> - jump straight into that series instead of
+      // landing on the home grid, same as tapping it from there would.
+      const startedPlaylistId = getStartParam();
+      if (startedPlaylistId) {
+        const started = loadedPlaylists.find((p) => String(p.id) === startedPlaylistId);
+        if (started) {
+          await openPlaylist(started);
+          setHydrated(true);
+          return;
+        }
       }
 
       try {
@@ -792,6 +835,7 @@ export default function App() {
               onPushToB2={pushPlaylistToB2}
               allPlaylists={playlists}
               onLockedTap={handleLockedTap}
+              onShareLink={shareLink}
             />
           )
         ) : playlistsLoading ? (

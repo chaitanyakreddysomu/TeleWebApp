@@ -57,3 +57,27 @@ export async function api(path, options = {}) {
 export function streamUrl(episodeId, { direct } = {}) {
   return `/api/stream?episodeId=${encodeURIComponent(episodeId)}&auth=${encodeURIComponent(initData)}${direct ? '&direct=1' : ''}`;
 }
+
+// The Mini App's own t.me link (bot username + app short name, from BotFather)
+// - same bot the /start button already links to (see MINI_APP_URL in the
+// backend's telegram-webhook.js). Keep these two in sync if the bot/app is
+// ever renamed.
+const MINI_APP_LINK = 'https://t.me/allpocketfmseriestelugubot/telugupodcast';
+
+// A startapp payload reaches the opened Mini App as
+// Telegram.WebApp.initDataUnsafe.start_param (see getStartParam below).
+// Telegram only allows [A-Za-z0-9_-] in it, so a playlist id (plain integer
+// or UUID) is prefixed with "pl_" rather than passing a raw series name/title.
+export function buildPlaylistShareLink(playlistId) {
+  return `${MINI_APP_LINK}?startapp=pl_${playlistId}`;
+}
+
+// Reads the startapp payload that opened this session, if any - used once at
+// startup to jump straight into a shared series instead of showing the home
+// grid first.
+export function getStartParam() {
+  const raw = tg?.initDataUnsafe?.start_param;
+  if (!raw) return null;
+  const match = /^pl_(.+)$/.exec(raw);
+  return match ? match[1] : null;
+}

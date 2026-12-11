@@ -48,7 +48,7 @@ function fmtRelativeDate(iso) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 }
 
-export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, progress, downloadingId, onCancelDownload, loadTimes, fullyDownloadedTimes, liveElapsed, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, allPlaylists, onLockedTap }) {
+export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, progress, downloadingId, onCancelDownload, loadTimes, fullyDownloadedTimes, liveElapsed, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, allPlaylists, onLockedTap, onShareLink }) {
   // Which episodes are already fully downloaded on this device (Telegram-style:
   // a download arrow before that, a plain play icon once cached - no need to
   // re-fetch). Checked whenever the episode list changes.
@@ -256,6 +256,18 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                   >
                     Edit series
                   </button>
+                  {onShareLink && (
+                    <button
+                      type="button"
+                      className="dropdown-item"
+                      onClick={() => {
+                        setShowMenu(false);
+                        onShareLink(playlist);
+                      }}
+                    >
+                      Share link
+                    </button>
+                  )}
                   {missingNumbers.length > 0 && (
                     <button
                       type="button"
