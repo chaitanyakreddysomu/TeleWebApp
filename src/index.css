@@ -348,28 +348,41 @@ main { display: flex; flex-direction: column; gap: 22px; }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* Skeleton loading placeholders - a shimmering bar sweeps left to right
-   over a flat tone, instead of a spinner blocking the whole page while the
-   real grid/list is still loading. */
+/* Skeleton loading placeholders - each bone shape is a flat, light tone
+   with its own soft highlight band continuously sweeping across it (clipped
+   to the shape via overflow: hidden), rather than one big block fading
+   between two close colors - closer to the classic shimmer look than a
+   subtle background-position fade. */
 @keyframes skeleton-shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
 }
 .skel-tile,
-.skel-row,
 .pill-icon.skel-circle,
 .skel-line {
-  background: linear-gradient(90deg, var(--border) 25%, var(--card) 50%, var(--border) 75%) !important;
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+  position: relative;
+  overflow: hidden;
+  background: #eef1f6 !important;
   border: none !important;
   box-shadow: none !important;
+}
+.skel-tile::after,
+.pill-icon.skel-circle::after,
+.skel-line::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
 .skel-tile { cursor: default; }
 .skel-row { cursor: default; }
 /* pill-icon already sets this shape's width/height/border-radius (and, on
    mobile, which side of the row it sits on) - skel-circle only needs to
-   override its color with the shimmer above. */
+   override its color with the shimmer above. The row itself (.card) keeps
+   its normal card background/border - only the bone shapes inside shimmer,
+   not the whole row as one block. */
 .skel-line {
   height: 12px;
   border-radius: 6px;
