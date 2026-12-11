@@ -37,6 +37,17 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
+function fmtRelativeDate(iso) {
+  if (!iso) return '';
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const day = Math.floor(diffMs / 86400000);
+  if (day <= 0) return 'Today';
+  if (day === 1) return 'Yesterday';
+  if (day < 7) return `${day} days ago`;
+  if (day < 30) return `${Math.floor(day / 7)}w ago`;
+  return new Date(iso).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+}
+
 export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBack, activeId, playing, loading, progress, downloadingId, onCancelDownload, loadTimes, fullyDownloadedTimes, liveElapsed, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, allPlaylists, onLockedTap }) {
   // Which episodes are already fully downloaded on this device (Telegram-style:
   // a download arrow before that, a plain play icon once cached - no need to
@@ -828,12 +839,18 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
           )}
           <div className="playlist-sidebar-about-row">
             <span>Episodes</span>
-            <span>{episodes.length}{playlist.status !== 'completed' ? ' · Ongoing' : ''}</span>
+            <span>{episodes.length}</span>
           </div>
           <div className="playlist-sidebar-about-row">
             <span>Status</span>
             <span>{playlist.status === 'completed' ? 'Completed' : 'Ongoing'}</span>
           </div>
+          {playlist.latestEpisodeAt && (
+            <div className="playlist-sidebar-about-row">
+              <span>Last updated</span>
+              <span>{fmtRelativeDate(playlist.latestEpisodeAt)}</span>
+            </div>
+          )}
         </div>
       </aside>
       </div>
