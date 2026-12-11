@@ -12,7 +12,7 @@ import AdminUpload from './components/AdminUpload.jsx';
 import PlaylistEdit from './components/PlaylistEdit.jsx';
 import Player from './components/Player.jsx';
 import NowPlaying from './components/NowPlaying.jsx';
-import Loader from './components/Loader.jsx';
+import { PlaylistGridSkeleton, EpisodeListSkeleton } from './components/Skeleton.jsx';
 import Profile from './components/Profile.jsx';
 import Paywall from './components/Paywall.jsx';
 import UpiPay from './components/UpiPay.jsx';
@@ -842,7 +842,7 @@ export default function App() {
           />
         ) : activePlaylist ? (
           episodesLoading ? (
-            <Loader />
+            <EpisodeListSkeleton />
           ) : (
             <EpisodeList
               playlist={activePlaylist}
@@ -874,7 +874,7 @@ export default function App() {
             />
           )
         ) : playlistsLoading ? (
-          <Loader />
+          <PlaylistGridSkeleton />
         ) : (
           <PlaylistGrid
             playlists={playlists}
