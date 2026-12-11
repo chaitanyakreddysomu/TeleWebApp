@@ -521,44 +521,31 @@ h2.playlist-hero-title {
   }
 }
 .playlist-sidebar { display: none; }
+/* Just an About box - the full-width hero above already has the cover,
+   title and Play/Add buttons, so the sidebar doesn't repeat them. */
 .playlist-sidebar-card {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   padding: 18px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 10px;
 }
-.playlist-sidebar-cover {
-  width: 100%;
-  aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: var(--radius);
-}
-.playlist-sidebar-title { font-size: 1.05em; font-weight: 700; color: var(--text); }
-.playlist-sidebar-play-btn { width: 100%; justify-content: center; }
-.playlist-sidebar-about { width: 100%; margin-top: 6px; text-align: left; }
 .playlist-sidebar-about-title {
-  font-size: 0.78em;
-  text-transform: uppercase;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  margin-bottom: 8px;
+  font-size: 1.1em;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 10px;
 }
 .playlist-sidebar-about-row {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   font-size: 0.85em;
-  padding: 7px 0;
+  padding: 10px 0;
   border-top: 1px solid var(--border);
   color: var(--text);
 }
+.playlist-sidebar-about-row:first-of-type { border-top: none; }
 .playlist-sidebar-about-row span:first-child { color: var(--muted); }
 
 .list {

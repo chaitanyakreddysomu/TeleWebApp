@@ -827,26 +827,17 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
 
       <aside className="playlist-sidebar">
         <div className="playlist-sidebar-card">
-          {playlist.imageUrl && <img className="playlist-sidebar-cover" src={playlist.imageUrl} alt="" />}
-          <div className="playlist-sidebar-title">{playlist.title}</div>
-          {episodes.length > 0 && (
-            <button type="button" className="playlist-hero-play-btn playlist-sidebar-play-btn" onClick={() => onPlay(episodes[0])}>
-              <Play size={16} fill="currentColor" /> Play Ep-1
-            </button>
+          <div className="playlist-sidebar-about-title">About</div>
+          {playlist.genre && (
+            <div className="playlist-sidebar-about-row"><span>Genre</span><span>{playlist.genre}</span></div>
           )}
-          <div className="playlist-sidebar-about">
-            <div className="playlist-sidebar-about-title">About</div>
-            {playlist.genre && (
-              <div className="playlist-sidebar-about-row"><span>Genre</span><span>{playlist.genre}</span></div>
-            )}
-            <div className="playlist-sidebar-about-row">
-              <span>Episodes</span>
-              <span>{episodes.length}{playlist.status !== 'completed' ? ' · Ongoing' : ''}</span>
-            </div>
-            <div className="playlist-sidebar-about-row">
-              <span>Status</span>
-              <span>{playlist.status === 'completed' ? 'Completed' : 'Ongoing'}</span>
-            </div>
+          <div className="playlist-sidebar-about-row">
+            <span>Episodes</span>
+            <span>{episodes.length}{playlist.status !== 'completed' ? ' · Ongoing' : ''}</span>
+          </div>
+          <div className="playlist-sidebar-about-row">
+            <span>Status</span>
+            <span>{playlist.status === 'completed' ? 'Completed' : 'Ongoing'}</span>
           </div>
         </div>
       </aside>
