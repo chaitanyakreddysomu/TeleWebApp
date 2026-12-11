@@ -274,12 +274,19 @@ export default function App() {
   function unlockAudioForGesture() {
     const audio = player.audioRef.current;
     if (!audio) return;
-    // Pause again right after it actually starts - this still "arms" the
-    // element for the deferred play() call later (useAudioPlayer, once the
-    // new episode's src is set and buffered), but stops the OLD episode
-    // (still loaded here - the new src hasn't been set yet) from audibly
-    // resuming while the new one loads.
-    audio.play().then(() => audio.pause()).catch(() => {});
+    // Remember which src this "arming" play() started on - setActiveEpisode
+    // (called right after this, by the caller) swaps the <audio> element's
+    // src synchronously via the effect in the audioSrc-loading effect below,
+    // so by the time this play() promise actually resolves, the element may
+    // already be on to the NEXT episode's src and legitimately playing it.
+    // Pausing unconditionally here raced with that and intermittently
+    // paused the NEW track instead of the stale old one - looked like
+    // "switches, then immediately pauses itself". Only pause if the src is
+    // still the one this call armed.
+    const srcAtCall = audio.currentSrc;
+    audio.play().then(() => {
+      if (audio.currentSrc === srcAtCall) audio.pause();
+    }).catch(() => {});
   }
 
   function playEpisode(ep) {
