@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Pause, Play, RotateCcw, RotateCw } from 'lucide-react';
 
 function fmt(s) {
   if (!isFinite(s) || s < 0) return '0:00';
@@ -13,14 +14,14 @@ function stripExtension(name) {
 }
 
 const DISMISS_THRESHOLD = 70;
+const SKIP_SECONDS = 10;
 
-export default function Player({ episode, playing, loading, progress, duration, toggle, seek, onOpenFull, onDismiss }) {
+export default function Player({ episode, playlist, playing, loading, progress, duration, toggle, seek, onOpenFull, onDismiss }) {
   const dragStartY = useRef(null);
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
 
   if (!episode) return null;
-  const pct = duration ? (progress / duration) * 100 : 0;
 
   function onTouchStart(e) {
     dragStartY.current = e.touches[0].clientY;
@@ -42,6 +43,10 @@ export default function Player({ episode, playing, loading, progress, duration, 
     dragStartY.current = null;
   }
 
+  function skip(delta) {
+    seek(Math.max(0, Math.min(duration || 0, progress + delta)));
+  }
+
   return (
     <div
       className="player-bar"
@@ -54,35 +59,47 @@ export default function Player({ episode, playing, loading, progress, duration, 
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
     >
-      <button className="play-btn" onClick={(e) => { e.stopPropagation(); toggle(); }} aria-label={playing ? 'Pause' : 'Play'}>
-        {loading ? (
-          <span className="dots-loading dots-loading-light"><span /><span /><span /></span>
-        ) : playing ? (
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+      <div className="player-art" onClick={onOpenFull}>
+        {playlist?.imageUrl ? (
+          <img src={playlist.imageUrl} alt="" draggable={false} onContextMenu={(e) => e.preventDefault()} />
         ) : (
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M7 5v14l12-7z" /></svg>
+          <div className="player-art-fallback">🎧</div>
         )}
-      </button>
+      </div>
       <div className="player-body" onClick={onOpenFull}>
         <div className="player-title">{stripExtension(episode.file_name) || episode.title || 'Untitled'}</div>
-        <div className="player-seek-row">
-          <span className="player-time">{fmt(progress)}</span>
-          <input
-            className="seek"
-            type="range"
-            min={0}
-            max={duration || 0}
-            value={progress}
-            onClick={(e) => e.stopPropagation()}
-            onChange={(e) => seek(Number(e.target.value))}
-            style={{ '--pct': `${pct}%` }}
-          />
-          <span className="player-time">{fmt(duration)}</span>
-        </div>
+        {episode.performer && <div className="player-performer">{episode.performer}</div>}
+        <div className="player-elapsed">{fmt(progress)}</div>
       </div>
-      <button className="player-close-btn" onClick={(e) => { e.stopPropagation(); onDismiss(); }} aria-label="Close player">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-      </button>
+      <div className="player-controls">
+        <button
+          type="button"
+          className="player-skip-btn"
+          onClick={(e) => { e.stopPropagation(); skip(-SKIP_SECONDS); }}
+          aria-label={`Back ${SKIP_SECONDS} seconds`}
+        >
+          <RotateCcw size={16} />
+          <span className="player-skip-label">{SKIP_SECONDS}</span>
+        </button>
+        <button className="play-btn" onClick={(e) => { e.stopPropagation(); toggle(); }} aria-label={playing ? 'Pause' : 'Play'}>
+          {loading ? (
+            <span className="dots-loading dots-loading-light"><span /><span /><span /></span>
+          ) : playing ? (
+            <Pause size={20} fill="currentColor" />
+          ) : (
+            <Play size={20} fill="currentColor" />
+          )}
+        </button>
+        <button
+          type="button"
+          className="player-skip-btn"
+          onClick={(e) => { e.stopPropagation(); skip(SKIP_SECONDS); }}
+          aria-label={`Forward ${SKIP_SECONDS} seconds`}
+        >
+          <RotateCw size={16} />
+          <span className="player-skip-label">{SKIP_SECONDS}</span>
+        </button>
+      </div>
     </div>
   );
 }

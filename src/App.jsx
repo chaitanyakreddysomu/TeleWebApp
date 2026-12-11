@@ -793,6 +793,7 @@ export default function App() {
       {!showNowPlaying && (
         <Player
           episode={activeEpisode}
+          playlist={playingPlaylist}
           playing={player.playing}
           loading={player.loading}
           progress={player.progress}
