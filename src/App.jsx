@@ -17,6 +17,7 @@ import Profile from './components/Profile.jsx';
 import Paywall from './components/Paywall.jsx';
 import UpiPay from './components/UpiPay.jsx';
 import AdminPremiumUsers from './components/AdminPremiumUsers.jsx';
+import AdminAllUsers from './components/AdminAllUsers.jsx';
 import AdminUsage from './components/AdminUsage.jsx';
 
 const ADSGRAM_BLOCK_ID = '64473'; // Adsgram "episode-unlock" reward block
@@ -42,6 +43,7 @@ export default function App() {
   const [showAdmin, setShowAdmin] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
   const [showPremiumUsers, setShowPremiumUsers] = useState(false);
+  const [showAllUsers, setShowAllUsers] = useState(false);
   const [showUsage, setShowUsage] = useState(false);
   const [editingPlaylist, setEditingPlaylist] = useState(null);
   const [showAppSettings, setShowAppSettings] = useState(false);
@@ -551,7 +553,7 @@ export default function App() {
     })();
   }, []);
 
-  const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile && !showUpi && !showPremiumUsers && !showUsage;
+  const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile && !showUpi && !showPremiumUsers && !showAllUsers && !showUsage;
   const [audioSrc, setAudioSrc] = useState(null);
   const objectUrlRef = useRef(null);
   // Episode currently mid-download (tapped but not yet fully cached) - drives
@@ -839,6 +841,8 @@ export default function App() {
           />
         ) : showPremiumUsers ? (
           <AdminPremiumUsers onBack={() => setShowPremiumUsers(false)} />
+        ) : showAllUsers ? (
+          <AdminAllUsers onBack={() => setShowAllUsers(false)} />
         ) : showUsage ? (
           <AdminUsage onBack={() => setShowUsage(false)} />
         ) : showProfile ? (
@@ -853,6 +857,10 @@ export default function App() {
             onOpenPremiumUsers={() => {
               setShowProfile(false);
               setShowPremiumUsers(true);
+            }}
+            onOpenAllUsers={() => {
+              setShowProfile(false);
+              setShowAllUsers(true);
             }}
             onOpenUsage={() => {
               setShowProfile(false);

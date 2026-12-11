@@ -1,6 +1,6 @@
-import { ArrowLeft, Plus, Crown, QrCode, Users, Coins, PlayCircle, Gauge } from 'lucide-react';
+import { ArrowLeft, Plus, Crown, QrCode, Users, List, Coins, PlayCircle, Gauge } from 'lucide-react';
 
-export default function Profile({ me, onBack, onOpenAdmin, onOpenUpi, onOpenPremiumUsers, onOpenUsage, onWatchAd }) {
+export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, onOpenAllUsers, onOpenUpi, onOpenUsage, onWatchAd }) {
   const fullName = [me?.firstName, me?.lastName].filter(Boolean).join(' ') || 'Guest';
   const initial = (me?.firstName || '?').charAt(0).toUpperCase();
   const daysLeft = me?.premiumUntil
@@ -27,6 +27,9 @@ export default function Profile({ me, onBack, onOpenAdmin, onOpenUpi, onOpenPrem
           </button>
           <button type="button" className="profile-admin-action" onClick={onOpenPremiumUsers}>
             <Users size={18} /> Premium users
+          </button>
+          <button type="button" className="profile-admin-action" onClick={onOpenAllUsers}>
+            <List size={18} /> All users
           </button>
           <button type="button" className="profile-admin-action" onClick={onOpenUsage}>
             <Gauge size={18} /> Storage & bandwidth
