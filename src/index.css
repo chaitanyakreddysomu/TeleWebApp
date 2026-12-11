@@ -457,9 +457,10 @@ h2.playlist-hero-title {
 .playlist-hero .playlist-meta-row { justify-content: center; }
 .playlist-header-count { font-size: 0.78em; font-weight: 600; color: var(--muted); }
 /* Mobile: drop the episode count - the sidebar (desktop only) already
-   shows it in its About box. */
+   shows it in its About box - and the description, to keep the hero short. */
 @media (max-width: 859.98px) {
-  .playlist-header-count {
+  .playlist-header-count,
+  .playlist-hero-desc {
     display: none;
   }
 }
