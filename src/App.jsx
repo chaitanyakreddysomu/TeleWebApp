@@ -285,11 +285,24 @@ export default function App() {
     setActiveEpisode(ep);
   }
 
-  function playAtOffset(offset) {
-    if (!activeEpisode || playingEpisodes.length === 0) return;
-    const idx = playingEpisodes.findIndex((e) => e.id === activeEpisode.id);
+  async function playAtOffset(offset) {
+    if (!activeEpisode) return;
+    // A resumed session (home screen, nothing opened yet) starts with an
+    // empty playingEpisodes - only fetched now, on an actual tap, instead of
+    // unconditionally in the background the moment the player resumes.
+    let list = playingEpisodes;
+    if (list.length === 0 && playingPlaylist) {
+      try {
+        const { items } = await api(`/api/episodes?playlistId=${encodeURIComponent(playingPlaylist.id)}`);
+        list = items;
+        setPlayingEpisodes(items);
+      } catch {
+        return;
+      }
+    }
+    const idx = list.findIndex((e) => e.id === activeEpisode.id);
     if (idx === -1) return;
-    const next = playingEpisodes[idx + offset];
+    const next = list[idx + offset];
     if (!next) return;
     if (next.locked) {
       setLockedEpisode(next);
@@ -498,18 +511,16 @@ export default function App() {
         const saved = JSON.parse(localStorage.getItem(PLAYBACK_STORAGE_KEY) || 'null');
         if (saved?.episodeId) {
           // Just the one episode (+ its playlist's basics) - resuming the
-          // floating player doesn't need that series' whole episode list,
-          // which used to be fetched in full here just to find this single
-          // row. The full list (needed for next/prev) loads separately,
-          // in the background, once the player's already showing.
+          // floating player on the home screen doesn't need that series'
+          // whole episode list, which used to be fetched in full here just
+          // to find this single row. playingEpisodes stays empty until the
+          // user actually taps next/prev or opens the series (see
+          // playAtOffset below), instead of fetching it unconditionally.
           const { episode: ep, playlist: pl } = await api(`/api/episode?episodeId=${encodeURIComponent(saved.episodeId)}`);
           if (ep && pl) {
             setPlayingPlaylist(pl);
             setActiveEpisode(ep);
             setResumeInfo({ episodeId: ep.id, progress: saved.progress || 0 });
-            api(`/api/episodes?playlistId=${encodeURIComponent(pl.id)}`)
-              .then(({ items }) => setPlayingEpisodes(items))
-              .catch(() => {});
           }
         }
       } catch {
