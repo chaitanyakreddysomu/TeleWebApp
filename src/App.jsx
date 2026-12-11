@@ -208,7 +208,14 @@ export default function App() {
   // which is what was leaving playback stuck on "loading" forever in-app
   // while the same code worked fine on the web, where autoplay is laxer.
   function unlockAudioForGesture() {
-    player.audioRef.current?.play().catch(() => {});
+    const audio = player.audioRef.current;
+    if (!audio) return;
+    // Pause again right after it actually starts - this still "arms" the
+    // element for the deferred play() call later (useAudioPlayer, once the
+    // new episode's src is set and buffered), but stops the OLD episode
+    // (still loaded here - the new src hasn't been set yet) from audibly
+    // resuming while the new one loads.
+    audio.play().then(() => audio.pause()).catch(() => {});
   }
 
   function playEpisode(ep) {
@@ -530,8 +537,14 @@ export default function App() {
     }
     setDownloadingId(null);
     nativeFallbackRef.current = null;
+    // Stop whatever was audibly playing immediately. Without this, switching
+    // to a new episode left the <audio> element's src pointing at the OLD
+    // episode (already loaded/cached, so play() on it works instantly) for
+    // however long the new episode's first chunk took to fetch below - the
+    // previous track kept playing the whole time instead of waiting.
+    player.audioRef.current?.pause();
+    setAudioSrc(null);
     if (!activeEpisode) {
-      setAudioSrc(null);
       return;
     }
     const networkUrl = streamUrl(activeEpisode.id);
@@ -601,7 +614,13 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeEpisode?.id]);
 
-  const player = useAudioPlayer(audioSrc, { autoPlay: !resuming, onError: handlePlaybackError });
+  const player = useAudioPlayer(audioSrc, {
+    autoPlay: !resuming,
+    onError: handlePlaybackError,
+    // Auto-advance to the next episode in the current queue once this one
+    // finishes, instead of just sitting paused on the last frame.
+    onEnded: () => playAtOffset(1),
+  });
 
   // Freezes the admin-only load timer the first time playback actually
   // starts for whichever episode's download it was timing.
