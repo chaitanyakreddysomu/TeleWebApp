@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download, Play, ChevronDown } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download, Play, ChevronDown, Clock, HardDrive, Eye } from 'lucide-react';
 import { isCached } from '../audioCache.js';
 import { EpisodeListSkeleton } from './Skeleton.jsx';
 
@@ -731,9 +731,6 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
           // Size is an admin/debug detail (which storage tier it landed on,
           // roughly how big the upload was) - regular users just get the
           // duration, already in the same spot it always was.
-          const meta = isAdmin
-            ? [fmtDuration(ep.duration_seconds), fmtSize(displaySize), `${ep.view_count || 0} views`].filter(Boolean).join(' · ')
-            : fmtDuration(ep.duration_seconds);
           const storageClass = ep.b2_key ? ' card-on-b2' : ep.r2_key ? ' card-on-r2' : '';
           const isSelected = selectedIds.has(ep.id);
           return (
@@ -839,10 +836,23 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                     <div className="pill-performer pill-now-playing">
                       {loading ? 'Loading…' : `Now playing • ${fmtTime(progress)}`}
                     </div>
+                  ) : ep.locked ? (
+                    <div className="pill-performer">Locked</div>
                   ) : (
-                    <div className="pill-performer">
-                      {ep.locked ? 'Locked' : (ep.performer || 'Unknown Artist')}
-                      {meta && !ep.locked && <span className="pill-performer-meta"> • {meta}</span>}
+                    <div className="pill-meta-row">
+                      <span className="pill-meta-item"><Clock size={12} /> {fmtDuration(ep.duration_seconds) || '—'}</span>
+                      {displaySize && (
+                        <>
+                          <span className="pill-meta-dot">●</span>
+                          <span className="pill-meta-item"><HardDrive size={12} /> {fmtSize(displaySize)}</span>
+                        </>
+                      )}
+                      {isAdmin && (
+                        <>
+                          <span className="pill-meta-dot">●</span>
+                          <span className="pill-meta-item"><Eye size={12} /> {ep.view_count || 0}</span>
+                        </>
+                      )}
                     </div>
                   )}
                   {isAdmin && (ep.b2_status === 'uploading' || ep.r2_status === 'uploading') && (

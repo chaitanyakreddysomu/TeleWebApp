@@ -1519,6 +1519,31 @@ h2.playlist-hero-title {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.pill-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78em;
+  color: var(--muted);
+  font-weight: 500;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pill-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.pill-meta-item svg {
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+.pill-meta-dot {
+  font-size: 0.6em;
+  opacity: 0.6;
+}
 .pill-r2-status {
   font-size: 0.74em;
   color: var(--primary);
