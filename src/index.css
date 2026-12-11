@@ -456,33 +456,9 @@ h2.playlist-hero-title {
 }
 .playlist-hero .playlist-meta-row { justify-content: center; }
 .playlist-header-count { font-size: 0.78em; font-weight: 600; color: var(--muted); }
-.playlist-hero-breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.75em;
-  color: var(--muted);
-}
-.playlist-hero-breadcrumb button {
-  background: none;
-  border: none;
-  padding: 0;
-  color: var(--muted);
-  cursor: pointer;
-  font-size: inherit;
-}
-.playlist-hero-breadcrumb span {
-  color: var(--text);
-  max-width: 160px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* Mobile: drop the breadcrumb and the episode count - the sidebar (desktop
-   only) already shows the count in its About box, and the breadcrumb only
-   earns its keep once there's a wide hero with room to spare. */
+/* Mobile: drop the episode count - the sidebar (desktop only) already
+   shows it in its About box. */
 @media (max-width: 859.98px) {
-  .playlist-hero-breadcrumb,
   .playlist-header-count {
     display: none;
   }
@@ -494,7 +470,7 @@ h2.playlist-hero-title {
 @media (min-width: 860px) {
   .playlist-hero {
     flex-direction: row;
-    align-items: flex-end;
+    align-items: flex-start;
     gap: 32px;
   }
   .playlist-hero-cover { width: 220px; height: 220px; }

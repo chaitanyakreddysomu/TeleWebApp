@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download, Play, ChevronRight, ChevronDown } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download, Play, ChevronDown } from 'lucide-react';
 import { isCached } from '../audioCache.js';
 
 // Same leading-number extraction episodes.js uses to sort/rank episodes, so
@@ -625,11 +625,6 @@ export default function EpisodeList({ playlist, episodes, onPlay, onToggle, onBa
                 {episodes.length} episode{episodes.length === 1 ? '' : 's'}
               </div>
             )}
-          </div>
-          <div className="playlist-hero-breadcrumb">
-            <button type="button" onClick={onBack}>Home</button>
-            <ChevronRight size={13} />
-            <span>{playlist.title}</span>
           </div>
         </div>
       </div>
