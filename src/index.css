@@ -518,6 +518,15 @@ h2.playlist-hero-title {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Mobile: drop the breadcrumb and the episode count - the sidebar (desktop
+   only) already shows the count in its About box, and the breadcrumb only
+   earns its keep once there's a wide hero with room to spare. */
+@media (max-width: 859.98px) {
+  .playlist-hero-breadcrumb,
+  .playlist-header-count {
+    display: none;
+  }
+}
 
 /* Desktop: hero goes horizontal (poster left, content right), and the
    episode list gets a sticky info sidebar next to it - same two pieces as
@@ -1636,6 +1645,14 @@ button.secondary:disabled { opacity: 0.6; cursor: default; }
   border: 1px solid rgba(255, 255, 255, 0.5);
   border-radius: 999px;
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15);
+}
+/* Desktop/laptop: a compact pill centered on the whole screen, not a bar
+   stretched out to the app column's width - mobile keeps the wider version
+   above untouched. */
+@media (min-width: 860px) {
+  .player-bar {
+    max-width: 420px;
+  }
 }
 .player-art {
   width: 46px;
