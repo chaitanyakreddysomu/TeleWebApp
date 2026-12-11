@@ -588,6 +588,15 @@ export default function App() {
     activeEpisodeIdRef.current = activeEpisode?.id ?? null;
   }, [activeEpisode]);
 
+  // Counts a view once per episode selection (tap-to-play, next/prev, or a
+  // restored resume) - keyed on just the id, not the whole activeEpisode
+  // object, so this never double-fires on a background refresh of the same
+  // episode. Fire-and-forget: a failed count shouldn't interrupt playback.
+  useEffect(() => {
+    if (!activeEpisode?.id) return;
+    api('/api/track-view', { method: 'POST', body: JSON.stringify({ episodeId: activeEpisode.id }) }).catch(() => {});
+  }, [activeEpisode?.id]);
+
   // Ticks the in-progress timer while something is downloading.
   useEffect(() => {
     if (!downloadingId) {

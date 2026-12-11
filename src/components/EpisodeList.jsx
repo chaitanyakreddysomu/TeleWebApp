@@ -732,7 +732,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
           // roughly how big the upload was) - regular users just get the
           // duration, already in the same spot it always was.
           const meta = isAdmin
-            ? [fmtDuration(ep.duration_seconds), fmtSize(displaySize)].filter(Boolean).join(' · ')
+            ? [fmtDuration(ep.duration_seconds), fmtSize(displaySize), `${ep.view_count || 0} views`].filter(Boolean).join(' · ')
             : fmtDuration(ep.duration_seconds);
           const storageClass = ep.b2_key ? ' card-on-b2' : ep.r2_key ? ' card-on-r2' : '';
           const isSelected = selectedIds.has(ep.id);

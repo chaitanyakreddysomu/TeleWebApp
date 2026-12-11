@@ -34,10 +34,19 @@ create table if not exists episodes (
   r2_status text,
   b2_key text,
   b2_file_size bigint,
-  b2_status text
+  b2_status text,
+  view_count integer not null default 0
 );
 
 create index if not exists episodes_playlist_id_idx on episodes (playlist_id, sort_order);
+
+-- Atomic increment (a plain read-modify-write PATCH from the backend would
+-- lose counts under concurrent plays - two requests reading the same
+-- starting value both write back count+1, silently dropping one view).
+create or replace function increment_episode_view(p_episode_id uuid)
+returns void as $$
+  update episodes set view_count = view_count + 1 where id = p_episode_id;
+$$ language sql;
 
 -- Access control: free tier (first N episodes) + 1 extra unlock/day per series,
 -- ad-based single-episode unlocks, and paid premium (unlimited, time-boxed).
