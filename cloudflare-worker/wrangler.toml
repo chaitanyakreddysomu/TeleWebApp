@@ -9,3 +9,11 @@ compatibility_date = "2024-11-01"
 B2_BUCKET_NAME = "teleminiapp-audio"
 B2_ENDPOINT = "https://s3.us-east-005.backblazeb2.com"
 B2_REGION = "us-east-005"
+
+# Native R2 binding - direct bucket access from inside the Worker, no
+# credentials/signing needed (unlike B2, which is a genuinely external S3
+# API) and no egress fee between R2 and this Worker since both are
+# Cloudflare's own network.
+[[r2_buckets]]
+binding = "AUDIO_BUCKET"
+bucket_name = "teleminiapp-audio"

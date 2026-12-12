@@ -108,6 +108,24 @@ async function streamHandler(req, res) {
   if (!episode) return res.status(404).send('Episode not found');
 
   const range = req.headers.range;
+  const edgeWorkerReady = !!(process.env.EDGE_WORKER_URL && process.env.EDGE_STREAM_SECRET);
+
+  // Once the Cloudflare Worker is deployed and wired up (EDGE_WORKER_URL +
+  // EDGE_STREAM_SECRET set), hand the client off to it with a short-lived
+  // signed token instead of proxying/presigning anything here - the
+  // Worker's edge cache is shared across every user requesting the same
+  // episode (so repeat plays stop hitting the origin tier at all), and for
+  // Telegram specifically it's the only way to serve those bytes directly
+  // without putting the bot token itself in a URL the client can see. The
+  // token carries no access logic of its own; it's only minted here, after
+  // checkEpisodeAccess has already passed.
+  function redirectToWorker(type, key, totalBytes) {
+    const token = mintEdgeToken(type, key);
+    mark('edge-redirect');
+    res.setHeader('server-timing', buildServerTiming(timings, t0));
+    logStreamBytes('worker', rangeByteCount(range, totalBytes));
+    res.redirect(302, `${process.env.EDGE_WORKER_URL}/?token=${encodeURIComponent(token)}`);
+  }
 
   // Cloud storage beats Telegram whenever a migrated copy exists - free
   // egress, no Telegram getFile round trip, no Telegram rate limits. B2 is
@@ -116,27 +134,13 @@ async function streamHandler(req, res) {
   // re-migrated. Falls through to the next tier on any storage error (object
   // briefly unavailable, credentials hiccup) instead of hard-failing.
   if (episode.b2_status === 'done' && episode.b2_key) {
-    // Once the Cloudflare Worker is deployed and wired up (EDGE_WORKER_URL +
-    // EDGE_STREAM_SECRET set), hand the client off to it with a short-lived
-    // signed token instead of proxying bytes through this Node server
-    // ourselves - the Worker's edge cache is shared across every user
-    // requesting the same episode, so repeat plays stop hitting B2's origin
-    // (or this server) at all. The token carries no access logic of its own;
-    // it's only minted here, after checkEpisodeAccess has already passed.
-    if (process.env.EDGE_WORKER_URL && process.env.EDGE_STREAM_SECRET) {
-      const token = mintEdgeToken(episode.b2_key);
-      mark('edge-redirect');
-      res.setHeader('server-timing', buildServerTiming(timings, t0));
-      logStreamBytes('worker', rangeByteCount(range, episode.b2_file_size));
-      res.redirect(302, `${process.env.EDGE_WORKER_URL}/?token=${encodeURIComponent(token)}`);
-      return;
-    }
+    if (edgeWorkerReady) return redirectToWorker('b2', episode.b2_key, episode.b2_file_size);
     // No Cloudflare Worker configured - redirect straight to a short-lived
     // signed B2 URL instead of fetching the object here and piping it
     // through this response. The actual audio bytes then flow B2 -> client
     // directly; this function's own response is just the tiny redirect, so
     // none of it counts against Vercel's Fast Origin Transfer the way
-    // getFromB2+pipeBucketResponse's proxy did.
+    // proxying the bytes through this response used to.
     try {
       const signedUrl = await getB2PresignedUrl(episode.b2_key);
       mark('b2-presign');
@@ -150,6 +154,7 @@ async function streamHandler(req, res) {
   }
 
   if (episode.r2_status === 'done' && episode.r2_key) {
+    if (edgeWorkerReady) return redirectToWorker('r2', episode.r2_key, episode.r2_file_size);
     try {
       const signedUrl = await getR2PresignedUrl(episode.r2_key);
       mark('r2-presign');
@@ -164,6 +169,13 @@ async function streamHandler(req, res) {
 
   const fileId = episode.file_id;
   if (!fileId) return res.status(502).send('Could not stream this episode - no Telegram file_id on record');
+
+  // Telegram-tier episodes (not yet migrated to B2/R2) are the one case the
+  // Worker fixes that the presigned-URL approach above never could - a
+  // direct Telegram file URL embeds the bot token itself, which can't be
+  // handed to the client. The Worker holds its own copy of that token as a
+  // secret and fetches on the client's behalf instead.
+  if (edgeWorkerReady) return redirectToWorker('telegram', fileId, episode.file_size);
 
   // Serve straight from Telegram. A timeout here turns a slow/rate-limited
   // Telegram call into a real, visible failure instead of a stuck "loading"

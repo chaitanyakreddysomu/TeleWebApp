@@ -1,12 +1,15 @@
 import { AwsClient } from 'aws4fetch';
 
-// Edge streaming + caching layer in front of Backblaze B2. Node (see
+// Edge streaming + caching layer in front of every storage tier this app
+// uses (B2, R2, and Telegram's own file servers). Node (see
 // server-app/server/stream-routes.js) still does the real access check
 // (premium / daily quota / ad+coin unlock) exactly as before - this Worker
 // only verifies a short-lived signed token minted after that check passes,
 // then serves the object from Cloudflare's edge cache (shared across every
-// user requesting the same episode) or fetches it from B2 on a cache miss.
-// Nothing here replaces or bypasses the app's own access control.
+// user requesting the same episode) or fetches it from the origin tier on a
+// cache miss. Nothing here replaces or bypasses the app's own access
+// control, and the Telegram bot token never reaches the client - only this
+// Worker (and the Node backend) ever hold it.
 
 function base64urlDecode(str) {
   str = str.replace(/-/g, '+').replace(/_/g, '/');
@@ -37,7 +40,7 @@ async function verifyToken(token, secret) {
   } catch {
     return null;
   }
-  if (!payload?.key || !payload.exp || Date.now() / 1000 > payload.exp) return null;
+  if (!payload?.type || !payload.key || !payload.exp || Date.now() / 1000 > payload.exp) return null;
   return payload;
 }
 
@@ -50,6 +53,126 @@ async function verifyToken(token, secret) {
 // safe and keeps those diagnostic checks working.
 const CORS_HEADERS = { 'access-control-allow-origin': '*' };
 
+// B2 and Telegram both end up here: fetch the whole object once, cache the
+// whole thing at the edge, then slice whatever Range was actually asked
+// for out of the cached copy. R2 skips this entirely (see below) since its
+// native binding can stream a byte range directly without ever buffering
+// the full file in the Worker.
+async function serveWholeFileCached(cacheKey, range, fetchWholeFile) {
+  const cache = caches.default;
+  let fullResponse = await cache.match(cacheKey);
+  if (!fullResponse) {
+    fullResponse = await fetchWholeFile();
+    await cache.put(cacheKey, fullResponse.clone());
+  }
+
+  if (!range) {
+    return new Response(fullResponse.clone().body, {
+      status: 200,
+      headers: { ...Object.fromEntries(fullResponse.headers), ...CORS_HEADERS },
+    });
+  }
+
+  const buf = await fullResponse.clone().arrayBuffer();
+  const total = buf.byteLength;
+  const match = /bytes=(\d+)-(\d*)/.exec(range);
+  const start = match ? parseInt(match[1], 10) : 0;
+  const end = match && match[2] ? parseInt(match[2], 10) : total - 1;
+
+  return new Response(buf.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      'content-type': fullResponse.headers.get('content-type') || 'audio/mpeg',
+      'content-range': `bytes ${start}-${end}/${total}`,
+      'content-length': String(end - start + 1),
+      'accept-ranges': 'bytes',
+      'cache-control': 'public, max-age=31536000, immutable',
+      ...CORS_HEADERS,
+    },
+  });
+}
+
+async function serveB2(key, range, env) {
+  const cacheKey = new Request(`https://cache.internal/b2/${key}`, { method: 'GET' });
+  return serveWholeFileCached(cacheKey, range, async () => {
+    const client = new AwsClient({
+      accessKeyId: env.B2_KEY_ID,
+      secretAccessKey: env.B2_APPLICATION_KEY,
+      region: env.B2_REGION,
+      service: 's3',
+    });
+    const originUrl = `${env.B2_ENDPOINT}/${env.B2_BUCKET_NAME}/${key}`;
+    const originRes = await client.fetch(originUrl);
+    if (!originRes.ok) throw new Error(`B2 fetch failed (${originRes.status})`);
+    return new Response(await originRes.arrayBuffer(), {
+      status: 200,
+      headers: {
+        'content-type': originRes.headers.get('content-type') || 'audio/mpeg',
+        'accept-ranges': 'bytes',
+        'cache-control': 'public, max-age=31536000, immutable',
+      },
+    });
+  });
+}
+
+// R2's native binding streams straight from the bucket with no credentials,
+// no signing, and - since both sides are Cloudflare's own network - no
+// egress cost either. It also understands byte ranges directly, so a seek
+// in the player never has to pull (or buffer) the whole file first the way
+// the B2/Telegram paths do.
+async function serveR2(key, range, env) {
+  let r2Range;
+  const match = range && /bytes=(\d+)-(\d*)/.exec(range);
+  if (match) {
+    const start = parseInt(match[1], 10);
+    r2Range = match[2] ? { offset: start, length: parseInt(match[2], 10) - start + 1 } : { offset: start };
+  }
+
+  const object = await env.AUDIO_BUCKET.get(key, r2Range ? { range: r2Range } : undefined);
+  if (!object) return new Response('Not found in R2', { status: 404, headers: CORS_HEADERS });
+
+  const headers = {
+    'content-type': object.httpMetadata?.contentType || 'audio/mpeg',
+    'accept-ranges': 'bytes',
+    'cache-control': 'public, max-age=31536000, immutable',
+    ...CORS_HEADERS,
+  };
+  if (r2Range && object.range) {
+    const start = object.range.offset;
+    const len = object.range.length ?? object.size - start;
+    headers['content-range'] = `bytes ${start}-${start + len - 1}/${object.size}`;
+    headers['content-length'] = String(len);
+    return new Response(object.body, { status: 206, headers });
+  }
+  headers['content-length'] = String(object.size);
+  return new Response(object.body, { status: 200, headers });
+}
+
+// Telegram file links expire after about an hour, so the resolved URL isn't
+// cached by itself - only the actual audio bytes are (same pattern as B2),
+// which is what actually matters for repeat plays.
+async function serveTelegram(fileId, range, env) {
+  const cacheKey = new Request(`https://cache.internal/telegram/${fileId}`, { method: 'GET' });
+  return serveWholeFileCached(cacheKey, range, async () => {
+    const fileInfoRes = await fetch(
+      `https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${fileId}`
+    );
+    const fileInfo = await fileInfoRes.json();
+    if (!fileInfo.ok) throw new Error(fileInfo.description || 'Could not resolve file from Telegram');
+    const fileUrl = `https://api.telegram.org/file/bot${env.TELEGRAM_BOT_TOKEN}/${fileInfo.result.file_path}`;
+    const originRes = await fetch(fileUrl);
+    if (!originRes.ok) throw new Error(`Telegram fetch failed (${originRes.status})`);
+    return new Response(await originRes.arrayBuffer(), {
+      status: 200,
+      headers: {
+        'content-type': originRes.headers.get('content-type') || 'audio/mpeg',
+        'accept-ranges': 'bytes',
+        'cache-control': 'public, max-age=31536000, immutable',
+      },
+    });
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -59,58 +182,13 @@ export default {
     const payload = await verifyToken(token, env.EDGE_STREAM_SECRET);
     if (!payload) return new Response('Invalid or expired token', { status: 403, headers: CORS_HEADERS });
 
-    const cache = caches.default;
-    const cacheKey = new Request(`https://cache.internal/${payload.key}`, { method: 'GET' });
-
-    let fullResponse = await cache.match(cacheKey);
-    if (!fullResponse) {
-      const client = new AwsClient({
-        accessKeyId: env.B2_KEY_ID,
-        secretAccessKey: env.B2_APPLICATION_KEY,
-        region: env.B2_REGION,
-        service: 's3',
-      });
-      const originUrl = `${env.B2_ENDPOINT}/${env.B2_BUCKET_NAME}/${payload.key}`;
-      const originRes = await client.fetch(originUrl);
-      if (!originRes.ok) {
-        return new Response(`Could not fetch from B2 (${originRes.status})`, { status: 502, headers: CORS_HEADERS });
-      }
-
-      fullResponse = new Response(await originRes.arrayBuffer(), {
-        status: 200,
-        headers: {
-          'content-type': originRes.headers.get('content-type') || 'audio/mpeg',
-          'accept-ranges': 'bytes',
-          'cache-control': 'public, max-age=31536000, immutable',
-        },
-      });
-      await cache.put(cacheKey, fullResponse.clone());
-    }
-
     const range = request.headers.get('range');
-    if (!range) {
-      return new Response(fullResponse.clone().body, {
-        status: 200,
-        headers: { ...Object.fromEntries(fullResponse.headers), ...CORS_HEADERS },
-      });
+    try {
+      if (payload.type === 'r2') return await serveR2(payload.key, range, env);
+      if (payload.type === 'telegram') return await serveTelegram(payload.key, range, env);
+      return await serveB2(payload.key, range, env);
+    } catch (err) {
+      return new Response(`Stream failed: ${err.message}`, { status: 502, headers: CORS_HEADERS });
     }
-
-    const buf = await fullResponse.clone().arrayBuffer();
-    const total = buf.byteLength;
-    const match = /bytes=(\d+)-(\d*)/.exec(range);
-    const start = match ? parseInt(match[1], 10) : 0;
-    const end = match && match[2] ? parseInt(match[2], 10) : total - 1;
-
-    return new Response(buf.slice(start, end + 1), {
-      status: 206,
-      headers: {
-        'content-type': fullResponse.headers.get('content-type') || 'audio/mpeg',
-        'content-range': `bytes ${start}-${end}/${total}`,
-        'content-length': String(end - start + 1),
-        'accept-ranges': 'bytes',
-        'cache-control': 'public, max-age=31536000, immutable',
-        ...CORS_HEADERS,
-      },
-    });
   },
 };
