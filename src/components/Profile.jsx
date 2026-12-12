@@ -68,7 +68,7 @@ export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, o
         </>
       )}
 
-      {me?.premiumOnlyMode && (
+      {(me?.isAdmin || me?.premiumOnlyMode) && (
         <>
           <h2 className="profile-section-title">Coins</h2>
           <div className="profile-coin-row">
@@ -80,14 +80,18 @@ export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, o
                 <Plus size={16} /> Buy coins
               </button>
             )}
-            {me?.adsEnabled && (
+            {me?.premiumOnlyMode && me?.adsEnabled && (
               <button type="button" className="profile-coin-earn-btn" onClick={onWatchAd}>
                 <PlayCircle size={16} /> Watch ad (+10)
               </button>
             )}
           </div>
           <div className="profile-coin-hint">1 coin unlocks 1 episode</div>
+        </>
+      )}
 
+      {me?.premiumOnlyMode && (
+        <>
           <h2 className="profile-section-title">Premium</h2>
 
           {me?.premiumActive ? (
