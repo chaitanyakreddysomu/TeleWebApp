@@ -12,12 +12,24 @@ function isUpiNightBlocked() {
 
 const QUICK_AMOUNTS = [10, 50, 100, 250];
 
+// "coin" + 5 random letters/digits, e.g. "coin3sa5x" - shown on the QR's UPI
+// note and sent along with the claim, so the admin's bank/UPI app and the
+// Telegram approval message both show the same id for this payment. Matches
+// the backend's own generator (coin-claim.js) in format.
+function randomRefId() {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let s = '';
+  for (let i = 0; i < 5; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return `coin${s}`;
+}
+
 export default function BuyCoins({ pendingClaim, onBack, onClaim, claiming }) {
   const upiBlocked = isUpiNightBlocked();
   const [coins, setCoins] = useState(50);
+  const [refId] = useState(randomRefId);
 
   const amount = Math.max(0, Math.floor(Number(coins) || 0));
-  const upiLink = buildUpiLink(amount || 1, `${amount || 1} - coins`);
+  const upiLink = buildUpiLink(amount || 1, `${refId} - ${amount || 1}`);
 
   if (pendingClaim) {
     return (
@@ -79,12 +91,13 @@ export default function BuyCoins({ pendingClaim, onBack, onClaim, claiming }) {
       <div className="upi-qr-wrap">
         <img src={buildUpiQrImageUrl(upiLink)} alt="UPI QR code" className="upi-qr" />
       </div>
+      <div className="upi-coin-ref">Payment note: {refId} - {amount || 1}</div>
 
       <button
         type="button"
         className="upi-paid-btn"
         disabled={claiming || upiBlocked || !amount}
-        onClick={() => onClaim(amount)}
+        onClick={() => onClaim(amount, refId)}
       >
         <Coins size={16} /> {claiming ? 'Submitting…' : 'I have paid'}
       </button>

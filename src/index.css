@@ -1045,6 +1045,12 @@ h2.playlist-hero-title {
   color: var(--text);
   margin-bottom: 16px;
 }
+.upi-coin-ref {
+  text-align: center;
+  font-size: 0.78em;
+  color: var(--muted);
+  margin: 10px 0 16px;
+}
 
 .login-screen {
   min-height: 100vh;

@@ -125,6 +125,12 @@ create table if not exists payment_claims (
 create table if not exists coin_claims (
   id uuid primary key default gen_random_uuid(),
   claim_no bigserial,
+  -- Shown on the QR's UPI note and in the admin's Telegram message, so the
+  -- payment on the admin's bank/UPI app and the claim here are identifiable
+  -- by the same string: "coin" + 5 random letters/digits, e.g. "coin3sa5x".
+  -- Generated client-side before the claim exists (the QR is shown before
+  -- "I have paid" is tapped) and sent along at claim time.
+  ref_id text,
   telegram_id text not null,
   coins integer not null,
   amount_inr numeric not null,

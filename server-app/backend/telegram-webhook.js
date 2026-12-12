@@ -477,8 +477,9 @@ exports.handler = async (event) => {
             `Coins added: ${coinClaim.coins}`,
             `New balance: ${newBalance}`,
             '',
-            'Enjoy 🎉',
+            'You can purchase coins like this anytime.',
           ].join('\n'),
+          ...(MINI_APP_URL ? { reply_markup: { inline_keyboard: [[{ text: '🪙 Buy more coins', url: MINI_APP_URL }]] } } : {}),
         });
         await callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Approved' });
         await callBot('editMessageText', {

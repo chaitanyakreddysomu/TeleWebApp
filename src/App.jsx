@@ -505,10 +505,10 @@ export default function App() {
     setShowBuyCoins(true);
   }
 
-  async function handleCoinClaim(coins) {
+  async function handleCoinClaim(coins, refId) {
     setClaimingCoins(true);
     try {
-      await api('/api/coin-claim', { method: 'POST', body: JSON.stringify({ coins }) });
+      await api('/api/coin-claim', { method: 'POST', body: JSON.stringify({ coins, refId }) });
       setMe(await api('/api/whoami'));
     } catch (err) {
       alert(`Could not submit payment claim: ${err.message}`);
