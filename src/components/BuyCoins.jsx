@@ -91,7 +91,6 @@ export default function BuyCoins({ pendingClaim, onBack, onClaim, claiming }) {
       <div className="upi-qr-wrap">
         <img src={buildUpiQrImageUrl(upiLink)} alt="UPI QR code" className="upi-qr" />
       </div>
-      <div className="upi-coin-ref">Payment note: {refId} - {amount || 1}</div>
 
       <button
         type="button"
