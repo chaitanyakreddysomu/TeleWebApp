@@ -49,12 +49,17 @@ exports.handler = async (event) => {
     .filter((e) => e.r2_status === 'done')
     .reduce((sum, e) => sum + (e.r2_file_size || 0), 0);
 
-  const monthBySource = { telegram: 0, b2: 0, r2: 0, worker: 0 };
+  // 'b2'/'r2' are legacy tags from before stream-routes.js redirected to a
+  // signed URL instead of proxying bytes itself - kept so old rows still
+  // add up correctly, but nothing writes them anymore. 'b2-redirect' and
+  // 'r2-redirect' are what a migrated episode's plays log now.
+  const monthBySource = { telegram: 0, b2: 0, r2: 0, worker: 0, 'b2-redirect': 0, 'r2-redirect': 0 };
   for (const row of usageRows) {
     if (row.source in monthBySource) monthBySource[row.source] += Number(row.bytes) || 0;
   }
-  // Worker-redirected bytes never pass through this Vercel server (the
-  // client is redirected straight to Cloudflare) - only these three count
+  // Worker- and signed-URL-redirected bytes never pass through this Vercel
+  // server (the client is redirected straight to Cloudflare/B2/R2) - only
+  // the legacy proxied tags (plus Telegram, which still proxies) count
   // against Vercel's own bandwidth billing.
   const vercelBandwidthBytes = monthBySource.telegram + monthBySource.b2 + monthBySource.r2;
 

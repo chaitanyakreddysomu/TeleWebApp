@@ -1,4 +1,5 @@
 const { S3Client, PutObjectCommand, DeleteObjectCommand, DeleteObjectsCommand, ListObjectVersionsCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
+const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 
 // Backblaze B2's S3-compatible API needs the real region (e.g. us-east-005),
 // not "auto" like R2 - parsed straight out of the endpoint so it's not a
@@ -57,6 +58,15 @@ async function getFromB2(key, range) {
   };
 }
 
+// Same idea as r2.js's getR2PresignedUrl - the client fetches these bytes
+// straight from B2, so they never pass through (or count against) the
+// Vercel function's Fast Origin Transfer at all.
+async function getB2PresignedUrl(key, expiresInSeconds = 300) {
+  const client = getClient();
+  const command = new GetObjectCommand({ Bucket: process.env.B2_BUCKET_NAME, Key: key });
+  return getSignedUrl(client, command, { expiresIn: expiresInSeconds });
+}
+
 // B2's bucket keeps every version by default - a plain DeleteObject call
 // (no VersionId) only adds a hide marker on top of the current version, so
 // the actual file (and any earlier versions) stays in the bucket taking up
@@ -86,4 +96,4 @@ async function deleteFromB2(key) {
   }));
 }
 
-module.exports = { uploadToB2, deleteFromB2, getFromB2 };
+module.exports = { uploadToB2, deleteFromB2, getFromB2, getB2PresignedUrl };

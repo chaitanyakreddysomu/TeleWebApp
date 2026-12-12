@@ -4,8 +4,8 @@
 // functions use.
 const { verifyInitData } = require('../backend/_lib/telegram-auth');
 const { sbFetch } = require('../backend/_lib/supabase');
-const { getFromB2 } = require('../backend/_lib/b2');
-const { getFromR2 } = require('../backend/_lib/r2');
+const { getB2PresignedUrl } = require('../backend/_lib/b2');
+const { getR2PresignedUrl } = require('../backend/_lib/r2');
 const { mintEdgeToken } = require('../backend/_lib/edge-token');
 const { logStreamBytes } = require('../backend/_lib/usage');
 const { checkEpisodeAccess } = require('./stream-access');
@@ -33,18 +33,6 @@ function buildServerTiming(timings, t0) {
       return entry;
     })
     .join(', ');
-}
-
-// Shared by the B2 and R2 branches below - same object-storage response
-// shape from getFromB2/getFromR2, just a different bucket.
-function pipeBucketResponse(res, bucketRes, timings, t0) {
-  res.status(bucketRes.statusCode);
-  res.setHeader('content-type', bucketRes.contentType);
-  res.setHeader('accept-ranges', 'bytes');
-  if (bucketRes.contentLength != null) res.setHeader('content-length', bucketRes.contentLength);
-  if (bucketRes.contentRange) res.setHeader('content-range', bucketRes.contentRange);
-  res.setHeader('server-timing', buildServerTiming(timings, t0));
-  bucketRes.body.pipe(res);
 }
 
 // The player and the background cache-save both request the same episode's
@@ -143,26 +131,34 @@ async function streamHandler(req, res) {
       res.redirect(302, `${process.env.EDGE_WORKER_URL}/?token=${encodeURIComponent(token)}`);
       return;
     }
+    // No Cloudflare Worker configured - redirect straight to a short-lived
+    // signed B2 URL instead of fetching the object here and piping it
+    // through this response. The actual audio bytes then flow B2 -> client
+    // directly; this function's own response is just the tiny redirect, so
+    // none of it counts against Vercel's Fast Origin Transfer the way
+    // getFromB2+pipeBucketResponse's proxy did.
     try {
-      const b2Res = await getFromB2(episode.b2_key, range);
-      mark('b2-fetch');
-      logStreamBytes('b2', b2Res.contentLength);
-      pipeBucketResponse(res, b2Res, timings, t0);
+      const signedUrl = await getB2PresignedUrl(episode.b2_key);
+      mark('b2-presign');
+      res.setHeader('server-timing', buildServerTiming(timings, t0));
+      logStreamBytes('b2-redirect', rangeByteCount(range, episode.b2_file_size));
+      res.redirect(302, signedUrl);
       return;
     } catch (err) {
-      console.error(`B2 fetch failed for episode ${episodeId}, falling back`, err.message);
+      console.error(`B2 presign failed for episode ${episodeId}, falling back`, err.message);
     }
   }
 
   if (episode.r2_status === 'done' && episode.r2_key) {
     try {
-      const r2Res = await getFromR2(episode.r2_key, range);
-      mark('r2-fetch');
-      logStreamBytes('r2', r2Res.contentLength);
-      pipeBucketResponse(res, r2Res, timings, t0);
+      const signedUrl = await getR2PresignedUrl(episode.r2_key);
+      mark('r2-presign');
+      res.setHeader('server-timing', buildServerTiming(timings, t0));
+      logStreamBytes('r2-redirect', rangeByteCount(range, episode.r2_file_size));
+      res.redirect(302, signedUrl);
       return;
     } catch (err) {
-      console.error(`R2 fetch failed for episode ${episodeId}, falling back to Telegram`, err.message);
+      console.error(`R2 presign failed for episode ${episodeId}, falling back to Telegram`, err.message);
     }
   }
 

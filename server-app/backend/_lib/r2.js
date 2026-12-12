@@ -1,4 +1,5 @@
 const { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
+const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 
 function getClient() {
   return new S3Client({
@@ -46,6 +47,19 @@ async function getFromR2(key, range) {
   };
 }
 
+// A short-lived signed GET URL the client fetches directly from R2 - the
+// bytes never pass through the Vercel function at all (not even piped
+// through it), so they don't count against Vercel's Fast Origin Transfer
+// cap the way getFromR2+pipeBucketResponse's proxy path does. Range requests
+// still work: the client's own Range header rides along on the actual
+// fetch to this URL, independent of the signature (which only covers the
+// query string), same as any other presigned S3-style GET.
+async function getR2PresignedUrl(key, expiresInSeconds = 300) {
+  const client = getClient();
+  const command = new GetObjectCommand({ Bucket: process.env.R2_BUCKET_NAME, Key: key });
+  return getSignedUrl(client, command, { expiresIn: expiresInSeconds });
+}
+
 async function deleteFromR2(key) {
   const client = getClient();
   await client.send(new DeleteObjectCommand({
@@ -54,4 +68,4 @@ async function deleteFromR2(key) {
   }));
 }
 
-module.exports = { uploadToR2, deleteFromR2, getFromR2 };
+module.exports = { uploadToR2, deleteFromR2, getFromR2, getR2PresignedUrl };

@@ -173,11 +173,11 @@ export default function AdminUsage({ onBack }) {
           <h3 className="usage-section-title"><Gauge size={16} /> Bandwidth this month</h3>
 
           <div className="usage-card">
-            <div className="usage-card-title">Vercel (Telegram + B2 + R2 proxied through our server)</div>
+            <div className="usage-card-title">Vercel (Telegram still proxied + any legacy B2/R2 proxy bytes)</div>
             <UsageBar usedBytes={data.vercelBandwidthBytes} limitGb={thresholds.vercelBandwidthGb} />
             <div className="usage-card-hint">
-              Telegram {formatBytes(data.monthBandwidthBySource.telegram)} · B2{' '}
-              {formatBytes(data.monthBandwidthBySource.b2)} · R2 {formatBytes(data.monthBandwidthBySource.r2)}
+              Telegram {formatBytes(data.monthBandwidthBySource.telegram)} · legacy B2{' '}
+              {formatBytes(data.monthBandwidthBySource.b2)} · legacy R2 {formatBytes(data.monthBandwidthBySource.r2)}
             </div>
             <input
               type="number"
@@ -186,6 +186,18 @@ export default function AdminUsage({ onBack }) {
               value={thresholds.vercelBandwidthGb ?? ''}
               onChange={(e) => setThreshold('vercelBandwidthGb', e.target.value)}
             />
+          </div>
+
+          <div className="usage-card">
+            <div className="usage-card-title"><Cloud size={14} /> B2/R2 signed-URL redirects (bypass Vercel entirely)</div>
+            <UsageBar
+              usedBytes={data.monthBandwidthBySource['b2-redirect'] + data.monthBandwidthBySource['r2-redirect']}
+              limitGb={thresholds.workerBandwidthGb}
+            />
+            <div className="usage-card-hint">
+              B2 {formatBytes(data.monthBandwidthBySource['b2-redirect'])} · R2{' '}
+              {formatBytes(data.monthBandwidthBySource['r2-redirect'])}
+            </div>
           </div>
 
           <div className="usage-card">
