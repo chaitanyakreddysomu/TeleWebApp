@@ -11,6 +11,7 @@ function isUpiNightBlocked() {
 }
 
 const QUICK_AMOUNTS = [10, 50, 100, 250];
+const MAX_COINS = 2000;
 
 // "coin" + 5 random letters/digits, e.g. "coin3sa5x" - shown on the QR's UPI
 // note and sent along with the claim, so the admin's bank/UPI app and the
@@ -29,6 +30,7 @@ export default function BuyCoins({ pendingClaim, onBack, onClaim, claiming }) {
   const [refId] = useState(randomRefId);
 
   const amount = Math.max(0, Math.floor(Number(coins) || 0));
+  const overLimit = amount > MAX_COINS;
   const upiLink = buildUpiLink(amount || 1, `${refId} - ${amount || 1}`);
 
   if (pendingClaim) {
@@ -78,7 +80,7 @@ export default function BuyCoins({ pendingClaim, onBack, onClaim, claiming }) {
         <input
           type="number"
           min="1"
-          max="10000"
+          max={MAX_COINS}
           step="1"
           className="upi-coin-input"
           value={coins}
@@ -86,29 +88,37 @@ export default function BuyCoins({ pendingClaim, onBack, onClaim, claiming }) {
         />
       </label>
 
-      <div className="upi-coin-amount">You pay ₹{amount || 0} for {amount || 0} coin{amount === 1 ? '' : 's'}</div>
+      {overLimit && (
+        <div className="upi-coin-error">Max {MAX_COINS} coins (₹{MAX_COINS}) per payment. Enter a smaller amount.</div>
+      )}
 
-      <div className="upi-qr-wrap">
-        <img src={buildUpiQrImageUrl(upiLink)} alt="UPI QR code" className="upi-qr" />
-      </div>
+      {!overLimit && (
+        <>
+          <div className="upi-coin-amount">You pay ₹{amount || 0} for {amount || 0} coin{amount === 1 ? '' : 's'}</div>
 
-      <a
-        href={upiLink}
-        className={`upi-app-btn${upiBlocked || !amount ? ' disabled' : ''}`}
-        aria-disabled={upiBlocked || !amount}
-        onClick={(e) => { if (upiBlocked || !amount) e.preventDefault(); }}
-      >
-        <Smartphone size={16} /> Pay with UPI app
-      </a>
+          <div className="upi-qr-wrap">
+            <img src={buildUpiQrImageUrl(upiLink)} alt="UPI QR code" className="upi-qr" />
+          </div>
 
-      <button
-        type="button"
-        className="upi-paid-btn"
-        disabled={claiming || upiBlocked || !amount}
-        onClick={() => onClaim(amount, refId)}
-      >
-        <Coins size={16} /> {claiming ? 'Submitting…' : 'I have paid'}
-      </button>
+          <a
+            href={upiLink}
+            className={`upi-app-btn${upiBlocked || !amount ? ' disabled' : ''}`}
+            aria-disabled={upiBlocked || !amount}
+            onClick={(e) => { if (upiBlocked || !amount) e.preventDefault(); }}
+          >
+            <Smartphone size={16} /> Pay with UPI app
+          </a>
+
+          <button
+            type="button"
+            className="upi-paid-btn"
+            disabled={claiming || upiBlocked || !amount}
+            onClick={() => onClaim(amount, refId)}
+          >
+            <Coins size={16} /> {claiming ? 'Submitting…' : 'I have paid'}
+          </button>
+        </>
+      )}
     </section>
   );
 }

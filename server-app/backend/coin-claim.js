@@ -3,7 +3,7 @@ const { sbFetch } = require('./_lib/supabase');
 const { rememberUser } = require('./_lib/access');
 
 const MIN_COINS = 1;
-const MAX_COINS = 10000;
+const MAX_COINS = 2000; // ₹2000 cap per payment - keep in sync with BuyCoins.jsx
 
 function escapeHtml(str) {
   return String(str).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
