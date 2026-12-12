@@ -216,7 +216,10 @@ async function playlistImageHandler(req, res) {
 
   const fileInfoRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${fileId}`);
   const fileInfo = await fileInfoRes.json();
-  if (!fileInfo.ok) return res.status(502).send('Could not resolve file from Telegram');
+  if (!fileInfo.ok) {
+    console.error(`playlist-image: getFile failed for playlist ${playlistId}, file_id ${fileId}:`, fileInfo.description);
+    return res.status(502).send(`Could not resolve file from Telegram: ${fileInfo.description || 'unknown error'}`);
+  }
 
   const fileUrl = `https://api.telegram.org/file/bot${process.env.TELEGRAM_BOT_TOKEN}/${fileInfo.result.file_path}`;
   const tgRes = await fetch(fileUrl);
