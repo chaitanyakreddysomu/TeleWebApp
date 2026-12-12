@@ -4,6 +4,10 @@
 //  - api/index.js (Vercel: exports this app directly as a serverless function;
 //    Vercel's Node runtime calls it exactly like an (req, res) handler)
 require('dotenv').config();
+// Node gives each address of a host only a fraction of a second to connect
+// before moving on. From a host with no IPv6 route (Render), a slightly slow
+// IPv4 connect to api.telegram.org then fails as "fetch failed / ETIMEDOUT".
+require('net').setDefaultAutoSelectFamilyAttemptTimeout?.(5000);
 const path = require('path');
 const fs = require('fs');
 const express = require('express');

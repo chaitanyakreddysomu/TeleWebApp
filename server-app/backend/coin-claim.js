@@ -1,5 +1,6 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
+const { notifyAdmin } = require('./_lib/notify-admin');
 const { rememberUser } = require('./_lib/access');
 
 const MIN_COINS = 1;
@@ -76,21 +77,20 @@ exports.handler = async (event) => {
     'Check your bank/UPI app for this payment, then tap a button below.',
   ].join('\n');
 
-  await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      chat_id: process.env.ADMIN_TELEGRAM_ID,
-      text,
-      parse_mode: 'HTML',
-      reply_markup: {
-        inline_keyboard: [[
-          { text: '✅ Approve', callback_data: `approve_coin_claim:${claim.id}` },
-          { text: '❌ Reject', callback_data: `reject_coin_claim:${claim.id}` },
-        ]],
-      },
-    }),
+  const sent = await notifyAdmin({
+    text,
+    parse_mode: 'HTML',
+    reply_markup: {
+      inline_keyboard: [[
+        { text: '✅ Approve', callback_data: `approve_coin_claim:${claim.id}` },
+        { text: '❌ Reject', callback_data: `reject_coin_claim:${claim.id}` },
+      ]],
+    },
   });
+  if (!sent) {
+    await sbFetch(`coin_claims?id=eq.${claim.id}`, { method: 'DELETE', prefer: 'return=minimal' });
+    return { statusCode: 502, body: JSON.stringify({ error: 'Could not reach Telegram. Please tap "I have paid" again - do not pay twice.' }) };
+  }
 
   return { statusCode: 200, body: JSON.stringify({ ok: true }) };
 };
