@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Pay with UPI</title>
+<style>
+  :root {
+    --primary: #008dc0;
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e5e9f0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Inter', -apple-system, 'Segoe UI', system-ui, sans-serif;
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--text);
+    padding: 24px;
+  }
+  .card {
+    width: 100%;
+    max-width: 360px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 24px;
+    text-align: center;
+    box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.07), 0 2px 4px -2px rgba(15, 23, 42, 0.06);
+  }
+  h1 { font-size: 1.1em; margin: 0 0 6px; }
+  .amount { font-size: 1.8em; font-weight: 700; margin: 10px 0 4px; }
+  .note { font-size: 0.85em; color: var(--muted); margin-bottom: 20px; word-break: break-word; }
+  .qr { width: 200px; height: 200px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 20px; }
+  a.pay-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 600;
+    font-size: 1em;
+    text-decoration: none;
+  }
+  .hint { font-size: 0.78em; color: var(--muted); margin-top: 16px; line-height: 1.4; }
+  .error { color: #e5484d; font-size: 0.9em; }
+</style>
+</head>
+<body>
+  <div class="card" id="card">Loading…</div>
+
+<script>
+  // Kept in sync by hand with src/upiConfig.js's UPI_ID/UPI_PAYEE_NAME - this
+  // page is plain static HTML (served as-is by Netlify, not bundled), so it
+  // can't import that module.
+  var UPI_ID = 'chaitanyakreddysomu@oksbi';
+  var UPI_PAYEE_NAME = 'Audio Stories';
+
+  var params = new URLSearchParams(window.location.search);
+  var amount = params.get('amount');
+  var note = params.get('note') || '';
+  var card = document.getElementById('card');
+
+  var amountNum = Number(amount);
+  if (!amount || !Number.isFinite(amountNum) || amountNum <= 0) {
+    card.innerHTML = '<p class="error">Missing or invalid payment amount. Go back and try again.</p>';
+  } else {
+    var upiParams = new URLSearchParams({
+      pa: UPI_ID,
+      pn: UPI_PAYEE_NAME,
+      am: String(amountNum),
+      cu: 'INR',
+      tn: note,
+    });
+    var upiLink = 'upi://pay?' + upiParams.toString();
+    var qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(upiLink);
+
+    card.innerHTML =
+      '<h1>Pay with UPI</h1>' +
+      '<div class="amount">₹' + amountNum + '</div>' +
+      (note ? '<div class="note">' + note.replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }) + '</div>' : '') +
+      '<img class="qr" src="' + qrUrl + '" alt="UPI QR code" />' +
+      '<a class="pay-btn" href="' + upiLink + '">Open UPI App</a>' +
+      '<div class="hint">Tap the button to open your UPI app with the amount and note already filled in, or scan the QR code with another device.</div>';
+
+    // Most phones treat a direct navigation to a upi:// link as an app-open
+    // request too - try it automatically so the right app opens without
+    // even needing the tap, with the visible button as the fallback if the
+    // OS/browser blocks the auto-redirect.
+    window.location.href = upiLink;
+  }
+</script>
+</body>
+</html>

@@ -1,6 +1,19 @@
 import { useState } from 'react';
 import { ArrowLeft, Coins, Smartphone } from 'lucide-react';
-import { buildUpiLink, buildUpiQrImageUrl } from '../upiConfig.js';
+import { buildUpiLink, buildUpiQrImageUrl, buildUpiPaymentPageUrl } from '../upiConfig.js';
+
+// A upi:// link tapped inside Telegram's in-app WebView usually does nothing
+// (WebViews don't register as scheme handlers the way a real browser tab
+// does) - openLink() hands off to the device's actual browser, where the
+// static upi-payment.html page (which can't import this module, so it
+// rebuilds the link itself) opens the link the normal way. Falls back to
+// window.open for the rare case this page is loaded outside Telegram.
+function openUpiPaymentPage(amountInr, note) {
+  const url = buildUpiPaymentPageUrl(amountInr, note);
+  const tg = window.Telegram?.WebApp;
+  if (tg) tg.openLink(url);
+  else window.open(url, '_blank');
+}
 
 // UPI needs a human to approve it overnight - mirror the backend's block here
 // so the tab shows as disabled instead of letting someone tap into a 403.
@@ -100,14 +113,14 @@ export default function BuyCoins({ pendingClaim, onBack, onClaim, claiming }) {
             <img src={buildUpiQrImageUrl(upiLink)} alt="UPI QR code" className="upi-qr" />
           </div>
 
-          <a
-            href={upiLink}
-            className={`upi-app-btn${upiBlocked || !amount ? ' disabled' : ''}`}
-            aria-disabled={upiBlocked || !amount}
-            onClick={(e) => { if (upiBlocked || !amount) e.preventDefault(); }}
+          <button
+            type="button"
+            className="upi-app-btn"
+            disabled={upiBlocked || !amount}
+            onClick={() => openUpiPaymentPage(amount || 1, `${refId} - ${amount || 1}`)}
           >
             <Smartphone size={16} /> Pay with UPI app
-          </a>
+          </button>
 
           <button
             type="button"

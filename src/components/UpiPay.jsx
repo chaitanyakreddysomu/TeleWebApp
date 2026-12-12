@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeft, Crown, Smartphone } from 'lucide-react';
-import { UPI_PLANS, buildUpiLink, buildUpiQrImageUrl } from '../upiConfig.js';
+import { UPI_PLANS, buildUpiLink, buildUpiQrImageUrl, buildUpiPaymentPageUrl } from '../upiConfig.js';
 import { PREMIUM_PLANS } from './Paywall.jsx';
 
 // UPI needs a human to approve it overnight - mirror the backend's block here
@@ -9,6 +9,17 @@ function isUpiNightBlocked() {
   const now = new Date();
   const istMinutes = (now.getUTCHours() * 60 + now.getUTCMinutes() + 5 * 60 + 30) % (24 * 60);
   return Math.floor(istMinutes / 60) < 6;
+}
+
+// A upi:// link tapped inside Telegram's in-app WebView usually does nothing
+// (WebViews don't register as scheme handlers the way a real browser tab
+// does) - openLink() hands off to the device's actual browser, where the
+// static upi-payment.html page opens the link the normal way.
+function openUpiPaymentPage(amountInr, note) {
+  const url = buildUpiPaymentPageUrl(amountInr, note);
+  const tg = window.Telegram?.WebApp;
+  if (tg) tg.openLink(url);
+  else window.open(url, '_blank');
 }
 
 export default function UpiPay({ pendingClaim, onBack, onClaim, claiming, onBuyPremium, buying }) {
@@ -84,9 +95,13 @@ export default function UpiPay({ pendingClaim, onBack, onClaim, claiming, onBuyP
             <img src={buildUpiQrImageUrl(upiLink)} alt="UPI QR code" className="upi-qr" />
           </div>
 
-          <a href={upiLink} className="upi-app-btn">
+          <button
+            type="button"
+            className="upi-app-btn"
+            onClick={() => openUpiPaymentPage(upiPlan.amountInr, `Premium ${upiPlan.days}d`)}
+          >
             <Smartphone size={16} /> Pay with UPI app
-          </a>
+          </button>
 
           <button type="button" className="upi-paid-btn" disabled={claiming} onClick={() => onClaim(planId)}>
             {claiming ? 'Submitting…' : 'I have paid'}

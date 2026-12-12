@@ -1451,9 +1451,9 @@ h2.playlist-hero-title {
   text-decoration: none;
   box-sizing: border-box;
 }
-.upi-app-btn.disabled {
+.upi-app-btn:disabled {
   opacity: 0.6;
-  pointer-events: none;
+  cursor: default;
 }
 .upi-pending {
   background: var(--card);
