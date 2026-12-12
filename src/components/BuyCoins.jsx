@@ -17,7 +17,7 @@ export default function BuyCoins({ pendingClaim, onBack, onClaim, claiming }) {
   const [coins, setCoins] = useState(50);
 
   const amount = Math.max(0, Math.floor(Number(coins) || 0));
-  const upiLink = buildUpiLink(amount || 1, `${amount || 1} coins`);
+  const upiLink = buildUpiLink(amount || 1, `${amount || 1} - coins`);
 
   if (pendingClaim) {
     return (

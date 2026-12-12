@@ -5,6 +5,10 @@ const { rememberUser } = require('./_lib/access');
 const MIN_COINS = 1;
 const MAX_COINS = 10000;
 
+function escapeHtml(str) {
+  return String(str).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+}
+
 // Same overnight pause as upi-claim.js - UPI coin top-ups also need a human
 // (you) awake to approve them.
 function isUpiNightBlocked() {
@@ -47,14 +51,16 @@ exports.handler = async (event) => {
     body: JSON.stringify({ telegram_id: telegramId, coins: amount, amount_inr: amount }),
   });
 
-  const name = [user.first_name, user.last_name].filter(Boolean).join(' ');
+  const name = escapeHtml([user.first_name, user.last_name].filter(Boolean).join(' '));
+  const username = user.username ? ` (@${escapeHtml(user.username)})` : '';
   const payId = `coin_${claim.claim_no}`;
   const text = [
-    '🪙 Coin top-up claim',
+    `🪙 <b>Coin top-up claim</b>`,
     '',
-    `Name: ${name}${user.username ? ` (@${user.username})` : ''}`,
-    `Coins: ${amount} - ₹${amount}`,
-    `Id: ${payId}`,
+    `<b>Name:</b> ${name}${username}`,
+    `<b>Coins:</b> ${amount}`,
+    `<b>Id:</b> ${payId}`,
+    `Amount: ${amount}`,
     '',
     'Check your bank/UPI app for this payment, then tap a button below.',
   ].join('\n');
@@ -65,6 +71,7 @@ exports.handler = async (event) => {
     body: JSON.stringify({
       chat_id: process.env.ADMIN_TELEGRAM_ID,
       text,
+      parse_mode: 'HTML',
       reply_markup: {
         inline_keyboard: [[
           { text: '✅ Approve', callback_data: `approve_coin_claim:${claim.id}` },
