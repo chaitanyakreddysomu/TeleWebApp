@@ -18,12 +18,42 @@ const openAppButton = MINI_APP_URL
 
 const BOT_API = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
 
-function callBot(method, body) {
-  return fetch(`${BOT_API}/${method}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+// Render's connection to Telegram has intermittent ETIMEDOUT blips (same
+// issue seen on the stream/playlist-image routes) - retrying once or twice
+// rides those out instead of throwing. A throw here used to abort the whole
+// webhook handler with a 500 *after* a claim's status was already patched to
+// approved/rejected, so Telegram's webhook retry (or the admin pressing the
+// button again) would hit "already handled" every time, with the admin's
+// buttons never updated and the payer never notified - see settleTelegram
+// below for the other half of the fix.
+async function callBot(method, body, retries = 2, delayMs = 400) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetch(`${BOT_API}/${method}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    } catch (err) {
+      if (attempt >= retries) throw err;
+      await new Promise((resolve) => setTimeout(resolve, delayMs * (attempt + 1)));
+    }
+  }
+}
+
+// Once a claim's status has been patched to approved/rejected, nothing past
+// that point should be able to throw and make the whole webhook handler fail
+// - that would make Telegram retry the update (or an impatient admin press
+// the button again) and land on the "already handled" branch, with none of
+// these notifications having actually gone out. Each call gets its own
+// independent try/catch so one failing (after its own retries above are
+// exhausted) doesn't stop the others from being attempted.
+async function settleTelegram(label, fn) {
+  try {
+    await fn();
+  } catch (err) {
+    console.error(`telegram-webhook: ${label} failed`, err.message);
+  }
 }
 
 // Telegram rate-limits sendAudio/sendVoice (429) when ~20+ files are forwarded
@@ -469,7 +499,7 @@ exports.handler = async (event) => {
           body: JSON.stringify({ status: 'approved', resolved_at: new Date().toISOString() }),
           prefer: 'return=minimal',
         });
-        await callBot('sendMessage', {
+        await settleTelegram('coin claim approved: notify payer', () => callBot('sendMessage', {
           chat_id: coinClaim.telegram_id,
           text: [
             '✅ Payment confirmed',
@@ -480,29 +510,29 @@ exports.handler = async (event) => {
             'You can purchase coins like this anytime.',
           ].join('\n'),
           ...(MINI_APP_URL ? { reply_markup: { inline_keyboard: [[{ text: '🪙 Buy more coins', url: MINI_APP_URL }]] } } : {}),
-        });
-        await callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Approved' });
-        await callBot('editMessageText', {
+        }));
+        await settleTelegram('coin claim approved: answer callback', () => callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Approved' }));
+        await settleTelegram('coin claim approved: edit admin message', () => callBot('editMessageText', {
           chat_id: cb.message.chat.id,
           message_id: cb.message.message_id,
           text: `${cb.message.text}\n\n✅ Approved`,
-        });
+        }));
       } else {
         await sbFetch(`coin_claims?id=eq.${encodeURIComponent(claimId)}`, {
           method: 'PATCH',
           body: JSON.stringify({ status: 'rejected', resolved_at: new Date().toISOString() }),
           prefer: 'return=minimal',
         });
-        await callBot('sendMessage', {
+        await settleTelegram('coin claim rejected: notify payer', () => callBot('sendMessage', {
           chat_id: coinClaim.telegram_id,
           text: "❌ We couldn't confirm your payment. Please try again or contact support.",
-        });
-        await callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Rejected' });
-        await callBot('editMessageText', {
+        }));
+        await settleTelegram('coin claim rejected: answer callback', () => callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Rejected' }));
+        await settleTelegram('coin claim rejected: edit admin message', () => callBot('editMessageText', {
           chat_id: cb.message.chat.id,
           message_id: cb.message.message_id,
           text: `${cb.message.text}\n\n❌ Rejected`,
-        });
+        }));
       }
       return { statusCode: 200, body: 'handled' };
     }
@@ -525,7 +555,7 @@ exports.handler = async (event) => {
         body: JSON.stringify({ status: 'approved', resolved_at: new Date().toISOString() }),
         prefer: 'return=minimal',
       });
-      await callBot('sendMessage', {
+      await settleTelegram('premium claim approved: notify payer', () => callBot('sendMessage', {
         chat_id: claim.telegram_id,
         text: [
           '✅ Payment confirmed',
@@ -535,29 +565,29 @@ exports.handler = async (event) => {
           '',
           'Enjoy your premium 🎉',
         ].join('\n'),
-      });
-      await callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Approved' });
-      await callBot('editMessageText', {
+      }));
+      await settleTelegram('premium claim approved: answer callback', () => callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Approved' }));
+      await settleTelegram('premium claim approved: edit admin message', () => callBot('editMessageText', {
         chat_id: cb.message.chat.id,
         message_id: cb.message.message_id,
         text: `${cb.message.text}\n\n✅ Approved`,
-      });
+      }));
     } else {
       await sbFetch(`payment_claims?id=eq.${encodeURIComponent(claimId)}`, {
         method: 'PATCH',
         body: JSON.stringify({ status: 'rejected', resolved_at: new Date().toISOString() }),
         prefer: 'return=minimal',
       });
-      await callBot('sendMessage', {
+      await settleTelegram('premium claim rejected: notify payer', () => callBot('sendMessage', {
         chat_id: claim.telegram_id,
         text: "❌ We couldn't confirm your payment. Please try again or contact support.",
-      });
-      await callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Rejected' });
-      await callBot('editMessageText', {
+      }));
+      await settleTelegram('premium claim rejected: answer callback', () => callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Rejected' }));
+      await settleTelegram('premium claim rejected: edit admin message', () => callBot('editMessageText', {
         chat_id: cb.message.chat.id,
         message_id: cb.message.message_id,
         text: `${cb.message.text}\n\n❌ Rejected`,
-      });
+      }));
     }
     return { statusCode: 200, body: 'handled' };
   }
