@@ -214,7 +214,9 @@ async function playlistImageHandler(req, res) {
   const fileId = rows[0]?.image_file_id;
   if (!fileId) return res.status(404).send('No image set for this playlist');
 
-  const fileInfoRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${fileId}`);
+  const fileInfoRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${fileId}`, {
+    signal: AbortSignal.timeout(15000),
+  });
   const fileInfo = await fileInfoRes.json();
   if (!fileInfo.ok) {
     console.error(`playlist-image: getFile failed for playlist ${playlistId}, file_id ${fileId}:`, fileInfo.description);
@@ -222,7 +224,7 @@ async function playlistImageHandler(req, res) {
   }
 
   const fileUrl = `https://api.telegram.org/file/bot${process.env.TELEGRAM_BOT_TOKEN}/${fileInfo.result.file_path}`;
-  const tgRes = await fetch(fileUrl);
+  const tgRes = await fetch(fileUrl, { signal: AbortSignal.timeout(15000) });
 
   res.status(tgRes.status);
   res.setHeader('content-type', tgRes.headers.get('content-type') || 'image/jpeg');

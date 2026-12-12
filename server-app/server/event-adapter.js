@@ -37,4 +37,19 @@ function wrapHandler(handler) {
   };
 }
 
-module.exports = { wrapHandler };
+// stream-routes.js's two handlers are wired straight to Express (not through
+// wrapHandler above, since they stream a raw response instead of returning
+// the Netlify-style {statusCode, body}) - so nothing was catching a rejected
+// promise from one of them. Express doesn't await async route handlers, so
+// an uncaught rejection there (e.g. Telegram's getFile timing out) used to
+// crash the whole Node process instead of just failing that one request.
+function safeRoute(fn) {
+  return (req, res) => {
+    fn(req, res).catch((err) => {
+      console.error('Route handler error:', err);
+      if (!res.headersSent) res.status(502).send('Upstream error, please retry');
+    });
+  };
+}
+
+module.exports = { wrapHandler, safeRoute };

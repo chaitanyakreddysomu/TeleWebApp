@@ -7,7 +7,7 @@ require('dotenv').config();
 const path = require('path');
 const fs = require('fs');
 const express = require('express');
-const { wrapHandler } = require('./event-adapter');
+const { wrapHandler, safeRoute } = require('./event-adapter');
 const { streamHandler, playlistImageHandler } = require('./stream-routes');
 
 const app = express();
@@ -31,8 +31,8 @@ for (const file of fs.readdirSync(FUNCTIONS_DIR)) {
 // Edge-function equivalents (these stream straight from Telegram, which is
 // why they were edge functions - no response-size cap applies on a real
 // server either, so that constraint doesn't carry over here).
-app.get('/api/stream', streamHandler);
-app.get('/api/playlist-image', playlistImageHandler);
+app.get('/api/stream', safeRoute(streamHandler));
+app.get('/api/playlist-image', safeRoute(playlistImageHandler));
 
 app.get('/healthz', (req, res) => res.send('ok'));
 
