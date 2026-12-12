@@ -11,6 +11,22 @@ const { logStreamBytes } = require('../backend/_lib/usage');
 const { checkEpisodeAccess } = require('./stream-access');
 const { Readable } = require('stream');
 
+// Telegram's API occasionally has brief connectivity blips (DNS/routing
+// hiccups between the host and Telegram, seen as ETIMEDOUT) that clear up
+// within a second or two - retrying once or twice rides those out instead of
+// surfacing a 502 to the user for something that would have worked on the
+// very next attempt.
+async function fetchWithRetry(url, options = {}, retries = 2, delayMs = 400) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetch(url, options);
+    } catch (err) {
+      if (attempt >= retries) throw err;
+      await new Promise((resolve) => setTimeout(resolve, delayMs * (attempt + 1)));
+    }
+  }
+}
+
 // How many bytes a Range header actually covers, for logging purposes - the
 // worker-redirect path never passes real bytes through this Node server (the
 // client goes straight to Cloudflare), so this is the only way to estimate
@@ -55,7 +71,7 @@ async function resolveFileUrl(fileId) {
   }
 
   const pending = (async () => {
-    const fileInfoRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${fileId}`, {
+    const fileInfoRes = await fetchWithRetry(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${fileId}`, {
       signal: AbortSignal.timeout(15000),
     });
     const fileInfo = await fileInfoRes.json();
@@ -188,7 +204,7 @@ async function streamHandler(req, res) {
   }
   mark('telegram-resolve');
   try {
-    tgRes = await fetch(fileUrl, { headers: range ? { range } : {}, signal: AbortSignal.timeout(15000) });
+    tgRes = await fetchWithRetry(fileUrl, { headers: range ? { range } : {}, signal: AbortSignal.timeout(15000) }, 1);
   } catch (err) {
     return res.status(504).send(`Telegram timed out starting the download: ${err.message}`);
   }
@@ -214,7 +230,7 @@ async function playlistImageHandler(req, res) {
   const fileId = rows[0]?.image_file_id;
   if (!fileId) return res.status(404).send('No image set for this playlist');
 
-  const fileInfoRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${fileId}`, {
+  const fileInfoRes = await fetchWithRetry(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${fileId}`, {
     signal: AbortSignal.timeout(15000),
   });
   const fileInfo = await fileInfoRes.json();
@@ -224,7 +240,7 @@ async function playlistImageHandler(req, res) {
   }
 
   const fileUrl = `https://api.telegram.org/file/bot${process.env.TELEGRAM_BOT_TOKEN}/${fileInfo.result.file_path}`;
-  const tgRes = await fetch(fileUrl, { signal: AbortSignal.timeout(15000) });
+  const tgRes = await fetchWithRetry(fileUrl, { signal: AbortSignal.timeout(15000) }, 1);
 
   res.status(tgRes.status);
   res.setHeader('content-type', tgRes.headers.get('content-type') || 'image/jpeg');
