@@ -981,6 +981,7 @@ h2.playlist-hero-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 4px;
 }
@@ -991,6 +992,15 @@ h2.playlist-hero-title {
   font-weight: 700;
   color: var(--text);
   font-size: 1.05em;
+}
+.profile-coin-buy-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--primary);
+  color: #fff;
+  padding: 8px 14px;
+  font-weight: 600;
 }
 .profile-coin-earn-btn {
   display: flex;
@@ -1005,6 +1015,35 @@ h2.playlist-hero-title {
   font-size: 0.78em;
   color: var(--muted);
   margin-bottom: 26px;
+}
+
+.upi-coin-hint {
+  font-size: 0.85em;
+  color: var(--muted);
+  margin: -8px 0 16px;
+}
+.upi-coin-input-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.82em;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+.upi-coin-input {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 1em;
+  font-weight: 600;
+}
+.upi-coin-amount {
+  text-align: center;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 16px;
 }
 
 .login-screen {

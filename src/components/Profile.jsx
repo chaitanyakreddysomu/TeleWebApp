@@ -8,7 +8,7 @@ function fmtCacheSize(bytes) {
   return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
 }
 
-export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, onOpenAllUsers, onOpenUpi, onOpenUsage, onWatchAd }) {
+export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, onOpenAllUsers, onOpenUpi, onOpenUsage, onOpenBuyCoins, onWatchAd }) {
   const fullName = [me?.firstName, me?.lastName].filter(Boolean).join(' ') || 'Guest';
   const initial = (me?.firstName || '?').charAt(0).toUpperCase();
   const daysLeft = me?.premiumUntil
@@ -75,6 +75,11 @@ export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, o
             <div className="profile-coin-balance">
               <Coins size={18} /> {me?.coins || 0} coin{(me?.coins || 0) === 1 ? '' : 's'}
             </div>
+            {me?.isAdmin && (
+              <button type="button" className="profile-coin-buy-btn" onClick={onOpenBuyCoins}>
+                <Plus size={16} /> Buy coins
+              </button>
+            )}
             {me?.adsEnabled && (
               <button type="button" className="profile-coin-earn-btn" onClick={onWatchAd}>
                 <PlayCircle size={16} /> Watch ad (+10)

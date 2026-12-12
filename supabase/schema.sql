@@ -118,6 +118,21 @@ create table if not exists payment_claims (
   resolved_at timestamptz
 );
 
+-- Manual UPI coin-top-up claims: user picks how many coins to buy (1 coin =
+-- ₹1), pays by UPI, admin approves/rejects from Telegram - same honor-system
+-- flow as payment_claims, kept separate since this grants coins, not premium
+-- days.
+create table if not exists coin_claims (
+  id uuid primary key default gen_random_uuid(),
+  claim_no bigserial,
+  telegram_id text not null,
+  coins integer not null,
+  amount_inr numeric not null,
+  status text not null default 'pending',
+  created_at timestamptz default now(),
+  resolved_at timestamptz
+);
+
 -- Single-row key/value table for app-wide toggles the admin can flip from the
 -- app itself (no code push needed) - e.g. premium_only_mode. One row per key,
 -- value is jsonb so booleans/numbers/strings all fit without separate columns.
@@ -138,5 +153,6 @@ alter table app_users enable row level security;
 alter table daily_episode_unlocks enable row level security;
 alter table episode_ad_unlocks enable row level security;
 alter table payment_claims enable row level security;
+alter table coin_claims enable row level security;
 alter table bot_admin_state enable row level security;
 alter table app_settings enable row level security;

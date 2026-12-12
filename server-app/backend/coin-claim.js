@@ -1,0 +1,78 @@
+const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
+const { sbFetch } = require('./_lib/supabase');
+const { rememberUser } = require('./_lib/access');
+
+const MIN_COINS = 1;
+const MAX_COINS = 10000;
+
+// Same overnight pause as upi-claim.js - UPI coin top-ups also need a human
+// (you) awake to approve them.
+function isUpiNightBlocked() {
+  const now = new Date();
+  const istMinutes = (now.getUTCHours() * 60 + now.getUTCMinutes() + 5 * 60 + 30) % (24 * 60);
+  const istHourExact = Math.floor(istMinutes / 60);
+  return istHourExact >= 0 && istHourExact < 6;
+}
+
+exports.handler = async (event) => {
+  if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'Method not allowed' };
+
+  const user = verifyInitData(getInitData(event), process.env.TELEGRAM_BOT_TOKEN);
+  if (!user) return { statusCode: 401, body: JSON.stringify({ error: 'Invalid or missing Telegram session' }) };
+
+  if (isUpiNightBlocked()) {
+    return { statusCode: 403, body: JSON.stringify({ error: 'UPI payments pause 12 AM-6 AM IST. Try again after 6 AM.' }) };
+  }
+
+  const { coins } = JSON.parse(event.body || '{}');
+  const amount = Number(coins);
+  if (!Number.isInteger(amount) || amount < MIN_COINS || amount > MAX_COINS) {
+    return { statusCode: 400, body: JSON.stringify({ error: `Enter a whole number of coins between ${MIN_COINS} and ${MAX_COINS}.` }) };
+  }
+
+  const telegramId = String(user.id);
+  await rememberUser(user);
+
+  // One pending coin claim at a time per user, same reasoning as upi-claim.js.
+  const existing = await sbFetch(
+    `coin_claims?select=id&telegram_id=eq.${encodeURIComponent(telegramId)}&status=eq.pending`
+  );
+  if (existing.length > 0) {
+    return { statusCode: 200, body: JSON.stringify({ ok: true, alreadyPending: true }) };
+  }
+
+  // 1 coin = ₹1.
+  const [claim] = await sbFetch('coin_claims', {
+    method: 'POST',
+    body: JSON.stringify({ telegram_id: telegramId, coins: amount, amount_inr: amount }),
+  });
+
+  const name = [user.first_name, user.last_name].filter(Boolean).join(' ');
+  const payId = `coin_${claim.claim_no}`;
+  const text = [
+    '🪙 Coin top-up claim',
+    '',
+    `Name: ${name}${user.username ? ` (@${user.username})` : ''}`,
+    `Coins: ${amount} - ₹${amount}`,
+    `Id: ${payId}`,
+    '',
+    'Check your bank/UPI app for this payment, then tap a button below.',
+  ].join('\n');
+
+  await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: process.env.ADMIN_TELEGRAM_ID,
+      text,
+      reply_markup: {
+        inline_keyboard: [[
+          { text: '✅ Approve', callback_data: `approve_coin_claim:${claim.id}` },
+          { text: '❌ Reject', callback_data: `reject_coin_claim:${claim.id}` },
+        ]],
+      },
+    }),
+  });
+
+  return { statusCode: 200, body: JSON.stringify({ ok: true }) };
+};

@@ -16,6 +16,7 @@ import { HomeSkeleton } from './components/Skeleton.jsx';
 import Profile from './components/Profile.jsx';
 import Paywall from './components/Paywall.jsx';
 import UpiPay from './components/UpiPay.jsx';
+import BuyCoins from './components/BuyCoins.jsx';
 import AdminPremiumUsers from './components/AdminPremiumUsers.jsx';
 import AdminAllUsers from './components/AdminAllUsers.jsx';
 import AdminUsage from './components/AdminUsage.jsx';
@@ -37,6 +38,8 @@ export default function App() {
   const [buyingPremium, setBuyingPremium] = useState(false);
   const [showUpi, setShowUpi] = useState(false);
   const [claimingUpi, setClaimingUpi] = useState(false);
+  const [showBuyCoins, setShowBuyCoins] = useState(false);
+  const [claimingCoins, setClaimingCoins] = useState(false);
   const [activeEpisode, setActiveEpisode] = useState(null);
   const [playingPlaylist, setPlayingPlaylist] = useState(null);
   const [playingEpisodes, setPlayingEpisodes] = useState([]);
@@ -497,6 +500,23 @@ export default function App() {
     }
   }
 
+  function openBuyCoins() {
+    setLockedEpisode(null);
+    setShowBuyCoins(true);
+  }
+
+  async function handleCoinClaim(coins) {
+    setClaimingCoins(true);
+    try {
+      await api('/api/coin-claim', { method: 'POST', body: JSON.stringify({ coins }) });
+      setMe(await api('/api/whoami'));
+    } catch (err) {
+      alert(`Could not submit payment claim: ${err.message}`);
+    } finally {
+      setClaimingCoins(false);
+    }
+  }
+
   useEffect(() => {
     (async () => {
       try {
@@ -557,7 +577,7 @@ export default function App() {
     })();
   }, []);
 
-  const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile && !showUpi && !showPremiumUsers && !showAllUsers && !showUsage;
+  const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile && !showUpi && !showBuyCoins && !showPremiumUsers && !showAllUsers && !showUsage;
   const [audioSrc, setAudioSrc] = useState(null);
   const objectUrlRef = useRef(null);
   // Episode currently mid-download (tapped but not yet fully cached) - drives
@@ -859,6 +879,13 @@ export default function App() {
             onBuyPremium={handleBuyPremium}
             buying={buyingPremium}
           />
+        ) : showBuyCoins ? (
+          <BuyCoins
+            pendingClaim={me?.pendingCoinClaim}
+            claiming={claimingCoins}
+            onClaim={handleCoinClaim}
+            onBack={() => setShowBuyCoins(false)}
+          />
         ) : showPremiumUsers ? (
           <AdminPremiumUsers onBack={() => setShowPremiumUsers(false)} />
         ) : showAllUsers ? (
@@ -874,6 +901,7 @@ export default function App() {
               setShowAdmin(true);
             }}
             onOpenUpi={openUpi}
+            onOpenBuyCoins={openBuyCoins}
             onOpenPremiumUsers={() => {
               setShowProfile(false);
               setShowPremiumUsers(true);

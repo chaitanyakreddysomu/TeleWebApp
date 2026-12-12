@@ -1,6 +1,6 @@
 const { sbFetch } = require('./_lib/supabase');
 const { resolvePlaylistId } = require('./_lib/resolve-playlist');
-const { grantPremiumDays } = require('./_lib/access');
+const { grantPremiumDays, addCoins } = require('./_lib/access');
 const { entitiesToHtml } = require('./_lib/telegram-entities');
 const { saveMiniAppUser } = require('./_lib/mini-users');
 const { runBroadcast } = require('./remind-broadcast-background');
@@ -453,6 +453,59 @@ exports.handler = async (event) => {
     }
 
     const claimId = dataId;
+
+    if (action === 'approve_coin_claim' || action === 'reject_coin_claim') {
+      const coinRows = await sbFetch(`coin_claims?select=*&id=eq.${encodeURIComponent(claimId)}`);
+      const coinClaim = coinRows[0];
+      if (!coinClaim || coinClaim.status !== 'pending') {
+        await callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Already handled' });
+        return { statusCode: 200, body: 'coin claim not pending' };
+      }
+
+      if (action === 'approve_coin_claim') {
+        const newBalance = await addCoins(coinClaim.telegram_id, coinClaim.coins);
+        await sbFetch(`coin_claims?id=eq.${encodeURIComponent(claimId)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'approved', resolved_at: new Date().toISOString() }),
+          prefer: 'return=minimal',
+        });
+        await callBot('sendMessage', {
+          chat_id: coinClaim.telegram_id,
+          text: [
+            '✅ Payment confirmed',
+            '',
+            `Coins added: ${coinClaim.coins}`,
+            `New balance: ${newBalance}`,
+            '',
+            'Enjoy 🎉',
+          ].join('\n'),
+        });
+        await callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Approved' });
+        await callBot('editMessageText', {
+          chat_id: cb.message.chat.id,
+          message_id: cb.message.message_id,
+          text: `${cb.message.text}\n\n✅ Approved`,
+        });
+      } else {
+        await sbFetch(`coin_claims?id=eq.${encodeURIComponent(claimId)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: 'rejected', resolved_at: new Date().toISOString() }),
+          prefer: 'return=minimal',
+        });
+        await callBot('sendMessage', {
+          chat_id: coinClaim.telegram_id,
+          text: "❌ We couldn't confirm your payment. Please try again or contact support.",
+        });
+        await callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Rejected' });
+        await callBot('editMessageText', {
+          chat_id: cb.message.chat.id,
+          message_id: cb.message.message_id,
+          text: `${cb.message.text}\n\n❌ Rejected`,
+        });
+      }
+      return { statusCode: 200, body: 'handled' };
+    }
+
     if (action !== 'approve_claim' && action !== 'reject_claim') {
       return { statusCode: 200, body: 'ignored callback' };
     }
