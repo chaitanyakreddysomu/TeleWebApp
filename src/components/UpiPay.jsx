@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Crown } from 'lucide-react';
+import { ArrowLeft, Crown, Smartphone } from 'lucide-react';
 import { UPI_PLANS, buildUpiLink, buildUpiQrImageUrl } from '../upiConfig.js';
 import { PREMIUM_PLANS } from './Paywall.jsx';
 
@@ -83,6 +83,10 @@ export default function UpiPay({ pendingClaim, onBack, onClaim, claiming, onBuyP
           <div className="upi-qr-wrap">
             <img src={buildUpiQrImageUrl(upiLink)} alt="UPI QR code" className="upi-qr" />
           </div>
+
+          <a href={upiLink} className="upi-app-btn">
+            <Smartphone size={16} /> Pay with UPI app
+          </a>
 
           <button type="button" className="upi-paid-btn" disabled={claiming} onClick={() => onClaim(planId)}>
             {claiming ? 'Submitting…' : 'I have paid'}

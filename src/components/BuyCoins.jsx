@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, Coins } from 'lucide-react';
+import { ArrowLeft, Coins, Smartphone } from 'lucide-react';
 import { buildUpiLink, buildUpiQrImageUrl } from '../upiConfig.js';
 
 // UPI needs a human to approve it overnight - mirror the backend's block here
@@ -91,6 +91,15 @@ export default function BuyCoins({ pendingClaim, onBack, onClaim, claiming }) {
       <div className="upi-qr-wrap">
         <img src={buildUpiQrImageUrl(upiLink)} alt="UPI QR code" className="upi-qr" />
       </div>
+
+      <a
+        href={upiLink}
+        className={`upi-app-btn${upiBlocked || !amount ? ' disabled' : ''}`}
+        aria-disabled={upiBlocked || !amount}
+        onClick={(e) => { if (upiBlocked || !amount) e.preventDefault(); }}
+      >
+        <Smartphone size={16} /> Pay with UPI app
+      </a>
 
       <button
         type="button"

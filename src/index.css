@@ -1423,6 +1423,27 @@ h2.playlist-hero-title {
 }
 .upi-paid-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .upi-paid-btn:disabled { opacity: 0.6; cursor: default; }
+.upi-app-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.9em;
+  font-weight: 600;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+.upi-app-btn.disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
 .upi-pending {
   background: var(--card);
   border: 1px solid var(--border);
