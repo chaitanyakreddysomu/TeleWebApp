@@ -110,31 +110,6 @@ function clearEpisodeSession(telegramId) {
   episodeSessions.delete(telegramId);
 }
 
-// Persisted fallback for when the in-memory session above is gone (cold start,
-// or just sending a new batch hours later): remembers which playlist the admin
-// picked last, so audio sent without re-running /episodes still lands somewhere
-// sensible instead of being rejected.
-async function getLastPlaylist(telegramId) {
-  const rows = await sbFetch(
-    `bot_admin_state?select=last_playlist_id,last_playlist_title&telegram_id=eq.${encodeURIComponent(telegramId)}`
-  );
-  const row = rows[0];
-  return row?.last_playlist_id ? { id: row.last_playlist_id, title: row.last_playlist_title } : null;
-}
-
-async function setLastPlaylist(telegramId, playlistId, playlistTitle) {
-  await sbFetch('bot_admin_state?on_conflict=telegram_id', {
-    method: 'POST',
-    body: JSON.stringify({
-      telegram_id: telegramId,
-      last_playlist_id: playlistId,
-      last_playlist_title: playlistTitle,
-      updated_at: new Date().toISOString(),
-    }),
-    prefer: 'resolution=merge-duplicates,return=minimal',
-  });
-}
-
 // 3 buttons per row, 5 rows per page = 15 playlists per page, alphabetical
 // (playlists arrive pre-sorted by title.asc), plus a nav row when there's more
 // than one page.
@@ -237,6 +212,12 @@ exports.handler = async (event) => {
         return { statusCode: 200, body: 'add prompt' };
       }
 
+      if (text === '/done') {
+        clearEpisodeSession(fromId);
+        await callBot('sendMessage', { chat_id: chatId, text: 'Upload stopped. Send /episodes to start again.' });
+        return { statusCode: 200, body: 'upload stopped' };
+      }
+
       if (text === '/episodes') {
         const playlists = await sbFetch('playlists?select=id,title&order=title.asc');
         if (playlists.length === 0) {
@@ -308,15 +289,6 @@ exports.handler = async (event) => {
       }
 
       const audio = message.audio || message.voice;
-      if (audio && !(session?.awaiting === 'count' || session?.awaiting === 'audio')) {
-        // No live session (cold start, or just a new batch later) - fall back to
-        // the last playlist picked, so this keeps going instead of being rejected.
-        const last = await getLastPlaylist(fromId);
-        if (last) {
-          setEpisodeSession(fromId, { awaiting: 'audio', playlistId: last.id, playlistTitle: last.title, count: 0 });
-        }
-      }
-
       const activeSession = getEpisodeSession(fromId);
       if ((activeSession?.awaiting === 'count' || activeSession?.awaiting === 'audio') && audio) {
         // Re-send (not copyMessage) into the private channel: copyMessage only
@@ -444,12 +416,11 @@ exports.handler = async (event) => {
         playlistId: playlist.id,
         playlistTitle: playlist.title,
       });
-      await setLastPlaylist(String(cb.from.id), playlist.id, playlist.title);
       await callBot('answerCallbackQuery', { callback_query_id: cb.id });
       await callBot('editMessageText', {
         chat_id: cb.message.chat.id,
         message_id: cb.message.message_id,
-        text: `Selected "${playlist.title}". Start sending audio files.`,
+        text: `Selected "${playlist.title}". Start sending audio files, then send /done to stop.`,
       });
       return { statusCode: 200, body: 'playlist picked' };
     }
