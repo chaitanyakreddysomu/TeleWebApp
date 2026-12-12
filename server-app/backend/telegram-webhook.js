@@ -16,6 +16,11 @@ const openAppButton = MINI_APP_URL
   ? [[{ text: '🎧 Open app - browse series', url: MINI_APP_URL }]]
   : [];
 
+// Button under every payment approved/rejected message to the payer.
+const goToAppMarkup = MINI_APP_URL
+  ? { reply_markup: { inline_keyboard: [[{ text: 'Go To App', url: MINI_APP_URL }]] } }
+  : {};
+
 const BOT_API = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
 
 // Render's connection to Telegram has intermittent ETIMEDOUT blips (same
@@ -509,7 +514,7 @@ exports.handler = async (event) => {
             '',
             'You can purchase coins like this anytime.',
           ].join('\n'),
-          ...(MINI_APP_URL ? { reply_markup: { inline_keyboard: [[{ text: '🪙 Buy more coins', url: MINI_APP_URL }]] } } : {}),
+          ...goToAppMarkup,
         }));
         await settleTelegram('coin claim approved: answer callback', () => callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Approved' }));
         await settleTelegram('coin claim approved: edit admin message', () => callBot('editMessageText', {
@@ -526,6 +531,7 @@ exports.handler = async (event) => {
         await settleTelegram('coin claim rejected: notify payer', () => callBot('sendMessage', {
           chat_id: coinClaim.telegram_id,
           text: "❌ We couldn't confirm your payment. Please try again or contact support.",
+          ...goToAppMarkup,
         }));
         await settleTelegram('coin claim rejected: answer callback', () => callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Rejected' }));
         await settleTelegram('coin claim rejected: edit admin message', () => callBot('editMessageText', {
@@ -565,6 +571,7 @@ exports.handler = async (event) => {
           '',
           'Enjoy your premium 🎉',
         ].join('\n'),
+        ...goToAppMarkup,
       }));
       await settleTelegram('premium claim approved: answer callback', () => callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Approved' }));
       await settleTelegram('premium claim approved: edit admin message', () => callBot('editMessageText', {
@@ -581,6 +588,7 @@ exports.handler = async (event) => {
       await settleTelegram('premium claim rejected: notify payer', () => callBot('sendMessage', {
         chat_id: claim.telegram_id,
         text: "❌ We couldn't confirm your payment. Please try again or contact support.",
+        ...goToAppMarkup,
       }));
       await settleTelegram('premium claim rejected: answer callback', () => callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Rejected' }));
       await settleTelegram('premium claim rejected: edit admin message', () => callBot('editMessageText', {
