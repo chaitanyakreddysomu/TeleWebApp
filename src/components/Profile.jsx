@@ -1,6 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeft, Plus, Crown, QrCode, Users, List, Coins, PlayCircle, Gauge, Trash2 } from 'lucide-react';
-import { clearAudioCache } from '../audioCache.js';
+import { clearAudioCache, getAudioCacheSize } from '../audioCache.js';
+
+function fmtCacheSize(bytes) {
+  if (!bytes) return '0 MB';
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+}
 
 export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, onOpenAllUsers, onOpenUpi, onOpenUsage, onWatchAd }) {
   const fullName = [me?.firstName, me?.lastName].filter(Boolean).join(' ') || 'Guest';
@@ -10,13 +16,18 @@ export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, o
     : null;
 
   const [clearing, setClearing] = useState(false);
+  const [cacheSize, setCacheSize] = useState(null);
+
+  useEffect(() => {
+    getAudioCacheSize().then(setCacheSize);
+  }, []);
 
   async function handleClearCache() {
     if (!window.confirm('Clear all downloaded episodes on this device? You will need to re-download them to listen offline again.')) return;
     setClearing(true);
     try {
       await clearAudioCache();
-      alert('Downloaded episodes cleared.');
+      setCacheSize(0);
     } finally {
       setClearing(false);
     }
@@ -35,8 +46,9 @@ export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, o
         {me?.isAdmin && <div className="profile-admin-badge">Admin</div>}
       </div>
 
-      <button type="button" className="profile-admin-action" onClick={handleClearCache} disabled={clearing}>
-        <Trash2 size={18} /> {clearing ? 'Clearing…' : 'Clear downloaded episodes'}
+      <button type="button" className="profile-admin-action" onClick={handleClearCache} disabled={clearing || !cacheSize}>
+        <Trash2 size={18} />
+        {clearing ? 'Clearing…' : `Clear downloaded episodes${cacheSize ? ` (${fmtCacheSize(cacheSize)})` : ''}`}
       </button>
 
       {me?.isAdmin && (

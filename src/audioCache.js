@@ -50,6 +50,26 @@ export async function isCached(episodeId) {
   }
 }
 
+// Total size of every locally-downloaded episode, for the "Clear downloaded
+// episodes" button's size label - there's no cheaper way to get this per
+// cache than actually reading each entry's blob, but with at most
+// MAX_CACHED_EPISODES (15) entries this is still fast.
+export async function getAudioCacheSize() {
+  if (!('caches' in window)) return 0;
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    const keys = await cache.keys();
+    let total = 0;
+    for (const key of keys) {
+      const res = await cache.match(key);
+      if (res) total += (await res.blob()).size;
+    }
+    return total;
+  } catch {
+    return 0;
+  }
+}
+
 // Wipes every locally-downloaded episode on this device (Profile's "Clear
 // cache" button) - there was previously no way to reclaim this space short
 // of clearing the whole site's storage from the browser/Telegram's own
