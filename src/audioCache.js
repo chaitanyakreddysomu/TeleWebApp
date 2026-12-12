@@ -50,6 +50,21 @@ export async function isCached(episodeId) {
   }
 }
 
+// Wipes every locally-downloaded episode on this device (Profile's "Clear
+// cache" button) - there was previously no way to reclaim this space short
+// of clearing the whole site's storage from the browser/Telegram's own
+// settings, which most users wouldn't know how to find.
+export async function clearAudioCache() {
+  if ('caches' in window) {
+    try {
+      await caches.delete(CACHE_NAME);
+    } catch {
+      // best-effort
+    }
+  }
+  localStorage.removeItem(ORDER_KEY);
+}
+
 // Stores an already-downloaded full episode (see progressiveAudio.js, which
 // does the one full-file fetch) so the NEXT play of this same episode is
 // instant and offline-capable. Caps how many episodes stay cached (oldest

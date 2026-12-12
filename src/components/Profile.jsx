@@ -1,4 +1,6 @@
-import { ArrowLeft, Plus, Crown, QrCode, Users, List, Coins, PlayCircle, Gauge } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowLeft, Plus, Crown, QrCode, Users, List, Coins, PlayCircle, Gauge, Trash2 } from 'lucide-react';
+import { clearAudioCache } from '../audioCache.js';
 
 export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, onOpenAllUsers, onOpenUpi, onOpenUsage, onWatchAd }) {
   const fullName = [me?.firstName, me?.lastName].filter(Boolean).join(' ') || 'Guest';
@@ -6,6 +8,19 @@ export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, o
   const daysLeft = me?.premiumUntil
     ? Math.max(0, Math.ceil((new Date(me.premiumUntil).getTime() - Date.now()) / 86400000))
     : null;
+
+  const [clearing, setClearing] = useState(false);
+
+  async function handleClearCache() {
+    if (!window.confirm('Clear all downloaded episodes on this device? You will need to re-download them to listen offline again.')) return;
+    setClearing(true);
+    try {
+      await clearAudioCache();
+      alert('Downloaded episodes cleared.');
+    } finally {
+      setClearing(false);
+    }
+  }
 
   return (
     <section className="episodes">
@@ -19,6 +34,10 @@ export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, o
         {me?.username && <div className="profile-username">@{me.username}</div>}
         {me?.isAdmin && <div className="profile-admin-badge">Admin</div>}
       </div>
+
+      <button type="button" className="profile-admin-action" onClick={handleClearCache} disabled={clearing}>
+        <Trash2 size={18} /> {clearing ? 'Clearing…' : 'Clear downloaded episodes'}
+      </button>
 
       {me?.isAdmin && (
         <>
