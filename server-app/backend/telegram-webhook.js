@@ -5,7 +5,7 @@ const { entitiesToHtml } = require('./_lib/telegram-entities');
 const { saveMiniAppUser } = require('./_lib/mini-users');
 const { runBroadcast } = require('./remind-broadcast-background');
 const { keepAlive } = require('../server/keep-alive');
-const { handleMembership, fallbackUploadChat, getChannel, isBackupActive } = require('./_lib/backup');
+const { handleMembership, handleDecision, fallbackUploadChat, getChannel, isBackupActive } = require('./_lib/backup');
 
 // Shown on /start so opening the app is a single tap instead of typing
 // anything. This is the bot's Mini App *direct link* from BotFather
@@ -471,6 +471,11 @@ exports.handler = async (event) => {
         photoFileId: session.photoFileId,
       }));
       return { statusCode: 200, body: 'broadcast started' };
+    }
+
+    if (action === 'backup_yes' || action === 'backup_no') {
+      await settleTelegram('backup decision', () => handleDecision(cb, action === 'backup_yes', dataId, callBot));
+      return { statusCode: 200, body: 'backup decision' };
     }
 
     const claimId = dataId;

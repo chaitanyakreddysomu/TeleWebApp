@@ -57,20 +57,36 @@ async function fallbackUploadChat() {
   return channel && !channel.removed ? channel.chatId : null;
 }
 
-// Bot added to / removed from a channel (my_chat_member update). Only the admin
-// can connect one, so nobody else can have every episode sent to them.
+async function connect(chatId, title, tell) {
+  const current = await getChannel();
+  if (current && !current.removed && current.chatId !== chatId) {
+    await tell(`"${current.title}" is already the backup channel. To use "${title}" instead, remove me from "${current.title}" first, then add me again there.`);
+    return;
+  }
+  await setSetting('backup_channel', { chatId, title });
+  failed.clear();
+  lastError = null;
+  await tell(`✅ "${title}" is now the backup channel. Copying has started - see Profile in the app for progress.`);
+}
+
+const tellAdmin = (callBot) => (text, extra) => callBot('sendMessage', { chat_id: process.env.ADMIN_TELEGRAM_ID, text, ...extra });
+
+// Bot added to / removed from a channel (my_chat_member update). The admin
+// adding it connects the channel at once. Anyone else adding it only asks the
+// admin, so nobody can have every episode sent to them without a Yes.
 async function handleMembership(update, callBot) {
   const { chat, from, new_chat_member: member } = update;
   if (chat.type !== 'channel') return;
   const chatId = String(chat.id);
   if (chatId === String(process.env.TELEGRAM_CHANNEL_ID)) return;
 
-  const admin = process.env.ADMIN_TELEGRAM_ID;
-  const tell = (text) => callBot('sendMessage', { chat_id: admin, text });
+  const tell = tellAdmin(callBot);
+  const title = chat.title || chatId;
   const current = await getChannel();
   const canPost = member.status === 'administrator' && member.can_post_messages !== false;
 
   if (!canPost) {
+    await setSetting(`backup_pending_${chatId}`, { cancelled: true });
     if (current?.chatId === chatId && !current.removed) {
       await setSetting('backup_channel', { ...current, removed: true });
       await tell(`⚠️ I can no longer post in the backup channel "${current.title}". Copying has stopped.`);
@@ -78,16 +94,38 @@ async function handleMembership(update, callBot) {
     return;
   }
 
-  if (String(from.id) !== String(admin)) return;
-  if (current && !current.removed && current.chatId !== chatId) {
-    await tell(`"${current.title}" is already the backup channel. To use "${chat.title}" instead, remove me from "${current.title}" first, then add me again here.`);
-    return;
-  }
+  if (String(from.id) === String(process.env.ADMIN_TELEGRAM_ID)) return connect(chatId, title, tell);
+  if (current?.chatId === chatId && !current.removed) return; // only its permissions changed
 
-  await setSetting('backup_channel', { chatId, title: chat.title || chatId });
-  failed.clear();
-  lastError = null;
-  await tell(`✅ "${chat.title}" is now the backup channel. Copying has started - see Profile in the app for progress.`);
+  await setSetting(`backup_pending_${chatId}`, { title });
+  const who = [from.first_name, from.last_name].filter(Boolean).join(' ') || 'Someone';
+  await tell(
+    `${who}${from.username ? ` (@${from.username})` : ''}, ID ${from.id}, added me to the channel "${title}".\n\nUse it as the backup channel? All episodes will be copied there. Tap Yes only if this is your own channel.`,
+    {
+      reply_markup: {
+        inline_keyboard: [[
+          { text: '✅ Yes', callback_data: `backup_yes:${chatId}` },
+          { text: '❌ No', callback_data: `backup_no:${chatId}` },
+        ]],
+      },
+    }
+  );
+}
+
+// The admin's Yes / No on the question above (the webhook has already checked
+// that it is the admin who tapped).
+async function handleDecision(cb, accept, chatId, callBot) {
+  await callBot('answerCallbackQuery', { callback_query_id: cb.id });
+  const pending = await getSetting(`backup_pending_${chatId}`, null);
+  const result = !pending?.title || pending.cancelled ? '⌛ This request is no longer valid. Remove me from that channel and add me again.' : accept ? '✅ Yes' : '❌ Not used';
+  await callBot('editMessageText', {
+    chat_id: cb.message.chat.id,
+    message_id: cb.message.message_id,
+    text: `${cb.message.text}\n\n${result}`,
+  });
+  if (!pending?.title || pending.cancelled) return;
+  await setSetting(`backup_pending_${chatId}`, { cancelled: true });
+  if (accept) await connect(chatId, pending.title, tellAdmin(callBot));
 }
 
 class ChannelError extends Error {}
@@ -232,6 +270,7 @@ module.exports = {
   fallbackUploadChat,
   getChannel,
   handleMembership,
+  handleDecision,
   copyBatch,
   startBackupCopier,
   getStatus,

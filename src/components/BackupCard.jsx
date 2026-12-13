@@ -42,7 +42,7 @@ export default function BackupCard() {
       {data.sqlNeeded ? (
         <div className="usage-card-hint">Run the backup SQL in Supabase first.</div>
       ) : !data.title ? (
-        <div className="usage-card-hint">Create a new channel and add the bot as admin. Copying starts by itself.</div>
+        <div className="usage-card-hint">Create a new channel and add the bot as admin. If another account adds it, the bot asks you first.</div>
       ) : (
         <>
           <div className="usage-bar-row">
