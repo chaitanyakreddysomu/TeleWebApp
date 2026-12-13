@@ -34,6 +34,8 @@ export default function App() {
   const [activePlaylist, setActivePlaylist] = useState(null);
   const [episodes, setEpisodes] = useState([]);
   const [episodesLoading, setEpisodesLoading] = useState(false);
+  const [series, setSeries] = useState(null); // paid-series lock info for the open playlist
+  const [unlockingSeries, setUnlockingSeries] = useState(false);
   const [lockedEpisode, setLockedEpisode] = useState(null);
   const [buyingPremium, setBuyingPremium] = useState(false);
   const [showUpi, setShowUpi] = useState(false);
@@ -65,6 +67,7 @@ export default function App() {
   async function openPlaylist(playlist) {
     setActivePlaylist(playlist);
     setEpisodes([]);
+    setSeries(null);
     setEpisodesLoading(true);
     try {
       // First page only, so a big series (hundreds/thousands of episodes)
@@ -72,10 +75,11 @@ export default function App() {
       // list's JSON to arrive. The rest loads in the background below and
       // gets appended once it's in - by then the user's already looking at
       // episode 1.
-      const { items, total } = await api(
+      const { items, total, series: seriesInfo } = await api(
         `/api/episodes?playlistId=${encodeURIComponent(playlist.id)}&limit=${EPISODE_PAGE_SIZE}&offset=0`
       );
       setEpisodes(items);
+      setSeries(seriesInfo || null);
       setEpisodesLoading(false);
 
       if (total > items.length) {
@@ -344,6 +348,26 @@ export default function App() {
   function dismissPlayer() {
     setActiveEpisode(null);
     setShowNowPlaying(false);
+  }
+
+  async function handleUnlockSeries() {
+    if (!activePlaylist || !series) return;
+    if (!window.confirm(`Unlock "${activePlaylist.title}" for ${series.price} coins?`)) return;
+    setUnlockingSeries(true);
+    try {
+      const { coins } = await api('/api/unlock-series', {
+        method: 'POST',
+        body: JSON.stringify({ playlistId: activePlaylist.id }),
+      });
+      setMe((prev) => (prev ? { ...prev, coins } : prev));
+      // Next/previous keeps its own copy of the list - drop the preview-only one.
+      if (playingPlaylist?.id === activePlaylist.id) setPlayingEpisodes([]);
+      await openPlaylist(activePlaylist);
+    } catch (err) {
+      alert(`Could not unlock series: ${err.message}`);
+    } finally {
+      setUnlockingSeries(false);
+    }
   }
 
   function handleLockedTap(ep) {
@@ -953,6 +977,10 @@ export default function App() {
               allPlaylists={playlists}
               onLockedTap={handleLockedTap}
               onShareLink={shareLink}
+              series={series}
+              unlocking={unlockingSeries}
+              onUnlockSeries={handleUnlockSeries}
+              onBuyCoins={openBuyCoins}
             />
         ) : playlistsLoading ? (
           <HomeSkeleton />

@@ -1724,6 +1724,31 @@ input[type="text"]:focus, select:focus, textarea:focus {
 }
 
 .edit-image-row { display: flex; align-items: center; gap: 12px; }
+
+.edit-switch-row { display: flex; align-items: stretch; gap: 8px; }
+.edit-switch-field { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.edit-switch-title { font-size: 0.82em; font-weight: 600; color: var(--text); }
+.edit-switch { display: flex; align-items: center; gap: 6px; font-size: 0.8em; font-weight: 600; color: var(--muted); }
+.edit-switch .selected { color: var(--text); }
+.edit-switch-divider { width: 1px; background: var(--border); }
+
+.series-lock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 20px 16px;
+  text-align: center;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.series-lock-icon { width: 46px; height: 46px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--primary-soft); color: var(--primary); }
+.series-lock-title { font-weight: 700; }
+.series-lock-text { font-size: 0.86em; color: var(--muted); }
+.series-lock-balance { display: flex; align-items: center; gap: 6px; font-size: 0.86em; font-weight: 600; }
+.series-lock button { width: 100%; max-width: 260px; margin-top: 4px; }
 .edit-image-preview {
   width: 56px;
   height: 56px;

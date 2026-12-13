@@ -1,6 +1,7 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
 const { isPremiumOnlyMode, getPremiumUntil, isPremiumActive } = require('./_lib/access');
+const { getSeriesGate, getPreviewIds, DEFAULT_PRICE } = require('./_lib/series');
 
 // A single episode plus its owning playlist's basics - just enough to
 // restore the floating player and show its title/cover. Used on app
@@ -24,7 +25,7 @@ exports.handler = async (event) => {
   if (!episode) return { statusCode: 404, body: JSON.stringify({ error: 'Episode not found' }) };
 
   const playlistRows = await sbFetch(
-    `playlists?select=id,title,description,image_file_id,status,genre,active&id=eq.${encodeURIComponent(episode.playlist_id)}`
+    `playlists?select=*&id=eq.${encodeURIComponent(episode.playlist_id)}`
   );
   const p = playlistRows[0];
 
@@ -42,11 +43,15 @@ exports.handler = async (event) => {
   }
 
   const { playlist_id, ...episodeOut } = episode;
+  const gate = await getSeriesGate(telegramId, playlist_id);
+  const locked = gate
+    ? gate.locked && !(await getPreviewIds(playlist_id)).has(episode.id)
+    : premiumOnly && !premiumActive;
 
   return {
     statusCode: 200,
     body: JSON.stringify({
-      episode: { ...episodeOut, locked: premiumOnly && !premiumActive },
+      episode: { ...episodeOut, locked },
       playlist: p
         ? {
             id: p.id,
@@ -58,6 +63,8 @@ exports.handler = async (event) => {
             status: p.status || 'running',
             genre: p.genre || null,
             active: p.active !== false,
+            isPaid: p.is_paid === true,
+            priceCoins: p.price_coins ?? DEFAULT_PRICE,
           }
         : null,
     }),

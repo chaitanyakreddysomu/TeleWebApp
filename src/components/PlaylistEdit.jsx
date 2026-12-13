@@ -2,12 +2,36 @@ import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { initData } from '../api.js';
 
+function SwitchField({ title, offLabel, onLabel, checked, onChange }) {
+  return (
+    <div className="edit-switch-field">
+      <span className="edit-switch-title">{title}</span>
+      <div className="edit-switch">
+        <span className={checked ? '' : 'selected'}>{offLabel}</span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={checked}
+          aria-label={`${title}: ${checked ? onLabel : offLabel}`}
+          className={`settings-toggle${checked ? ' on' : ''}`}
+          onClick={() => onChange(!checked)}
+        >
+          <span className="settings-toggle-knob" />
+        </button>
+        <span className={checked ? 'selected' : ''}>{onLabel}</span>
+      </div>
+    </div>
+  );
+}
+
 export default function PlaylistEdit({ playlist, onSaved, onBack }) {
   const [title, setTitle] = useState(playlist.title);
   const [status, setStatus] = useState(playlist.status || 'running');
   const [genre, setGenre] = useState(playlist.genre || '');
   const [description, setDescription] = useState(playlist.description || '');
   const [active, setActive] = useState(playlist.active !== false);
+  const [isPaid, setIsPaid] = useState(playlist.isPaid === true);
+  const [price, setPrice] = useState(String(playlist.priceCoins ?? 50));
   const [episodeCountMode, setEpisodeCountMode] = useState(
     playlist.episodeCountOverride == null ? 'auto' : 'manual'
   );
@@ -37,6 +61,8 @@ export default function PlaylistEdit({ playlist, onSaved, onBack }) {
       form.append('genre', genre.trim());
       form.append('description', description.trim());
       form.append('active', String(active));
+      form.append('isPaid', String(isPaid));
+      if (isPaid) form.append('priceCoins', price.trim());
       form.append('episodeCountOverride', episodeCountMode === 'manual' ? episodeCountValue.trim() : '');
       if (file) form.append('image', file);
 
@@ -114,13 +140,18 @@ export default function PlaylistEdit({ playlist, onSaved, onBack }) {
           />
         </label>
 
-        <label>
-          Visibility
-          <select value={active ? 'active' : 'inactive'} onChange={(e) => setActive(e.target.value === 'active')}>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive (hidden from users)</option>
-          </select>
-        </label>
+        <div className="edit-switch-row">
+          <SwitchField title="Type" offLabel="Free" onLabel="Paid" checked={isPaid} onChange={setIsPaid} />
+          <div className="edit-switch-divider" />
+          <SwitchField title="Visibility" offLabel="Inactive" onLabel="Active" checked={active} onChange={setActive} />
+        </div>
+
+        {isPaid && (
+          <label>
+            Price (coins to unlock the full series)
+            <input type="number" min="1" step="1" value={price} onChange={(e) => setPrice(e.target.value)} required />
+          </label>
+        )}
 
         <label>
           Episode count

@@ -1,14 +1,7 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
-const { isPremiumOnlyMode, getPremiumUntil, isPremiumActive } = require('./_lib/access');
-
-// Picks out a leading episode number from the file name (e.g. "Ep 152 - X.m4a" -> 152)
-// so episodes sort in numeric order instead of upload order.
-function episodeNumber(fileName) {
-  if (!fileName) return null;
-  const match = fileName.match(/(\d+)/);
-  return match ? parseInt(match[1], 10) : null;
-}
+const { isPremiumOnlyMode, getPremiumUntil, isPremiumActive, getCoins } = require('./_lib/access');
+const { FREE_PREVIEW, sortEpisodes, getSeriesGate } = require('./_lib/series');
 
 exports.handler = async (event) => {
   const user = verifyInitData(getInitData(event), process.env.TELEGRAM_BOT_TOKEN);
@@ -37,17 +30,7 @@ exports.handler = async (event) => {
     `episodes?select=${selectFields}&playlist_id=eq.${encodeURIComponent(playlistId)}&order=created_at.asc`
   );
 
-  // Numbered episodes sort first by that number; anything without a detectable
-  // number keeps its original (upload-order) position at the end.
-  const numbered = [];
-  const unnumbered = [];
-  for (const ep of episodes) {
-    const n = episodeNumber(ep.file_name);
-    if (n === null) unnumbered.push(ep);
-    else numbered.push({ ...ep, _n: n });
-  }
-  numbered.sort((a, b) => a._n - b._n);
-  const items = [...numbered.map(({ _n, ...ep }) => ep), ...unnumbered];
+  const items = sortEpisodes(episodes);
 
   const telegramId = String(user.id);
   let premiumUntil = null;
@@ -67,9 +50,17 @@ exports.handler = async (event) => {
     console.error('episodes: access lookup failed (migration not run?)', err.message);
   }
 
-  const annotated = items.map((ep) => ({
+  // Paid series (test accounts only): a locked one sends just the free
+  // preview; a bought one is fully open even in premium-only mode.
+  const gate = await getSeriesGate(telegramId, playlistId);
+  const seriesLocked = !!gate?.locked && items.length > FREE_PREVIEW;
+  const series = seriesLocked
+    ? { locked: true, price: gate.price, total: items.length, coins: await getCoins(telegramId) }
+    : null;
+
+  const annotated = (seriesLocked ? items.slice(0, FREE_PREVIEW) : items).map((ep) => ({
     ...ep,
-    locked: premiumOnly && !premiumActive,
+    locked: !gate && premiumOnly && !premiumActive,
   }));
 
   // A big series (hundreds-to-thousands of episodes) sends a correspondingly
@@ -95,6 +86,7 @@ exports.handler = async (event) => {
     body: JSON.stringify({
       items: page,
       total: annotated.length,
+      series,
       access: {
         premiumOnly,
         premiumActive,

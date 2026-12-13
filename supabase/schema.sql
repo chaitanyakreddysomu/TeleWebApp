@@ -14,8 +14,23 @@ create table if not exists playlists (
   -- a red "inactive" treatment in the grid) so it can be fixed up and
   -- reactivated without losing its episodes.
   active boolean not null default true,
+  -- true = paid series, false = free. Set from the Edit Series screen.
+  is_paid boolean not null default false,
   created_at timestamptz default now()
 );
+alter table playlists add column if not exists is_paid boolean not null default false;
+-- Coins needed to unlock a paid series.
+alter table playlists add column if not exists price_coins integer not null default 50;
+
+-- One row per series a user has bought with coins.
+create table if not exists series_unlocks (
+  telegram_id text not null,
+  playlist_id uuid not null references playlists(id) on delete cascade,
+  price_coins integer not null,
+  created_at timestamptz default now(),
+  primary key (telegram_id, playlist_id)
+);
+alter table series_unlocks enable row level security;
 
 create table if not exists episodes (
   id uuid primary key default gen_random_uuid(),

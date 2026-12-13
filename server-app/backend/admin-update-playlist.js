@@ -34,7 +34,7 @@ exports.handler = async (event) => {
   }
 
   const { fields, fileBuffer, mimeType } = await parseMultipart(event);
-  const { playlistId, title, status, genre, description, episodeCountOverride, active } = fields;
+  const { playlistId, title, status, genre, description, episodeCountOverride, active, isPaid, priceCoins } = fields;
   if (!playlistId) {
     return { statusCode: 400, body: JSON.stringify({ error: 'playlistId is required' }) };
   }
@@ -51,6 +51,14 @@ exports.handler = async (event) => {
     patch.episode_count_override = episodeCountOverride.trim() ? parseInt(episodeCountOverride, 10) : null;
   }
   if (active !== undefined) patch.active = active === 'true';
+  if (isPaid !== undefined) patch.is_paid = isPaid === 'true';
+  if (priceCoins !== undefined) {
+    const price = Number(priceCoins);
+    if (!Number.isInteger(price) || price < 1) {
+      return { statusCode: 400, body: JSON.stringify({ error: 'Price must be a whole number of coins, 1 or more' }) };
+    }
+    patch.price_coins = price;
+  }
 
   if (fileBuffer) {
     const form = new FormData();

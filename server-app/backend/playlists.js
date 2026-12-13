@@ -1,5 +1,6 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
+const { DEFAULT_PRICE } = require('./_lib/series');
 
 exports.handler = async (event) => {
   const user = verifyInitData(getInitData(event), process.env.TELEGRAM_BOT_TOKEN);
@@ -7,7 +8,7 @@ exports.handler = async (event) => {
   const isAdmin = String(user.id) === String(process.env.ADMIN_TELEGRAM_ID);
 
   const [playlists, recentEpisodes] = await Promise.all([
-    sbFetch('playlists?select=id,title,description,image_file_id,status,genre,episode_count_override,active,episodes(count)&order=title'),
+    sbFetch('playlists?select=*,episodes(count)&order=title'),
     sbFetch('episodes?select=playlist_id,created_at&order=created_at.desc'),
   ]);
 
@@ -34,6 +35,8 @@ exports.handler = async (event) => {
     status: p.status || 'running',
     genre: p.genre || null,
     active: p.active !== false,
+    isPaid: p.is_paid === true,
+    priceCoins: p.price_coins ?? DEFAULT_PRICE,
     episodeCount: p.episode_count_override ?? (p.episodes?.[0]?.count ?? 0),
     episodeCountOverride: p.episode_count_override,
     latestEpisodeAt: latestByPlaylist.get(p.id) || null,

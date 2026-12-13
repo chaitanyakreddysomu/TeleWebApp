@@ -3,6 +3,9 @@
 // Node _lib/supabase.js instead of raw fetch with duplicated headers.
 const { isPremiumOnlyMode, getPremiumUntil, isPremiumActive } = require('../backend/_lib/access');
 const accessCache = require('../backend/_lib/access-cache');
+const { sbFetch } = require('../backend/_lib/supabase');
+const { getSeriesGate, getPreviewIds } = require('../backend/_lib/series');
+const { isTester } = require('../backend/_lib/testers');
 
 async function checkEpisodeAccess({ telegramId, episodeId }) {
   // No existence check here anymore - the caller (stream-routes.js) already
@@ -16,6 +19,14 @@ async function checkEpisodeAccess({ telegramId, episodeId }) {
   // access-cache.js). The old free-quota/ad-unlock/coin-unlock tier only
   // ever mattered in that same "off" branch, so it's unreachable now; see
   // _lib/access.js for where that logic still lives, unused.
+  // Paid series: only looked up for test accounts, so everyone else's play
+  // requests cost nothing extra.
+  if (isTester(telegramId)) {
+    const [episode] = await sbFetch(`episodes?select=playlist_id&id=eq.${encodeURIComponent(episodeId)}`);
+    const gate = episode && (await getSeriesGate(telegramId, episode.playlist_id));
+    if (gate) return !gate.locked || (await getPreviewIds(episode.playlist_id)).has(episodeId);
+  }
+
   let premiumOnly = accessCache.getPremiumOnlyModeIfFresh();
   if (premiumOnly === undefined) premiumOnly = await isPremiumOnlyMode();
   if (!premiumOnly) return true;

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download, Play, ChevronDown, Clock, HardDrive, Eye } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download, Play, ChevronDown, Clock, HardDrive, Eye, Coins } from 'lucide-react';
 import { isCached } from '../audioCache.js';
 import { EpisodeListSkeleton } from './Skeleton.jsx';
 
@@ -56,7 +56,7 @@ function fmtRelativeDate(iso) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 }
 
-export default function EpisodeList({ playlist, episodes, listLoading, onPlay, onToggle, onBack, activeId, playing, loading, progress, downloadingId, onCancelDownload, loadTimes, fullyDownloadedTimes, liveElapsed, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, allPlaylists, onLockedTap, onShareLink }) {
+export default function EpisodeList({ playlist, episodes, listLoading, onPlay, onToggle, onBack, activeId, playing, loading, progress, downloadingId, onCancelDownload, loadTimes, fullyDownloadedTimes, liveElapsed, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, allPlaylists, onLockedTap, onShareLink, series, unlocking, onUnlockSeries, onBuyCoins }) {
   // Which episodes are already fully downloaded on this device (Telegram-style:
   // a download arrow before that, a plain play icon once cached - no need to
   // re-fetch). Checked whenever the episode list changes.
@@ -211,7 +211,12 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
   const TWENTY_MB = 20 * 1024 * 1024;
   const oversizedEpisodes = episodes.filter((ep) => ep.file_size > TWENTY_MB);
 
-  const visibleEpisodes = range
+  // A locked paid series only receives its free preview episodes, so there
+  // are no ranges to pick from and the real count comes from the server.
+  const seriesLocked = !!series?.locked;
+  const episodeCount = seriesLocked ? series.total : episodes.length;
+
+  const visibleEpisodes = range && !seriesLocked
     ? episodes.filter((_ep, i) => {
         const n = effectiveNumbers[i];
         return n >= range[0] && n <= range[1];
@@ -676,7 +681,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
               <div className="skel-line skel-shimmer" style={{ width: 80 }} />
             ) : (
               <div className="playlist-header-count">
-                {episodes.length} episode{episodes.length === 1 ? '' : 's'}
+                {episodeCount} episode{episodeCount === 1 ? '' : 's'}
               </div>
             )}
           </div>
@@ -690,10 +695,10 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
           <div className="skel-line skel-shimmer" style={{ width: 90, height: 18 }} />
         ) : (
           <div className="list-header-count">
-            {episodes.length} episode{episodes.length === 1 ? '' : 's'}
+            {episodeCount} episode{episodeCount === 1 ? '' : 's'}
           </div>
         )}
-        {ranges.length > 1 && (
+        {!seriesLocked && ranges.length > 1 && (
           <div className="range-dropdown-wrap">
             <button type="button" className="range-dropdown-btn" onClick={() => setShowRangeMenu((v) => !v)}>
               {range ? `Episodes ${range[0]}-${range[1]}` : 'All episodes'}
@@ -893,6 +898,21 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
           );
         })}
       </div>
+      {seriesLocked && (
+        <div className="series-lock">
+          <div className="series-lock-icon"><Lock size={22} /></div>
+          <div className="series-lock-title">{series.total - episodes.length} more episodes are locked</div>
+          <div className="series-lock-text">Unlock the full series for {series.price} coins</div>
+          <div className="series-lock-balance"><Coins size={16} /> You have {series.coins} coin{series.coins === 1 ? '' : 's'}</div>
+          {series.coins >= series.price ? (
+            <button type="button" onClick={onUnlockSeries} disabled={unlocking}>
+              {unlocking ? 'Unlocking…' : `Unlock for ${series.price} coins`}
+            </button>
+          ) : (
+            <button type="button" onClick={onBuyCoins}>Buy coins</button>
+          )}
+        </div>
+      )}
         </>
       )}
       </div>
@@ -905,7 +925,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
           )}
           <div className="playlist-sidebar-about-row">
             <span>Episodes</span>
-            {listLoading ? <div className="skel-line skel-shimmer" style={{ width: 24, height: 10, margin: 0 }} /> : <span>{episodes.length}</span>}
+            {listLoading ? <div className="skel-line skel-shimmer" style={{ width: 24, height: 10, margin: 0 }} /> : <span>{episodeCount}</span>}
           </div>
           <div className="playlist-sidebar-about-row">
             <span>Status</span>
