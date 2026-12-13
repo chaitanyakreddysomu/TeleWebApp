@@ -195,14 +195,14 @@ async function copyBatch(gapMs = SEND_GAP_MS) {
   if (failed.size >= MAX_FAILED) return IDLE_MS;
   const skip = failed.size ? `&id=not.in.(${[...failed].join(',')})` : '';
   const rows = await sbFetch(
-    `episodes?select=id,title,file_name,file_id,backup_file_id&or=(backup_chat_id.is.null,backup_chat_id.neq.${channel.chatId})${skip}&order=created_at.asc,id.asc&limit=${BATCH}`
+    `episodes?select=id,title,file_id,backup_file_id&or=(backup_chat_id.is.null,backup_chat_id.neq.${channel.chatId})${skip}&order=created_at.asc,id.asc&limit=${BATCH}`
   );
   if (rows.length === 0) return IDLE_MS;
 
   const active = await isBackupActive();
   for (const row of rows) {
     const order = active ? [row.backup_file_id, row.file_id] : [row.file_id, row.backup_file_id];
-    const fileId = await sendCopy(channel.chatId, [...new Set(order.filter(Boolean))], row.title || row.file_name || undefined);
+    const fileId = await sendCopy(channel.chatId, [...new Set(order.filter(Boolean))], row.title || undefined);
     if (fileId) await saveCopy(row.id, fileId, channel.chatId);
     else failed.add(row.id);
     await sleep(gapMs);
