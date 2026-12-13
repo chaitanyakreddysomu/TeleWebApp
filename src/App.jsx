@@ -937,17 +937,13 @@ export default function App() {
         ) : showPremiumUsers ? (
           <AdminPremiumUsers onBack={() => setShowPremiumUsers(false)} />
         ) : showAllUsers ? (
-          <AdminAllUsers onBack={() => setShowAllUsers(false)} />
+          <AdminAllUsers onBack={() => { setShowAllUsers(false); setShowProfile(true); }} />
         ) : showUsage ? (
-          <AdminUsage onBack={() => setShowUsage(false)} />
+          <AdminUsage onBack={() => { setShowUsage(false); setShowProfile(true); }} />
         ) : showProfile ? (
           <Profile
             me={me}
             onBack={() => setShowProfile(false)}
-            onOpenAdmin={() => {
-              setShowProfile(false);
-              setShowAdmin(true);
-            }}
             onOpenUpi={openUpi}
             onOpenBuyCoins={openBuyCoins}
             onOpenSeries={(playlistId) => {
@@ -955,10 +951,6 @@ export default function App() {
               if (!playlist) return alert('This series is not available right now.');
               setShowProfile(false);
               openPlaylist(playlist);
-            }}
-            onOpenPremiumUsers={() => {
-              setShowProfile(false);
-              setShowPremiumUsers(true);
             }}
             onOpenAllUsers={() => {
               setShowProfile(false);

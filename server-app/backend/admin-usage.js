@@ -1,5 +1,5 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
-const { sbFetch } = require('./_lib/supabase');
+const { sbFetch, sbFetchAll } = require('./_lib/supabase');
 const { getSetting, setSetting } = require('./_lib/settings');
 const { getR2StorageUsage } = require('./_lib/cloudflare-r2-analytics');
 const { getSupabaseDiskUsage } = require('./_lib/supabase-usage');
@@ -30,7 +30,7 @@ exports.handler = async (event) => {
 
   const [thresholds, episodes, usageRows, r2Cloudflare, supabaseDisk] = await Promise.all([
     getSetting('usage_thresholds', {}),
-    sbFetch('episodes?select=b2_file_size,b2_status,r2_file_size,r2_status'),
+    sbFetchAll('episodes?select=b2_file_size,b2_status,r2_file_size,r2_status&order=id'),
     sbFetch(`stream_usage_daily?select=source,bytes&day=gte.${startOfMonthUTC()}`),
     getR2StorageUsage().catch((err) => {
       console.error('getR2StorageUsage failed', err.message);

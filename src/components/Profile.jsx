@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Plus, Crown, QrCode, Users, List, Coins, PlayCircle, Gauge, Trash2 } from 'lucide-react';
+import { ArrowLeft, Plus, Crown, QrCode, List, Coins, PlayCircle, Gauge, Trash2 } from 'lucide-react';
 import { clearAudioCache, getAudioCacheSize } from '../audioCache.js';
 import { api } from '../api.js';
 import CoinHistory from './CoinHistory.jsx';
@@ -10,7 +10,7 @@ function fmtCacheSize(bytes) {
   return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
 }
 
-export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, onOpenAllUsers, onOpenUpi, onOpenUsage, onOpenBuyCoins, onWatchAd, onOpenSeries }) {
+export default function Profile({ me, onBack, onOpenAllUsers, onOpenUpi, onOpenUsage, onOpenBuyCoins, onWatchAd, onOpenSeries }) {
   const fullName = [me?.firstName, me?.lastName].filter(Boolean).join(' ') || 'Guest';
   const initial = (me?.firstName || '?').charAt(0).toUpperCase();
   const daysLeft = me?.premiumUntil
@@ -63,12 +63,6 @@ export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, o
 
       {me?.isAdmin && (
         <>
-          <button type="button" className="profile-admin-action" onClick={onOpenAdmin}>
-            <Plus size={18} /> Add new episode
-          </button>
-          <button type="button" className="profile-admin-action" onClick={onOpenPremiumUsers}>
-            <Users size={18} /> Premium users
-          </button>
           <button type="button" className="profile-admin-action" onClick={onOpenAllUsers}>
             <List size={18} /> All users
           </button>

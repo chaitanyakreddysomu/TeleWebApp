@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Search, User } from 'lucide-react';
+import { ArrowLeft, Search, User, Coins } from 'lucide-react';
 import { api } from '../api.js';
 
 function formatDate(iso) {
@@ -13,6 +13,7 @@ export default function AdminAllUsers({ onBack }) {
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [sortBy, setSortBy] = useState('newest'); // 'newest' | 'coins'
 
   useEffect(() => {
     (async () => {
@@ -28,13 +29,16 @@ export default function AdminAllUsers({ onBack }) {
   const filtered = useMemo(() => {
     if (!items) return [];
     const q = search.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter((u) => {
+    // The list already arrives newest first; the sort is stable, so users with
+    // equal coins keep that order.
+    const ordered = sortBy === 'coins' ? [...items].sort((a, b) => (b.coins || 0) - (a.coins || 0)) : items;
+    if (!q) return ordered;
+    return ordered.filter((u) => {
       const name = (u.full_name || '').toLowerCase();
       const username = (u.username || '').toLowerCase();
       return name.includes(q) || username.includes(q);
     });
-  }, [items, search]);
+  }, [items, search, sortBy]);
 
   return (
     <section className="episodes">
@@ -56,6 +60,21 @@ export default function AdminAllUsers({ onBack }) {
         </div>
       )}
 
+      {items && items.length > 0 && (
+        <div className="genre-pills" style={{ marginBottom: 14 }}>
+          {[['newest', 'Newest'], ['coins', 'Most coins']].map(([key, label]) => (
+            <button
+              type="button"
+              key={key}
+              className={`genre-pill-btn${sortBy === key ? ' active' : ''}`}
+              onClick={() => setSortBy(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {error && <div className="status">{error}</div>}
       {!error && items === null && <div className="status">Loading…</div>}
       {items && items.length === 0 && <div className="status">No one has opened the app yet.</div>}
@@ -70,6 +89,7 @@ export default function AdminAllUsers({ onBack }) {
               {u.username && <div className="premium-user-username">{u.username}</div>}
             </div>
             <div className="premium-user-meta">
+              <div className="user-coins"><Coins size={13} /> {u.coins || 0}</div>
               <div className="premium-user-until">Joined: {formatDate(u.created_at)}</div>
             </div>
           </div>

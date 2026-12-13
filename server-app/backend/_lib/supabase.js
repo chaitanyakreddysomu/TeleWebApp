@@ -25,3 +25,16 @@ async function sbFetch(path, options = {}) {
 }
 
 module.exports = { sbFetch };
+
+// Supabase returns at most 1000 rows per request, however high the limit - this
+// pages through the whole result. `path` needs a stable order.
+async function sbFetchAll(path, pageSize = 1000) {
+  const rows = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await sbFetch(`${path}${path.includes('?') ? '&' : '?'}limit=${pageSize}&offset=${offset}`);
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+}
+
+module.exports.sbFetchAll = sbFetchAll;

@@ -96,6 +96,10 @@ export default function AdminUsage({ onBack }) {
     setThresholds((prev) => ({ ...prev, [key]: n }));
   }
 
+  const redirectBytes = data
+    ? data.monthBandwidthBySource['b2-redirect'] + data.monthBandwidthBySource['r2-redirect']
+    : 0;
+
   return (
     <section className="episodes">
       <button type="button" className="round-btn" onClick={onBack} aria-label="Back">
@@ -110,6 +114,7 @@ export default function AdminUsage({ onBack }) {
         <>
           <h3 className="usage-section-title"><HardDrive size={16} /> Storage used</h3>
 
+          {data.storage.b2Bytes > 0 && (
           <div className="usage-card">
             <div className="usage-card-title">B2 (from our records)</div>
             <UsageBar usedBytes={data.storage.b2Bytes} limitGb={thresholds.b2StorageGb} />
@@ -122,104 +127,94 @@ export default function AdminUsage({ onBack }) {
             />
           </div>
 
-          <div className="usage-card">
-            <div className="usage-card-title">
-              R2 {data.storage.r2Cloudflare ? '(live from Cloudflare)' : '(from our records)'}
-            </div>
-            <UsageBar
-              usedBytes={data.storage.r2Cloudflare?.payloadBytes ?? data.storage.r2BytesFromDb}
-              limitGb={thresholds.r2StorageGb}
-            />
-            {data.storage.r2Cloudflare && (
-              <div className="usage-card-hint">
-                {data.storage.r2Cloudflare.objectCount} objects · as of{' '}
-                {new Date(data.storage.r2Cloudflare.asOf).toLocaleString()}
-              </div>
-            )}
-            {!data.storage.r2Cloudflare && (
-              <div className="usage-card-hint">
-                Set CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID on the server for live Cloudflare numbers.
-              </div>
-            )}
-            <input
-              type="number"
-              className="usage-limit-input"
-              placeholder="Limit in GB (optional)"
-              value={thresholds.r2StorageGb ?? ''}
-              onChange={(e) => setThreshold('r2StorageGb', e.target.value)}
-            />
-          </div>
+          )}
 
-          <div className="usage-card">
-            <div className="usage-card-title"><Database size={14} /> Supabase disk</div>
-            {data.storage.supabaseDisk ? (
-              <>
-                <UsageBarExact
-                  usedBytes={data.storage.supabaseDisk.usedBytes}
-                  totalBytes={data.storage.supabaseDisk.totalBytes}
-                />
-                <div className="usage-card-hint">
-                  {formatBytes(data.storage.supabaseDisk.availBytes)} free · as of{' '}
-                  {new Date(data.storage.supabaseDisk.asOf).toLocaleString()}
-                </div>
-              </>
-            ) : (
-              <div className="usage-card-hint">
-                Set SUPABASE_ACCESS_TOKEN (a Management API personal access token) on the server for this.
+          {(data.storage.r2Cloudflare || data.storage.r2BytesFromDb > 0) && (
+            <div className="usage-card">
+              <div className="usage-card-title">
+                R2 {data.storage.r2Cloudflare ? '(live from Cloudflare)' : '(from our records)'}
               </div>
-            )}
-          </div>
+              <UsageBar
+                usedBytes={data.storage.r2Cloudflare?.payloadBytes ?? data.storage.r2BytesFromDb}
+                limitGb={thresholds.r2StorageGb}
+              />
+              {data.storage.r2Cloudflare && (
+                <div className="usage-card-hint">
+                  {data.storage.r2Cloudflare.objectCount} objects · as of{' '}
+                  {new Date(data.storage.r2Cloudflare.asOf).toLocaleString()}
+                </div>
+              )}
+              <input
+                type="number"
+                className="usage-limit-input"
+                placeholder="Limit in GB (optional)"
+                value={thresholds.r2StorageGb ?? ''}
+                onChange={(e) => setThreshold('r2StorageGb', e.target.value)}
+              />
+            </div>
+          )}
+
+          {data.storage.supabaseDisk && (
+            <div className="usage-card">
+              <div className="usage-card-title"><Database size={14} /> Supabase disk</div>
+              <UsageBarExact
+                usedBytes={data.storage.supabaseDisk.usedBytes}
+                totalBytes={data.storage.supabaseDisk.totalBytes}
+              />
+              <div className="usage-card-hint">
+                {formatBytes(data.storage.supabaseDisk.availBytes)} free · as of{' '}
+                {new Date(data.storage.supabaseDisk.asOf).toLocaleString()}
+              </div>
+            </div>
+          )}
 
           <h3 className="usage-section-title"><Gauge size={16} /> Bandwidth this month</h3>
 
-          <div className="usage-card">
-            <div className="usage-card-title">Vercel (Telegram still proxied + any legacy B2/R2 proxy bytes)</div>
-            <UsageBar usedBytes={data.vercelBandwidthBytes} limitGb={thresholds.vercelBandwidthGb} />
-            <div className="usage-card-hint">
-              Telegram {formatBytes(data.monthBandwidthBySource.telegram)} · legacy B2{' '}
-              {formatBytes(data.monthBandwidthBySource.b2)} · legacy R2 {formatBytes(data.monthBandwidthBySource.r2)}
+          {data.vercelBandwidthBytes > 0 && (
+            <div className="usage-card">
+              <div className="usage-card-title">Sent through your server</div>
+              <UsageBar usedBytes={data.vercelBandwidthBytes} limitGb={thresholds.vercelBandwidthGb} />
+              <input
+                type="number"
+                className="usage-limit-input"
+                placeholder="Limit in GB (optional)"
+                value={thresholds.vercelBandwidthGb ?? ''}
+                onChange={(e) => setThreshold('vercelBandwidthGb', e.target.value)}
+              />
             </div>
-            <input
-              type="number"
-              className="usage-limit-input"
-              placeholder="Limit in GB (optional - e.g. 100 for Hobby)"
-              value={thresholds.vercelBandwidthGb ?? ''}
-              onChange={(e) => setThreshold('vercelBandwidthGb', e.target.value)}
-            />
-          </div>
+          )}
 
-          <div className="usage-card">
-            <div className="usage-card-title"><Cloud size={14} /> B2/R2 signed-URL redirects (bypass Vercel entirely)</div>
-            <UsageBar
-              usedBytes={data.monthBandwidthBySource['b2-redirect'] + data.monthBandwidthBySource['r2-redirect']}
-              limitGb={thresholds.workerBandwidthGb}
-            />
-            <div className="usage-card-hint">
-              B2 {formatBytes(data.monthBandwidthBySource['b2-redirect'])} · R2{' '}
-              {formatBytes(data.monthBandwidthBySource['r2-redirect'])}
+          {redirectBytes > 0 && (
+            <div className="usage-card">
+              <div className="usage-card-title"><Cloud size={14} /> Sent directly from B2/R2</div>
+              <UsageBar usedBytes={redirectBytes} />
+              <div className="usage-card-hint">
+                B2 {formatBytes(data.monthBandwidthBySource['b2-redirect'])} · R2{' '}
+                {formatBytes(data.monthBandwidthBySource['r2-redirect'])}
+              </div>
             </div>
-          </div>
+          )}
 
-          <div className="usage-card">
-            <div className="usage-card-title"><Cloud size={14} /> Cloudflare Worker (bypasses Vercel entirely)</div>
-            <UsageBar usedBytes={data.monthBandwidthBySource.worker} limitGb={thresholds.workerBandwidthGb} />
-            <input
-              type="number"
-              className="usage-limit-input"
-              placeholder="Limit in GB (optional)"
-              value={thresholds.workerBandwidthGb ?? ''}
-              onChange={(e) => setThreshold('workerBandwidthGb', e.target.value)}
-            />
-          </div>
+          {data.monthBandwidthBySource.worker > 0 && (
+            <div className="usage-card">
+              <div className="usage-card-title"><Cloud size={14} /> Sent through Cloudflare Worker</div>
+              <UsageBar usedBytes={data.monthBandwidthBySource.worker} limitGb={thresholds.workerBandwidthGb} />
+              <input
+                type="number"
+                className="usage-limit-input"
+                placeholder="Limit in GB (optional)"
+                value={thresholds.workerBandwidthGb ?? ''}
+                onChange={(e) => setThreshold('workerBandwidthGb', e.target.value)}
+              />
+            </div>
+          )}
 
           <button type="button" className="profile-admin-action" onClick={saveThresholds} disabled={saving}>
             {saving ? 'Saving…' : 'Save limits'}
           </button>
 
           <div className="usage-footnote">
-            Bandwidth figures are tracked by this app itself (Vercel and B2 don't expose usage via API) -
-            treat them as a close estimate, not an exact bill. For a hard guarantee, also set Caps & Alerts
-            directly in your Backblaze B2 account and usage alerts in Vercel's billing settings.
+            Bandwidth is counted by this app from what listeners request, so treat it as a close estimate.
           </div>
         </>
       )}
