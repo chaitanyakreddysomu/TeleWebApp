@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, HardDrive, Cloud, Gauge, Database } from 'lucide-react';
+import { ArrowLeft, HardDrive, Cloud, Gauge, Database, Users, ListMusic, Headphones } from 'lucide-react';
 import { api } from '../api.js';
 
 function formatBytes(bytes) {
@@ -105,13 +105,29 @@ export default function AdminUsage({ onBack }) {
       <button type="button" className="round-btn" onClick={onBack} aria-label="Back">
         <ArrowLeft size={20} />
       </button>
-      <h2>Storage & bandwidth</h2>
+      <h2>Dashboard</h2>
 
       {error && <div className="status">{error}</div>}
       {!error && !data && <div className="status">Loading…</div>}
 
       {data && (
         <>
+          {data.totals && (
+            <div className="stat-tiles">
+              {[
+                [Users, data.totals.users, 'Total users'],
+                [ListMusic, data.totals.playlists, 'Total playlists'],
+                [Headphones, data.totals.episodes, 'Total episodes'],
+              ].map(([Icon, value, label]) => (
+                <div className="stat-tile" key={label}>
+                  <Icon size={18} />
+                  <div className="stat-tile-value">{value.toLocaleString('en-IN')}</div>
+                  <div className="stat-tile-label">{label}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
           <h3 className="usage-section-title"><HardDrive size={16} /> Storage used</h3>
 
           {data.storage.b2Bytes > 0 && (

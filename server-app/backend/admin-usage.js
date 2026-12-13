@@ -28,7 +28,7 @@ exports.handler = async (event) => {
     return { statusCode: 200, body: JSON.stringify({ ok: true }) };
   }
 
-  const [thresholds, episodes, usageRows, r2Cloudflare, supabaseDisk] = await Promise.all([
+  const [thresholds, episodes, usageRows, r2Cloudflare, supabaseDisk, users, playlists] = await Promise.all([
     getSetting('usage_thresholds', {}),
     sbFetchAll('episodes?select=b2_file_size,b2_status,r2_file_size,r2_status&order=id'),
     sbFetch(`stream_usage_daily?select=source,bytes&day=gte.${startOfMonthUTC()}`),
@@ -40,6 +40,8 @@ exports.handler = async (event) => {
       console.error('getSupabaseDiskUsage failed', err.message);
       return null;
     }),
+    sbFetchAll('mini_users?select=id&order=id'),
+    sbFetchAll('playlists?select=id&order=id'),
   ]);
 
   const b2StorageBytes = episodes
@@ -67,6 +69,7 @@ exports.handler = async (event) => {
     statusCode: 200,
     body: JSON.stringify({
       thresholds,
+      totals: { users: users.length, playlists: playlists.length, episodes: episodes.length },
       storage: {
         b2Bytes: b2StorageBytes,
         r2BytesFromDb: r2StorageBytesFromDb,

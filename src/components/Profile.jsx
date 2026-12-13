@@ -67,7 +67,7 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUpi, onOpenU
             <List size={18} /> All users
           </button>
           <button type="button" className="profile-admin-action" onClick={onOpenUsage}>
-            <Gauge size={18} /> Storage & bandwidth
+            <Gauge size={18} /> Dashboard
           </button>
         </>
       )}
