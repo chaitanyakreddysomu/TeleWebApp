@@ -9,7 +9,7 @@ const { getR2PresignedUrl } = require('../backend/_lib/r2');
 const { mintEdgeToken } = require('../backend/_lib/edge-token');
 const { logStreamBytes } = require('../backend/_lib/usage');
 const { checkEpisodeAccess } = require('./stream-access');
-const { Readable } = require('stream');
+const { Readable, pipeline } = require('stream');
 
 // Telegram's API occasionally has brief connectivity blips (DNS/routing
 // hiccups between the host and Telegram, seen as ETIMEDOUT) that clear up
@@ -25,6 +25,35 @@ async function fetchWithRetry(url, options = {}, retries = 2, delayMs = 400) {
       await new Promise((resolve) => setTimeout(resolve, delayMs * (attempt + 1)));
     }
   }
+}
+
+// Relays a file from its origin to the listener. The 15s limit covers only the
+// wait for the origin to start answering - a slow listener can then take as long
+// as they need. pipeline() closes the origin if the listener goes away.
+async function relay(req, res, url, fallbackType) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  const range = req.headers.range;
+  let origin;
+  try {
+    origin = await fetchWithRetry(url, { headers: range ? { range } : {}, signal: controller.signal }, 1);
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!origin.ok) {
+    controller.abort();
+    throw new Error(`origin answered ${origin.status}`);
+  }
+
+  res.status(origin.status);
+  res.setHeader('content-type', origin.headers.get('content-type') || fallbackType);
+  res.setHeader('accept-ranges', 'bytes');
+  if (origin.headers.get('content-length')) res.setHeader('content-length', origin.headers.get('content-length'));
+  if (origin.headers.get('content-range')) res.setHeader('content-range', origin.headers.get('content-range'));
+  pipeline(Readable.fromWeb(origin.body), res, (err) => {
+    if (err && err.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('stream relay failed', err.message);
+  });
+  return Number(origin.headers.get('content-length')) || 0;
 }
 
 // How many bytes a Range header actually covers, for logging purposes - the
@@ -151,35 +180,25 @@ async function streamHandler(req, res) {
   // briefly unavailable, credentials hiccup) instead of hard-failing.
   if (episode.b2_status === 'done' && episode.b2_key) {
     if (edgeWorkerReady) return redirectToWorker('b2', episode.b2_key, episode.b2_file_size);
-    // No Cloudflare Worker configured - redirect straight to a short-lived
-    // signed B2 URL instead of fetching the object here and piping it
-    // through this response. The actual audio bytes then flow B2 -> client
-    // directly; this function's own response is just the tiny redirect, so
-    // none of it counts against Vercel's Fast Origin Transfer the way
-    // proxying the bytes through this response used to.
+    // No Worker: relay through this server. Redirecting to B2 itself would
+    // stop the app downloading it, since the bucket allows no other origins.
     try {
-      const signedUrl = await getB2PresignedUrl(episode.b2_key);
-      mark('b2-presign');
-      res.setHeader('server-timing', buildServerTiming(timings, t0));
-      logStreamBytes('b2-redirect', rangeByteCount(range, episode.b2_file_size));
-      res.redirect(302, signedUrl);
+      const sent = await relay(req, res, await getB2PresignedUrl(episode.b2_key), 'audio/mpeg');
+      logStreamBytes('b2', sent);
       return;
     } catch (err) {
-      console.error(`B2 presign failed for episode ${episodeId}, falling back`, err.message);
+      console.error(`B2 stream failed for episode ${episodeId}, falling back`, err.message);
     }
   }
 
   if (episode.r2_status === 'done' && episode.r2_key) {
     if (edgeWorkerReady) return redirectToWorker('r2', episode.r2_key, episode.r2_file_size);
     try {
-      const signedUrl = await getR2PresignedUrl(episode.r2_key);
-      mark('r2-presign');
-      res.setHeader('server-timing', buildServerTiming(timings, t0));
-      logStreamBytes('r2-redirect', rangeByteCount(range, episode.r2_file_size));
-      res.redirect(302, signedUrl);
+      const sent = await relay(req, res, await getR2PresignedUrl(episode.r2_key), 'audio/mpeg');
+      logStreamBytes('r2', sent);
       return;
     } catch (err) {
-      console.error(`R2 presign failed for episode ${episodeId}, falling back to Telegram`, err.message);
+      console.error(`R2 stream failed for episode ${episodeId}, falling back to Telegram`, err.message);
     }
   }
 
@@ -196,30 +215,20 @@ async function streamHandler(req, res) {
   // Serve straight from Telegram. A timeout here turns a slow/rate-limited
   // Telegram call into a real, visible failure instead of a stuck "loading"
   // <audio> element with no error ever reaching the client.
-  let fileUrl, tgRes;
+  let fileUrl;
   try {
     fileUrl = await resolveFileUrl(fileId);
   } catch (err) {
     return res.status(502).send(`Could not resolve file from Telegram: ${err.message}`);
   }
   mark('telegram-resolve');
-  try {
-    tgRes = await fetchWithRetry(fileUrl, { headers: range ? { range } : {}, signal: AbortSignal.timeout(15000) }, 1);
-  } catch (err) {
-    return res.status(504).send(`Telegram timed out starting the download: ${err.message}`);
-  }
-  mark('telegram-fetch-headers');
-
-  res.status(tgRes.status);
-  res.setHeader('content-type', tgRes.headers.get('content-type') || 'audio/mpeg');
-  res.setHeader('accept-ranges', 'bytes');
-  if (tgRes.headers.get('content-length')) res.setHeader('content-length', tgRes.headers.get('content-length'));
-  if (tgRes.headers.get('content-range')) res.setHeader('content-range', tgRes.headers.get('content-range'));
-
   res.setHeader('server-timing', buildServerTiming(timings, t0));
-  logStreamBytes('telegram', Number(tgRes.headers.get('content-length')) || rangeByteCount(range, episode.file_size));
-
-  Readable.fromWeb(tgRes.body).pipe(res);
+  try {
+    const sent = await relay(req, res, fileUrl, 'audio/mpeg');
+    logStreamBytes('telegram', sent || rangeByteCount(range, episode.file_size));
+  } catch (err) {
+    return res.status(504).send(`Telegram did not start the download: ${err.message}`);
+  }
 }
 
 async function playlistImageHandler(req, res) {

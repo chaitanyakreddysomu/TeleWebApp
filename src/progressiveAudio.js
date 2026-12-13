@@ -33,7 +33,42 @@ export async function fetchPartial(url, totalBytes, ratio = 0.2, signal) {
   const end = Math.max(0, target - 1);
   const res = await fetch(url, { headers: { range: `bytes=0-${end}` }, signal });
   if (!res.ok && res.status !== 206) throw new Error(`Stream failed: ${res.status}`);
-  return res.blob();
+  const head = await res.blob();
+  return res.status === 206 ? addTrailingIndex(head, url, signal) : head;
+}
+
+// Many .m4a/.mp4 files keep their index (the "moov" box) at the very END, and
+// without it the first 20% can't play at all. For those, fetch just the index
+// and put it back where it belongs, with blank space in place of the audio not
+// downloaded yet - playback starts from the 20% while the full file loads.
+// Anything else (mp3, index already at the front) is returned untouched.
+async function addTrailingIndex(head, url, signal) {
+  const boxAt = async (offset) => {
+    if (offset + 16 > head.size) return null;
+    const view = new DataView(await head.slice(offset, offset + 16).arrayBuffer());
+    const type = String.fromCharCode(...[4, 5, 6, 7].map((i) => view.getUint8(i)));
+    let size = view.getUint32(0);
+    if (size === 1) size = view.getUint32(8) * 2 ** 32 + view.getUint32(12);
+    return { type, size };
+  };
+
+  if ((await boxAt(0))?.type !== 'ftyp') return head;
+  let offset = 0;
+  for (;;) {
+    const box = await boxAt(offset);
+    if (!box || box.size < 8 || box.type === 'moov') return head;
+    if (box.type === 'mdat') {
+      offset += box.size;
+      break;
+    }
+    offset += box.size;
+  }
+  if (offset <= head.size) return head; // the whole audio is already here
+
+  const res = await fetch(url, { headers: { range: `bytes=${offset}-` }, signal });
+  if (res.status !== 206) return head;
+  const tail = await res.blob();
+  return new Blob([head, new Uint8Array(offset - head.size), tail], { type: head.type });
 }
 
 // Fetches the complete episode in one request, for the background full-file

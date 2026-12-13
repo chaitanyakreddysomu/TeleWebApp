@@ -54,8 +54,12 @@ export async function api(path, options = {}) {
 // direct=1 skips the Cloudflare Worker/CDN redirect and asks the backend to
 // serve the episode itself (B2/R2/Telegram) - used as a one-shot retry when
 // the CDN layer itself is the thing that's down.
+// Audio comes straight from the backend server, not through Netlify's /api
+// proxy, so it doesn't use up Netlify's bandwidth. Local dev keeps the proxy.
+const STREAM_HOST = import.meta.env.DEV ? '' : 'https://telugupodcastapp.duckdns.org';
+
 export function streamUrl(episodeId, { direct } = {}) {
-  return `/api/stream?episodeId=${encodeURIComponent(episodeId)}&auth=${encodeURIComponent(initData)}${direct ? '&direct=1' : ''}`;
+  return `${STREAM_HOST}/api/stream?episodeId=${encodeURIComponent(episodeId)}&auth=${encodeURIComponent(initData)}${direct ? '&direct=1' : ''}`;
 }
 
 // The Mini App's own t.me link (bot username + app short name, from BotFather)

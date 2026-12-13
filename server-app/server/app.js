@@ -35,6 +35,17 @@ for (const file of fs.readdirSync(FUNCTIONS_DIR)) {
 // Edge-function equivalents (these stream straight from Telegram, which is
 // why they were edge functions - no response-size cap applies on a real
 // server either, so that constraint doesn't carry over here).
+// The app loads audio from this server's own address (not through Netlify), so
+// the browser needs permission to send Range and read the reply. Access is
+// still checked by the signed initData in the URL - no cookies are involved.
+app.use('/api/stream', (req, res, next) => {
+  res.setHeader('access-control-allow-origin', '*');
+  res.setHeader('access-control-allow-headers', 'range');
+  res.setHeader('access-control-expose-headers', 'content-range, content-length, accept-ranges');
+  res.setHeader('access-control-max-age', '86400');
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  next();
+});
 app.get('/api/stream', safeRoute(streamHandler));
 app.get('/api/playlist-image', safeRoute(playlistImageHandler));
 
