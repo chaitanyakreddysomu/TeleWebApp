@@ -10,7 +10,7 @@ function fmtCacheSize(bytes) {
   return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
 }
 
-export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, onOpenAllUsers, onOpenUpi, onOpenUsage, onOpenBuyCoins, onWatchAd }) {
+export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, onOpenAllUsers, onOpenUpi, onOpenUsage, onOpenBuyCoins, onWatchAd, onOpenSeries }) {
   const fullName = [me?.firstName, me?.lastName].filter(Boolean).join(' ') || 'Guest';
   const initial = (me?.firstName || '?').charAt(0).toUpperCase();
   const daysLeft = me?.premiumUntil
@@ -97,7 +97,7 @@ export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, o
             )}
           </div>
           <div className="profile-coin-hint">1 coin unlocks 1 episode</div>
-          <CoinHistory items={history?.items || []} />
+          <CoinHistory items={history?.items || []} onOpenSeries={onOpenSeries} />
         </>
       )}
 

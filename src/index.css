@@ -1750,6 +1750,7 @@ input[type="text"]:focus, select:focus, textarea:focus {
 
 .coin-history { display: flex; flex-direction: column; margin: -14px 0 26px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
 .coin-history-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; }
+button.coin-history-row { width: 100%; background: none; color: var(--text); text-align: left; border-radius: 0; font-weight: 400; }
 .coin-history-row + .coin-history-row { border-top: 1px solid var(--border); }
 .coin-history-info { min-width: 0; }
 .coin-history-title { font-size: 0.9em; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -926,6 +926,12 @@ export default function App() {
             }}
             onOpenUpi={openUpi}
             onOpenBuyCoins={openBuyCoins}
+            onOpenSeries={(playlistId) => {
+              const playlist = playlists.find((p) => p.id === playlistId);
+              if (!playlist) return alert('This series is not available right now.');
+              setShowProfile(false);
+              openPlaylist(playlist);
+            }}
             onOpenPremiumUsers={() => {
               setShowProfile(false);
               setShowPremiumUsers(true);
