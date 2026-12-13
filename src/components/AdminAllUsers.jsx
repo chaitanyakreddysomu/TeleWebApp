@@ -6,7 +6,7 @@ function formatDate(iso) {
   const d = new Date(iso);
   const day = String(d.getDate()).padStart(2, '0');
   const month = d.toLocaleString('en-US', { month: 'short' });
-  return `${day} - ${month} - ${d.getFullYear()}`;
+  return `${Number(day)} ${month} ${d.getFullYear()}`;
 }
 
 export default function AdminAllUsers({ onBack }) {
@@ -90,7 +90,7 @@ export default function AdminAllUsers({ onBack }) {
             </div>
             <div className="premium-user-meta">
               <div className="user-coins"><Coins size={13} /> {u.coins || 0}</div>
-              <div className="premium-user-until">Joined: {formatDate(u.created_at)}</div>
+              <div className="user-joined">{formatDate(u.created_at)}</div>
             </div>
           </div>
         ))}

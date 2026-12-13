@@ -1784,6 +1784,7 @@ button.coin-history-row { width: 100%; background: none; color: var(--text); tex
 .pill-advanced-label { color: #b45309; font-weight: 700; }
 .pill-coin-price { color: #b45309; font-weight: 700; }
 
+.user-joined { font-size: 0.68em; color: var(--muted); margin-top: 2px; white-space: nowrap; }
 .user-coins { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-weight: 700; color: #b45309; }
 
 .stat-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; }
