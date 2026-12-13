@@ -6,6 +6,7 @@ const accessCache = require('../backend/_lib/access-cache');
 const { sbFetch } = require('../backend/_lib/supabase');
 const { getSeriesGate, getPreviewIds } = require('../backend/_lib/series');
 const { isTester } = require('../backend/_lib/testers');
+const { isGatedUser, getBoughtEpisodeIds } = require('../backend/_lib/episode-unlocks');
 
 async function checkEpisodeAccess({ telegramId, episodeId }) {
   // No existence check here anymore - the caller (stream-routes.js) already
@@ -22,7 +23,9 @@ async function checkEpisodeAccess({ telegramId, episodeId }) {
   // Paid series: only looked up for test accounts, so everyone else's play
   // requests cost nothing extra.
   if (isTester(telegramId)) {
-    const [episode] = await sbFetch(`episodes?select=playlist_id&id=eq.${encodeURIComponent(episodeId)}`);
+    const [episode] = await sbFetch(`episodes?select=playlist_id,is_paid&id=eq.${encodeURIComponent(episodeId)}`);
+    // An advanced episode is decided by its own purchase, nothing else.
+    if (episode?.is_paid && isGatedUser(telegramId)) return (await getBoughtEpisodeIds(telegramId)).has(episodeId);
     const gate = episode && (await getSeriesGate(telegramId, episode.playlist_id));
     if (gate) return !gate.locked || (await getPreviewIds(episode.playlist_id)).has(episodeId);
   }

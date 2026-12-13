@@ -57,6 +57,16 @@ create table if not exists episodes (
 alter table episodes add column if not exists is_paid boolean not null default false;
 alter table episodes add column if not exists price_coins integer not null default 1;
 
+-- One row per advanced episode a user has bought with coins.
+create table if not exists episode_unlocks (
+  telegram_id text not null,
+  episode_id uuid not null references episodes(id) on delete cascade,
+  price_coins integer not null,
+  created_at timestamptz default now(),
+  primary key (telegram_id, episode_id)
+);
+alter table episode_unlocks enable row level security;
+
 create index if not exists episodes_playlist_id_idx on episodes (playlist_id, sort_order);
 
 -- Atomic increment (a plain read-modify-write PATCH from the backend would

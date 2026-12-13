@@ -57,7 +57,7 @@ function fmtRelativeDate(iso) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 }
 
-export default function EpisodeList({ playlist, episodes, listLoading, onPlay, onToggle, onBack, activeId, playing, loading, progress, downloadingId, onCancelDownload, loadTimes, fullyDownloadedTimes, liveElapsed, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, allPlaylists, onLockedTap, onShareLink, series, unlocking, onUnlockSeries, onBuyCoins }) {
+export default function EpisodeList({ playlist, episodes, listLoading, onPlay, onToggle, onBack, activeId, playing, loading, progress, downloadingId, onCancelDownload, loadTimes, fullyDownloadedTimes, liveElapsed, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, allPlaylists, onLockedTap, onShareLink, series, unlocking, onUnlockSeries, onBuyCoins, showAdvanced }) {
   // Which episodes are already fully downloaded on this device (Telegram-style:
   // a download arrow before that, a plain play icon once cached - no need to
   // re-fetch). Checked whenever the episode list changes.
@@ -237,8 +237,14 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
   // are no ranges to pick from and the real count comes from the server.
   const seriesLocked = !!series?.locked;
   const episodeCount = seriesLocked ? series.total : episodes.length;
+  // Test accounts see advanced (paid) episodes counted apart: "188 + 1".
+  const advancedCount = !showAdvanced ? 0 : seriesLocked ? series.advanced : episodes.filter((ep) => ep.is_paid).length;
+  const countLabel = advancedCount > 0 ? `${episodeCount - advancedCount} + ${advancedCount}` : `${episodeCount}`;
 
-  const visibleEpisodes = range && !seriesLocked
+  const onlyAdvanced = range === 'advanced' && advancedCount > 0;
+  const visibleEpisodes = onlyAdvanced && !seriesLocked
+    ? episodes.filter((ep) => ep.is_paid)
+    : Array.isArray(range) && !seriesLocked
     ? episodes.filter((_ep, i) => {
         const n = effectiveNumbers[i];
         return n >= range[0] && n <= range[1];
@@ -752,7 +758,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
               <div className="skel-line skel-shimmer" style={{ width: 80 }} />
             ) : (
               <div className="playlist-header-count">
-                {episodeCount} episode{episodeCount === 1 ? '' : 's'}
+                {countLabel} episode{episodeCount === 1 ? '' : 's'}
               </div>
             )}
           </div>
@@ -766,19 +772,28 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
           <div className="skel-line skel-shimmer" style={{ width: 90, height: 18 }} />
         ) : (
           <div className="list-header-count">
-            {episodeCount} episode{episodeCount === 1 ? '' : 's'}
+            {countLabel} episode{episodeCount === 1 ? '' : 's'}
           </div>
         )}
-        {!seriesLocked && ranges.length > 1 && (
+        {!seriesLocked && (ranges.length > 1 || advancedCount > 0) && (
           <div className="range-dropdown-wrap">
             <button type="button" className="range-dropdown-btn" onClick={() => setShowRangeMenu((v) => !v)}>
-              {range ? `Episodes ${range[0]}-${range[1]}` : 'All episodes'}
+              {onlyAdvanced ? 'Advanced episodes' : Array.isArray(range) ? `Episodes ${range[0]}-${range[1]}` : 'All episodes'}
               <ChevronDown size={16} />
             </button>
             {showRangeMenu && (
               <>
                 <div className="dropdown-backdrop" onClick={() => setShowRangeMenu(false)} />
                 <div className="dropdown-menu range-dropdown-menu">
+                  {advancedCount > 0 && (
+                    <button
+                      type="button"
+                      className={`dropdown-item${onlyAdvanced ? ' active' : ''}`}
+                      onClick={() => { setRange('advanced'); setShowRangeMenu(false); }}
+                    >
+                      Advanced episodes
+                    </button>
+                  )}
                   <button
                     type="button"
                     className={`dropdown-item${!range ? ' active' : ''}`}
@@ -928,6 +943,14 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                     <div className="pill-performer pill-now-playing">
                       {loading ? 'Loading…' : `Now playing • ${fmtTime(progress)}`}
                     </div>
+                  ) : ep.advanced ? (
+                    <div className="pill-meta-row">
+                      <span className="pill-advanced-label">Advanced Episode</span>
+                      <span className="pill-meta-dot">●</span>
+                      <span className="pill-meta-item"><Clock size={12} /> {fmtDuration(ep.duration_seconds) || '—'}</span>
+                      <span className="pill-meta-dot">●</span>
+                      <span className="pill-meta-item pill-coin-price"><Coins size={12} /> {ep.price_coins}</span>
+                    </div>
                   ) : isAdmin ? (
                     ep.locked ? (
                       <div className="pill-performer">Locked</div>
@@ -999,7 +1022,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
           )}
           <div className="playlist-sidebar-about-row">
             <span>Episodes</span>
-            {listLoading ? <div className="skel-line skel-shimmer" style={{ width: 24, height: 10, margin: 0 }} /> : <span>{episodeCount}</span>}
+            {listLoading ? <div className="skel-line skel-shimmer" style={{ width: 24, height: 10, margin: 0 }} /> : <span>{countLabel}</span>}
           </div>
           <div className="playlist-sidebar-about-row">
             <span>Status</span>

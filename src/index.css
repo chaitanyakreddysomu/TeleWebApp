@@ -1761,6 +1761,9 @@ button.coin-history-row { width: 100%; background: none; color: var(--text); tex
 
 .pill-paid-tag { padding: 1px 7px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 0.9em; font-weight: 700; }
 
+.pill-advanced-label { color: #b45309; font-weight: 700; }
+.pill-coin-price { color: #b45309; font-weight: 700; }
+
 .series-lock {
   display: flex;
   flex-direction: column;

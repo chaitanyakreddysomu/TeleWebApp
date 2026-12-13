@@ -2,6 +2,7 @@ const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
 const { isPremiumOnlyMode, getPremiumUntil, isPremiumActive, getCoins } = require('./_lib/access');
 const { FREE_PREVIEW, sortEpisodes, getSeriesGate } = require('./_lib/series');
+const { isGatedUser, lockAdvanced } = require('./_lib/episode-unlocks');
 
 exports.handler = async (event) => {
   const user = verifyInitData(getInitData(event), process.env.TELEGRAM_BOT_TOKEN);
@@ -25,7 +26,8 @@ exports.handler = async (event) => {
   // much larger than the compressed copy everyone actually streams.
   const selectFields = isAdmin
     ? '*' // the admin sees every column, including ones added later
-    : 'id,title,performer,file_name,file_size,duration_seconds,created_at,r2_file_size,b2_file_size';
+    : 'id,title,performer,file_name,file_size,duration_seconds,created_at,r2_file_size,b2_file_size'
+      + (isGatedUser(String(user.id)) ? ',is_paid,price_coins' : '');
   const episodes = await sbFetch(
     `episodes?select=${selectFields}&playlist_id=eq.${encodeURIComponent(playlistId)}&order=created_at.asc`
   );
@@ -55,13 +57,20 @@ exports.handler = async (event) => {
   const gate = await getSeriesGate(telegramId, playlistId);
   const seriesLocked = !!gate?.locked && items.length > FREE_PREVIEW;
   const series = seriesLocked
-    ? { locked: true, price: gate.price, total: items.length, coins: await getCoins(telegramId) }
+    ? {
+        locked: true,
+        price: gate.price,
+        total: items.length,
+        advanced: items.filter((ep) => ep.is_paid).length,
+        coins: await getCoins(telegramId),
+      }
     : null;
 
   const annotated = (seriesLocked ? items.slice(0, FREE_PREVIEW) : items).map((ep) => ({
     ...ep,
     locked: !gate && premiumOnly && !premiumActive,
   }));
+  const withAdvanced = await lockAdvanced(telegramId, annotated);
 
   // A big series (hundreds-to-thousands of episodes) sends a correspondingly
   // big JSON payload, which is most of what makes opening it feel slow - the
@@ -78,7 +87,7 @@ exports.handler = async (event) => {
   // triggered slicing at all, so an offset-only request fell through to the
   // untouched full list and got appended on top of the page already shown,
   // showing every episode twice.
-  const sliced = offset > 0 ? annotated.slice(offset) : annotated;
+  const sliced = offset > 0 ? withAdvanced.slice(offset) : withAdvanced;
   const page = limit != null ? sliced.slice(0, limit) : sliced;
 
   return {

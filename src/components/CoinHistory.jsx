@@ -7,15 +7,15 @@ export default function CoinHistory({ items, onOpenSeries }) {
   return (
     <div className="coin-history">
       {items.map((item) => {
-        // A spend row is a series unlock (its id is the series), so tapping it
-        // opens that series. Purchases have nothing to open.
-        const opensSeries = item.coins < 0;
+        // A spend row is a series or episode unlock, so tapping it opens that
+        // series. Purchases have nothing to open.
+        const opensSeries = item.coins < 0 && !!item.playlistId;
         const Row = opensSeries ? 'button' : 'div';
         return (
         <Row
           className="coin-history-row"
           key={item.id}
-          {...(opensSeries ? { type: 'button', onClick: () => onOpenSeries(item.id) } : {})}
+          {...(opensSeries ? { type: 'button', onClick: () => onOpenSeries(item.playlistId) } : {})}
         >
           <div className="coin-history-info">
             <div className="coin-history-title">{item.title}</div>

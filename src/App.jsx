@@ -17,6 +17,7 @@ import Profile from './components/Profile.jsx';
 import Paywall from './components/Paywall.jsx';
 import UpiPay from './components/UpiPay.jsx';
 import BuyCoins from './components/BuyCoins.jsx';
+import EpisodeBuyModal from './components/EpisodeBuyModal.jsx';
 import AdminPremiumUsers from './components/AdminPremiumUsers.jsx';
 import AdminAllUsers from './components/AdminAllUsers.jsx';
 import AdminUsage from './components/AdminUsage.jsx';
@@ -36,6 +37,7 @@ export default function App() {
   const [episodesLoading, setEpisodesLoading] = useState(false);
   const [series, setSeries] = useState(null); // paid-series lock info for the open playlist
   const [unlockingSeries, setUnlockingSeries] = useState(false);
+  const [buyingEpisode, setBuyingEpisode] = useState(false);
   const [lockedEpisode, setLockedEpisode] = useState(null);
   const [buyingPremium, setBuyingPremium] = useState(false);
   const [showUpi, setShowUpi] = useState(false);
@@ -368,6 +370,27 @@ export default function App() {
       alert(`Could not unlock series: ${err.message}`);
     } finally {
       setUnlockingSeries(false);
+    }
+  }
+
+  async function handleBuyEpisode() {
+    const ep = lockedEpisode;
+    if (!ep) return;
+    setBuyingEpisode(true);
+    try {
+      const { coins } = await api('/api/unlock-episode', {
+        method: 'POST',
+        body: JSON.stringify({ episodeId: ep.id }),
+      });
+      setMe((prev) => (prev ? { ...prev, coins } : prev));
+      const open = (list) => list.map((e) => (e.id === ep.id ? { ...e, locked: false, advanced: false } : e));
+      setEpisodes(open);
+      setPlayingEpisodes(open);
+      setLockedEpisode(null);
+    } catch (err) {
+      alert(`Could not buy episode: ${err.message}`);
+    } finally {
+      setBuyingEpisode(false);
     }
   }
 
@@ -988,6 +1011,7 @@ export default function App() {
               unlocking={unlockingSeries}
               onUnlockSeries={handleUnlockSeries}
               onBuyCoins={openBuyCoins}
+              showAdvanced={!!me?.canBuyCoins && !me?.isAdmin}
             />
         ) : playlistsLoading ? (
           <HomeSkeleton />
@@ -1048,8 +1072,19 @@ export default function App() {
         />
       )}
 
+      {lockedEpisode?.advanced && (
+        <EpisodeBuyModal
+          episode={lockedEpisode}
+          coins={me?.coins || 0}
+          buying={buyingEpisode}
+          onBuy={handleBuyEpisode}
+          onBuyCoins={openBuyCoins}
+          onClose={() => setLockedEpisode(null)}
+        />
+      )}
+
       <Paywall
-        episode={lockedEpisode}
+        episode={lockedEpisode?.advanced ? null : lockedEpisode}
         adAvailable={!!me?.adsEnabled}
         coins={me?.coins || 0}
         premiumOnlyMode={!!me?.premiumOnlyMode}
