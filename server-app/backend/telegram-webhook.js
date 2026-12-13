@@ -5,6 +5,7 @@ const { entitiesToHtml } = require('./_lib/telegram-entities');
 const { saveMiniAppUser } = require('./_lib/mini-users');
 const { runBroadcast } = require('./remind-broadcast-background');
 const { keepAlive } = require('../server/keep-alive');
+const { handleMembership, fallbackUploadChat, getChannel, isBackupActive } = require('./_lib/backup');
 
 // Shown on /start so opening the app is a single tap instead of typing
 // anything. This is the bot's Mini App *direct link* from BotFather
@@ -146,6 +147,12 @@ exports.handler = async (event) => {
     // pre-checkout request reaching us is already valid - approve it.
     await callBot('answerPreCheckoutQuery', { pre_checkout_query_id: update.pre_checkout_query.id, ok: true });
     return { statusCode: 200, body: 'pre-checkout ok' };
+  }
+
+  // Bot added to (or removed from) a channel - connects the backup channel.
+  if (update.my_chat_member) {
+    await settleTelegram('backup channel', () => handleMembership(update.my_chat_member, callBot));
+    return { statusCode: 200, body: 'membership' };
   }
 
   const payment = update.message?.successful_payment;
@@ -298,13 +305,20 @@ exports.handler = async (event) => {
         // returns the full message - so we can store the channel's own file_id
         // as the source of truth, not the one from this private DM.
         const isVoice = !!message.voice;
-        const channelJson = await sendToChannelWithRetry(isVoice ? 'sendVoice' : 'sendAudio', {
-          chat_id: process.env.TELEGRAM_CHANNEL_ID,
+        const post = (chatId) => sendToChannelWithRetry(isVoice ? 'sendVoice' : 'sendAudio', {
+          chat_id: chatId,
           [isVoice ? 'voice' : 'audio']: audio.file_id,
           caption: message.caption || undefined,
           performer: audio.performer || undefined,
           title: audio.title || undefined,
         });
+        let channelJson = await post(process.env.TELEGRAM_CHANNEL_ID);
+        // Main channel unusable after switching to the backup: post there.
+        let backupChat = null;
+        if (!channelJson.ok) {
+          backupChat = await fallbackUploadChat();
+          if (backupChat) channelJson = await post(backupChat);
+        }
 
         if (!channelJson.ok) {
           // Never fall back to the private-DM file_id as if it were a channel
@@ -330,6 +344,7 @@ exports.handler = async (event) => {
             file_size: channelAudio.file_size || null,
             duration_seconds: channelAudio.duration || null,
             source: 'bot_episodes',
+            ...(backupChat && { backup_file_id: channelAudio.file_id, backup_chat_id: backupChat }),
           }),
         });
 
@@ -574,8 +589,11 @@ exports.handler = async (event) => {
   const post = update.channel_post;
   if (!post) return { statusCode: 200, body: 'ignored' };
 
+  // Posts in the backup channel count only after the app has switched to it.
+  let fromBackup = false;
   if (String(post.chat.id) !== String(process.env.TELEGRAM_CHANNEL_ID)) {
-    return { statusCode: 200, body: 'ignored: wrong channel' };
+    fromBackup = (await isBackupActive()) && (await getChannel())?.chatId === String(post.chat.id);
+    if (!fromBackup) return { statusCode: 200, body: 'ignored: wrong channel' };
   }
 
   const audio = post.audio || post.voice;
@@ -597,6 +615,7 @@ exports.handler = async (event) => {
       file_size: audio.file_size || null,
       duration_seconds: audio.duration || null,
       source: 'channel_post',
+      ...(fromBackup && { backup_file_id: audio.file_id, backup_chat_id: String(post.chat.id) }),
     }),
   });
 

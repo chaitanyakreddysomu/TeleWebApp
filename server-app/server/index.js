@@ -3,6 +3,9 @@
 // functions there can't host an always-on cron scheduler, see server/app.js.
 const cron = require('node-cron');
 const { app, runPremiumReminders } = require('./app');
+const { startBackupCopier } = require('../backend/_lib/backup');
+
+startBackupCopier();
 
 cron.schedule('0 3 * * *', () => {
   runPremiumReminders().catch((err) => console.error('premium-reminders failed', err));

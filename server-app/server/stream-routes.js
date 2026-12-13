@@ -9,6 +9,7 @@ const { getR2PresignedUrl } = require('../backend/_lib/r2');
 const { mintEdgeToken } = require('../backend/_lib/edge-token');
 const { logStreamBytes } = require('../backend/_lib/usage');
 const { checkEpisodeAccess } = require('./stream-access');
+const { pickFileId } = require('../backend/_lib/backup');
 const { Readable, pipeline } = require('stream');
 
 // Telegram's API occasionally has brief connectivity blips (DNS/routing
@@ -202,7 +203,7 @@ async function streamHandler(req, res) {
     }
   }
 
-  const fileId = episode.file_id;
+  const fileId = await pickFileId(episodeId, episode.file_id);
   if (!fileId) return res.status(502).send('Could not stream this episode - no Telegram file_id on record');
 
   // Telegram-tier episodes always go through this server, never the Worker.

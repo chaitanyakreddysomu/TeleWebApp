@@ -3,6 +3,7 @@ import { ArrowLeft, Plus, Crown, QrCode, List, Coins, PlayCircle, Gauge, Trash2 
 import { clearAudioCache, getAudioCacheSize } from '../audioCache.js';
 import { api } from '../api.js';
 import CoinHistory from './CoinHistory.jsx';
+import BackupCard from './BackupCard.jsx';
 
 function fmtCacheSize(bytes) {
   if (!bytes) return '0 MB';
@@ -69,6 +70,7 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUpi, onOpenU
           <button type="button" className="profile-admin-action" onClick={onOpenUsage}>
             <Gauge size={18} /> Dashboard
           </button>
+          <BackupCard />
         </>
       )}
 

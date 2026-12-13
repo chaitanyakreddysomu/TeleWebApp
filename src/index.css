@@ -2229,3 +2229,11 @@ input.seek::-moz-range-thumb {
 @keyframes pill-spin {
   to { transform: rotate(360deg); }
 }
+
+.backup-card {
+  margin-bottom: 26px;
+}
+
+.backup-card .profile-admin-action {
+  margin: 10px 0 0;
+}

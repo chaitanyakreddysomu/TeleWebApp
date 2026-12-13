@@ -57,6 +57,10 @@ create table if not exists episodes (
 alter table episodes add column if not exists is_paid boolean not null default false;
 alter table episodes add column if not exists price_coins integer not null default 1;
 
+-- Backup channel copy of each episode (see server-app/backend/_lib/backup.js).
+alter table episodes add column if not exists backup_file_id text;
+alter table episodes add column if not exists backup_chat_id text;
+
 -- One row per advanced episode a user has bought with coins.
 create table if not exists episode_unlocks (
   telegram_id text not null,

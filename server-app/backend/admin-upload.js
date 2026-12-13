@@ -4,6 +4,7 @@ const { sbFetch } = require('./_lib/supabase');
 const { resolvePlaylistId } = require('./_lib/resolve-playlist');
 const { keepAlive } = require('../server/keep-alive');
 const { migrateEpisodeToB2Safe } = require('./_lib/migrate-episode');
+const { fallbackUploadChat } = require('./_lib/backup');
 
 // NOTE: the server caps request bodies at 25MB (see server/index.js's express.raw
 // limit), so this path still only suits short clips. For longer episodes, post the
@@ -47,16 +48,25 @@ exports.handler = async (event) => {
     return { statusCode: 400, body: JSON.stringify({ error: 'title and an audio file are required' }) };
   }
 
-  const form = new FormData();
-  form.append('chat_id', process.env.TELEGRAM_CHANNEL_ID);
-  form.append('caption', title.trim());
-  form.append('audio', new Blob([fileBuffer], { type: mimeType || 'audio/mpeg' }), fileName || 'episode.mp3');
+  const post = async (chatId) => {
+    const form = new FormData();
+    form.append('chat_id', chatId);
+    form.append('caption', title.trim());
+    form.append('audio', new Blob([fileBuffer], { type: mimeType || 'audio/mpeg' }), fileName || 'episode.mp3');
 
-  const tgRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendAudio`, {
-    method: 'POST',
-    body: form,
-  });
-  const tgJson = await tgRes.json();
+    const tgRes = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendAudio`, {
+      method: 'POST',
+      body: form,
+    });
+    return tgRes.json();
+  };
+  let tgJson = await post(process.env.TELEGRAM_CHANNEL_ID);
+  // Main channel unusable after switching to the backup: post there.
+  let backupChat = null;
+  if (!tgJson.ok) {
+    backupChat = await fallbackUploadChat();
+    if (backupChat) tgJson = await post(backupChat);
+  }
   if (!tgJson.ok) {
     return { statusCode: 502, body: JSON.stringify({ error: 'Telegram upload failed', details: tgJson }) };
   }
@@ -75,6 +85,7 @@ exports.handler = async (event) => {
       duration_seconds: audio.duration || null,
       source: 'app_upload',
       b2_status: 'uploading',
+      ...(backupChat && { backup_file_id: audio.file_id, backup_chat_id: backupChat }),
     }),
   });
   keepAlive(migrateEpisodeToB2Safe(episode));
