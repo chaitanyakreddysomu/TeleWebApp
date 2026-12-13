@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Pause, Play, RotateCcw, RotateCw } from 'lucide-react';
+import { Pause, Play, RotateCcw, RotateCw, X } from 'lucide-react';
 
 function stripExtension(name) {
   if (!name) return '';
@@ -8,32 +8,44 @@ function stripExtension(name) {
 
 const DISMISS_THRESHOLD = 70;
 const SKIP_SECONDS = 10;
+// Sideways movement that reveals (left) or hides (right) the close button.
+const SWIPE_THRESHOLD = 40;
 
 export default function Player({ episode, playlist, playing, loading, progress, duration, toggle, seek, onOpenFull, onDismiss }) {
-  const dragStartY = useRef(null);
+  const dragStart = useRef(null); // { x, y, axis }
+  const [showClose, setShowClose] = useState(false);
   const [dragY, setDragY] = useState(0);
   const [dragging, setDragging] = useState(false);
 
   if (!episode) return null;
 
   function onTouchStart(e) {
-    dragStartY.current = e.touches[0].clientY;
+    dragStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, axis: null };
     setDragging(true);
   }
 
+  // The first clear movement decides what the gesture is, so a sideways swipe
+  // never drags the bar down and the other way round.
   function onTouchMove(e) {
-    if (dragStartY.current === null) return;
-    const delta = e.touches[0].clientY - dragStartY.current;
-    setDragY(Math.max(0, delta));
+    const start = dragStart.current;
+    if (!start) return;
+    const dx = e.touches[0].clientX - start.x;
+    const dy = e.touches[0].clientY - start.y;
+    if (!start.axis && Math.max(Math.abs(dx), Math.abs(dy)) > 8) start.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (start.axis === 'y') setDragY(Math.max(0, dy));
+    if (start.axis === 'x' && Math.abs(dx) > SWIPE_THRESHOLD) setShowClose(dx < 0);
+  }
+
+  function close() {
+    setShowClose(false);
+    onDismiss();
   }
 
   function onTouchEnd() {
-    if (dragY > DISMISS_THRESHOLD) {
-      onDismiss();
-    }
+    if (dragY > DISMISS_THRESHOLD) close();
     setDragY(0);
     setDragging(false);
-    dragStartY.current = null;
+    dragStart.current = null;
   }
 
   function skip(delta) {
@@ -94,6 +106,16 @@ export default function Player({ episode, playlist, playing, loading, progress, 
           <RotateCw size={16} />
           <span className="player-skip-label">{SKIP_SECONDS}</span>
         </button>
+        {showClose && (
+          <button
+            type="button"
+            className="player-skip-btn player-close-btn"
+            onClick={(e) => { e.stopPropagation(); close(); }}
+            aria-label="Close player"
+          >
+            <X size={18} />
+          </button>
+        )}
       </div>
     </div>
   );

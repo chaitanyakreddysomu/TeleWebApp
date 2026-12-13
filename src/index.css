@@ -1884,6 +1884,7 @@ button.secondary:disabled { opacity: 0.6; cursor: default; }
    of the viewport instead of stretching flush to its edges. */
 .player-bar {
   position: fixed;
+  touch-action: none;
   left: 12px;
   right: 12px;
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
@@ -1985,6 +1986,8 @@ button.secondary:disabled { opacity: 0.6; cursor: default; }
   padding: 0;
   flex-shrink: 0;
 }
+.player-close-btn { animation: player-close-in 0.18s ease; }
+@keyframes player-close-in { from { width: 0; opacity: 0; } to { width: 34px; opacity: 1; } }
 .player-skip-label {
   position: absolute;
   font-size: 0.56em;
