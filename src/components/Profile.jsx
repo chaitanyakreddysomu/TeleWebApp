@@ -96,7 +96,7 @@ export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, o
               </button>
             )}
           </div>
-          <div className="profile-coin-hint">1 coin unlocks 1 episode</div>
+          <div className="profile-coin-hint">1 coin = ₹1</div>
           <CoinHistory items={history?.items || []} onOpenSeries={onOpenSeries} />
         </>
       )}
