@@ -53,6 +53,10 @@ create table if not exists episodes (
   view_count integer not null default 0
 );
 
+-- Per-episode paid tag and coin amount (stored only; nothing is locked by it yet).
+alter table episodes add column if not exists is_paid boolean not null default false;
+alter table episodes add column if not exists price_coins integer not null default 1;
+
 create index if not exists episodes_playlist_id_idx on episodes (playlist_id, sort_order);
 
 -- Atomic increment (a plain read-modify-write PATCH from the backend would

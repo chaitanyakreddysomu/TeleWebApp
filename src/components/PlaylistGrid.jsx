@@ -14,7 +14,7 @@ function isUpdating(playlist) {
   return Date.now() - new Date(playlist.latestEpisodeAt).getTime() < UPDATING_WINDOW_MS;
 }
 
-export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePlaylist, onOpenSettings, showPaidBadge }) {
+export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePlaylist, onOpenSettings }) {
   const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
   const [search, setSearch] = useState('');
   const [selectedGenre, setSelectedGenre] = useState(null);
@@ -144,8 +144,8 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePla
                 <div className="tile-count-badge">{p.episodeCount}</div>
               </div>
 
-              {showPaidBadge && p.isPaid && (
-                <div className={`tile-paid-badge${inactive ? ' tile-paid-badge-shifted' : ''}`} aria-label="Paid series">
+              {p.isPurchased && (
+                <div className={`tile-paid-badge${inactive ? ' tile-paid-badge-shifted' : ''}`} aria-label="Purchased series">
                   <Crown size={15} color="#facc15" fill="#facc15" />
                 </div>
               )}

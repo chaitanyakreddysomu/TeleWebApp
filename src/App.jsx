@@ -163,11 +163,11 @@ export default function App() {
     return { ok: true, results };
   }
 
-  async function updateEpisodeTitle(episodeId, title) {
+  async function updateEpisode(episodeId, changes) {
     await api('/api/admin-update-episode', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ episodeId, title }),
+      body: JSON.stringify({ episodeId, ...changes }),
     });
     await refreshCurrent();
   }
@@ -362,6 +362,7 @@ export default function App() {
       setMe((prev) => (prev ? { ...prev, coins } : prev));
       // Next/previous keeps its own copy of the list - drop the preview-only one.
       if (playingPlaylist?.id === activePlaylist.id) setPlayingEpisodes([]);
+      refreshPlaylists(); // so the home tile gets its crown
       await openPlaylist(activePlaylist);
     } catch (err) {
       alert(`Could not unlock series: ${err.message}`);
@@ -976,7 +977,7 @@ export default function App() {
               onDeletePlaylist={deletePlaylist}
               onDelete={deleteEpisode}
               onBulkDelete={bulkDeleteEpisodes}
-              onEditEpisode={updateEpisodeTitle}
+              onEditEpisode={updateEpisode}
               onMoveEpisode={moveEpisode}
               onMoveAllEpisodes={moveAllEpisodes}
               onPushToB2={pushPlaylistToB2}
@@ -995,7 +996,6 @@ export default function App() {
             playlists={playlists}
             onSelect={openPlaylist}
             isAdmin={!!me?.isAdmin}
-            showPaidBadge={!!me?.canBuyCoins}
             onCreatePlaylist={createPlaylist}
             onOpenSettings={() => setShowAppSettings(true)}
           />

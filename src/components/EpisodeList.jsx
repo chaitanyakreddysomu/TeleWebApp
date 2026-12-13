@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download, Play, ChevronDown, Clock, HardDrive, Eye, Coins } from 'lucide-react';
 import { isCached } from '../audioCache.js';
 import { EpisodeListSkeleton } from './Skeleton.jsx';
+import { SwitchField } from './PlaylistEdit.jsx';
 
 // Same leading-number extraction episodes.js uses to sort/rank episodes, so
 // the range pills line up with what the server already treats as the order.
@@ -86,6 +87,9 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
   const [showDuplicates, setShowDuplicates] = useState(false);
   const [showOversized, setShowOversized] = useState(false);
   const [movingEpisode, setMovingEpisode] = useState(null);
+  const [editing, setEditing] = useState(null); // { id, title, isPaid, price } while the edit popup is open
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState('');
   const [pushingToR2, setPushingToR2] = useState(false);
   const [showTopbarTitle, setShowTopbarTitle] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
@@ -111,6 +115,24 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
       setDeletingPlaylist(false);
       setShowDeletePlaylist(false);
       setDeleteConfirmText('');
+    }
+  }
+
+  async function saveEdit(e) {
+    e.preventDefault();
+    setSavingEdit(true);
+    setEditError('');
+    try {
+      await onEditEpisode(editing.id, {
+        title: editing.title.trim(),
+        isPaid: editing.isPaid,
+        ...(editing.isPaid ? { priceCoins: Number(editing.price) } : {}),
+      });
+      setEditing(null);
+    } catch (err) {
+      setEditError(`Save failed: ${err.message}`);
+    } finally {
+      setSavingEdit(false);
     }
   }
 
@@ -534,6 +556,55 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
         </div>
       )}
 
+      {editing && (
+        <div className="modal-overlay" onClick={() => !savingEdit && setEditing(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3>Edit episode</h3>
+            <form onSubmit={saveEdit}>
+              <label>
+                Episode title
+                <input
+                  type="text"
+                  value={editing.title}
+                  onChange={(e) => setEditing({ ...editing, title: e.target.value })}
+                  required
+                  autoFocus
+                />
+              </label>
+              <SwitchField
+                title="Type"
+                offLabel="Free"
+                onLabel="Paid"
+                checked={editing.isPaid}
+                onChange={(isPaid) => setEditing({ ...editing, isPaid })}
+              />
+              {editing.isPaid && (
+                <label>
+                  Amount (coins)
+                  <input
+                    type="number"
+                    min="1"
+                    step="1"
+                    value={editing.price}
+                    onChange={(e) => setEditing({ ...editing, price: e.target.value })}
+                    required
+                  />
+                </label>
+              )}
+              {editError && <div className="upi-coin-error">{editError}</div>}
+              <div className="modal-btn-row">
+                <button type="button" className="secondary" onClick={() => setEditing(null)} disabled={savingEdit}>
+                  Cancel
+                </button>
+                <button type="submit" disabled={savingEdit || !editing.title.trim()}>
+                  {savingEdit ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {movingEpisode && (
         <div className="modal-overlay" onClick={() => setMovingEpisode(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
@@ -782,11 +853,13 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                     aria-label="Edit episode title"
                     onClick={(e) => {
                       e.stopPropagation();
-                      const current = ep.title || stripExtension(ep.file_name) || '';
-                      const next = window.prompt('Episode title', current);
-                      if (next != null && next.trim() && next.trim() !== current) {
-                        onEditEpisode(ep.id, next.trim());
-                      }
+                      setEditError('');
+                      setEditing({
+                        id: ep.id,
+                        title: ep.title || stripExtension(ep.file_name) || '',
+                        isPaid: ep.is_paid === true,
+                        price: String(ep.price_coins ?? 1),
+                      });
                     }}
                   >
                     <Pencil size={12} />
@@ -869,6 +942,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                         )}
                         <span className="pill-meta-dot">●</span>
                         <span className="pill-meta-item"><Eye size={12} /> {fmtViews(ep.view_count)}</span>
+                        {ep.is_paid && <span className="pill-paid-tag">Paid · {ep.price_coins}</span>}
                       </div>
                     )
                   ) : (

@@ -9,20 +9,31 @@ exports.handler = async (event) => {
     return { statusCode: 403, body: JSON.stringify({ error: 'Admin only' }) };
   }
 
-  let episodeId, title;
+  let episodeId, title, isPaid, priceCoins;
   try {
     const body = JSON.parse(event.body || '{}');
     episodeId = body.episodeId;
     title = body.title;
+    isPaid = body.isPaid;
+    priceCoins = body.priceCoins;
   } catch {
     return { statusCode: 400, body: JSON.stringify({ error: 'Invalid JSON body' }) };
   }
   if (!episodeId) return { statusCode: 400, body: JSON.stringify({ error: 'episodeId is required' }) };
   if (!title || !title.trim()) return { statusCode: 400, body: JSON.stringify({ error: 'title is required' }) };
 
+  const patch = { title: title.trim() };
+  if (typeof isPaid === 'boolean') patch.is_paid = isPaid;
+  if (priceCoins !== undefined) {
+    if (!Number.isInteger(priceCoins) || priceCoins < 1) {
+      return { statusCode: 400, body: JSON.stringify({ error: 'Amount must be a whole number of coins, 1 or more' }) };
+    }
+    patch.price_coins = priceCoins;
+  }
+
   await sbFetch(`episodes?id=eq.${encodeURIComponent(episodeId)}`, {
     method: 'PATCH',
-    body: JSON.stringify({ title: title.trim() }),
+    body: JSON.stringify(patch),
     prefer: 'return=minimal',
   });
 

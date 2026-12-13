@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { initData } from '../api.js';
 
-function SwitchField({ title, offLabel, onLabel, checked, onChange }) {
+export function SwitchField({ title, offLabel, onLabel, checked, onChange }) {
   return (
     <div className="edit-switch-field">
       <span className="edit-switch-title">{title}</span>

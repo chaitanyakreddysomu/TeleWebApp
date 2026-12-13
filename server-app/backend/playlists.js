@@ -7,10 +7,13 @@ exports.handler = async (event) => {
   if (!user) return { statusCode: 401, body: JSON.stringify({ error: 'Invalid or missing Telegram session' }) };
   const isAdmin = String(user.id) === String(process.env.ADMIN_TELEGRAM_ID);
 
-  const [playlists, recentEpisodes] = await Promise.all([
+  const [playlists, recentEpisodes, unlocks] = await Promise.all([
     sbFetch('playlists?select=*,episodes(count)&order=title'),
     sbFetch('episodes?select=playlist_id,created_at&order=created_at.desc'),
+    // Series this user has bought - a failure only costs the crown badge.
+    sbFetch(`series_unlocks?select=playlist_id&telegram_id=eq.${encodeURIComponent(String(user.id))}`).catch(() => []),
   ]);
+  const purchasedIds = new Set(unlocks.map((u) => u.playlist_id));
 
   // episodes come back newest-first, so the first row seen for a playlist_id is its latest.
   const latestByPlaylist = new Map();
@@ -36,6 +39,7 @@ exports.handler = async (event) => {
     genre: p.genre || null,
     active: p.active !== false,
     isPaid: p.is_paid === true,
+    isPurchased: purchasedIds.has(p.id),
     priceCoins: p.price_coins ?? DEFAULT_PRICE,
     episodeCount: p.episode_count_override ?? (p.episodes?.[0]?.count ?? 0),
     episodeCountOverride: p.episode_count_override,
