@@ -3,7 +3,7 @@ const { sbFetch } = require('./_lib/supabase');
 const { notifyAdmin } = require('./_lib/notify-admin');
 const { rememberUser } = require('./_lib/access');
 
-const MIN_COINS = 1;
+const MIN_COINS = 25; // keep in sync with BuyCoins.jsx
 const MAX_COINS = 2000; // ₹2000 cap per payment - keep in sync with BuyCoins.jsx
 
 function escapeHtml(str) {

@@ -134,17 +134,22 @@ async function addCoins(telegramId, amount) {
   return next;
 }
 
-// Returns the new balance, or null if the user doesn't have enough coins.
+// Returns the new balance, or null if the user doesn't have enough coins. The
+// update only applies while the balance is still the one just read, so two
+// spends at the same moment can't both be paid for with the same coins.
 async function spendCoins(telegramId, amount) {
-  const current = await getCoins(telegramId);
-  if (current < amount) return null;
-  const next = current - amount;
-  await sbFetch('app_users?on_conflict=telegram_id', {
-    method: 'POST',
-    body: JSON.stringify({ telegram_id: telegramId, coins: next }),
-    prefer: 'resolution=merge-duplicates,return=minimal',
-  });
-  return next;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const current = await getCoins(telegramId);
+    if (current < amount) return null;
+    const next = current - amount;
+    const updated = await sbFetch(`app_users?telegram_id=eq.${encodeURIComponent(telegramId)}&coins=eq.${current}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ coins: next }),
+      prefer: 'return=representation',
+    });
+    if (updated?.length) return next;
+  }
+  throw new Error('Coin balance kept changing - please try again');
 }
 
 module.exports = {

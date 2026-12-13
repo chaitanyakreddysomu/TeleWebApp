@@ -23,7 +23,8 @@ function isUpiNightBlocked() {
   return Math.floor(istMinutes / 60) < 6;
 }
 
-const QUICK_AMOUNTS = [10, 50, 100, 250];
+const QUICK_AMOUNTS = [25, 50, 100, 250];
+const MIN_COINS = 25;
 const MAX_COINS = 2000;
 
 // "coin" + 5 random letters/digits, e.g. "coin3sa5x" - shown on the QR's UPI
@@ -44,6 +45,7 @@ export default function BuyCoins({ pendingClaim, onBack, onClaim, claiming }) {
 
   const amount = Math.max(0, Math.floor(Number(coins) || 0));
   const overLimit = amount > MAX_COINS;
+  const underLimit = amount < MIN_COINS;
   const upiLink = buildUpiLink(amount || 1, `${refId} - ${amount || 1}`);
 
   if (pendingClaim) {
@@ -92,7 +94,7 @@ export default function BuyCoins({ pendingClaim, onBack, onClaim, claiming }) {
         Or enter a custom amount
         <input
           type="number"
-          min="1"
+          min={MIN_COINS}
           max={MAX_COINS}
           step="1"
           className="upi-coin-input"
@@ -105,7 +107,11 @@ export default function BuyCoins({ pendingClaim, onBack, onClaim, claiming }) {
         <div className="upi-coin-error">Max {MAX_COINS} coins (₹{MAX_COINS}) per payment. Enter a smaller amount.</div>
       )}
 
-      {!overLimit && (
+      {underLimit && (
+        <div className="upi-coin-error">Minimum is {MIN_COINS} coins (₹{MIN_COINS}). Enter {MIN_COINS} or more.</div>
+      )}
+
+      {!overLimit && !underLimit && (
         <>
           <div className="upi-coin-amount">You pay ₹{amount || 0} for {amount || 0} coin{amount === 1 ? '' : 's'}</div>
 
