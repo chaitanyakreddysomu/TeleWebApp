@@ -3,6 +3,7 @@ const { sbFetch } = require('./_lib/supabase');
 const { getPremiumUntil, isPremiumActive, getCoins, isPremiumOnlyMode } = require('./_lib/access');
 const { getSetting } = require('./_lib/settings');
 const { saveMiniAppUser } = require('./_lib/mini-users');
+const { isTester } = require('./_lib/testers');
 const { keepAlive } = require('../server/keep-alive');
 
 exports.handler = async (event) => {
@@ -54,6 +55,7 @@ exports.handler = async (event) => {
       username: user.username,
       photoUrl: user.photo_url || null,
       isAdmin,
+      canBuyCoins: isAdmin || isTester(telegramId),
       premiumActive: isPremiumActive(premiumUntil),
       premiumUntil: premiumUntil ? premiumUntil.toISOString() : null,
       pendingUpiClaim: pendingClaims[0] || null,

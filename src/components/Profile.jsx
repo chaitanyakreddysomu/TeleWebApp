@@ -68,14 +68,14 @@ export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, o
         </>
       )}
 
-      {(me?.isAdmin || me?.premiumOnlyMode) && (
+      {(me?.canBuyCoins || me?.premiumOnlyMode) && (
         <>
           <h2 className="profile-section-title">Coins</h2>
           <div className="profile-coin-row">
             <div className="profile-coin-balance">
               <Coins size={18} /> {me?.coins || 0} coin{(me?.coins || 0) === 1 ? '' : 's'}
             </div>
-            {me?.isAdmin && (
+            {me?.canBuyCoins && (
               <button type="button" className="profile-coin-buy-btn" onClick={onOpenBuyCoins}>
                 <Plus size={16} /> Buy coins
               </button>
