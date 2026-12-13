@@ -836,6 +836,7 @@ h2.playlist-hero-title {
   padding-bottom: 4px;
   margin-bottom: 14px;
 }
+.genre-pills + .genre-pills { margin-top: -6px; }
 .genre-pill-btn {
   flex-shrink: 0;
   background: var(--card);

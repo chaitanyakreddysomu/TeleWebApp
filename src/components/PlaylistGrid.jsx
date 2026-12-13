@@ -18,6 +18,8 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePla
   const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
   const [search, setSearch] = useState('');
   const [selectedGenre, setSelectedGenre] = useState(null);
+  // Admin only: null = all, 'active' or 'inactive'. Combines with the genre.
+  const [activeFilter, setActiveFilter] = useState(null);
 
   function handleImageError(playlistId) {
     setBrokenImageIds((cur) => new Set(cur).add(playlistId));
@@ -38,6 +40,7 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePla
         } else if (selectedGenre && p.genre !== selectedGenre) {
           return false;
         }
+        if (isAdmin && activeFilter && (p.active === false) !== (activeFilter === 'inactive')) return false;
         if (q && !p.title.toLowerCase().includes(q)) return false;
         return true;
       })
@@ -45,7 +48,7 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePla
       // but a plain SQL sort is case-sensitive (all-caps names float to the
       // top), which doesn't read as "alphabetical" to a user.
       .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
-  }, [playlists, search, selectedGenre]);
+  }, [playlists, search, selectedGenre, activeFilter, isAdmin]);
 
   return (
     <section className="episodes">
@@ -107,6 +110,20 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePla
                 onClick={() => setSelectedGenre((cur) => (cur === g ? null : g))}
               >
                 {g}
+              </button>
+            ))}
+          </div>
+        )}
+        {isAdmin && (
+          <div className="genre-pills">
+            {[[null, 'All'], ['active', 'Active'], ['inactive', 'Inactive']].map(([key, label]) => (
+              <button
+                type="button"
+                key={label}
+                className={`genre-pill-btn${activeFilter === key ? ' active' : ''}`}
+                onClick={() => setActiveFilter(key)}
+              >
+                {label}
               </button>
             ))}
           </div>
