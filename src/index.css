@@ -721,6 +721,23 @@ h2.playlist-hero-title {
   justify-content: center;
   box-shadow: var(--shadow);
 }
+.tile-price-pill {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 9px;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #fff;
+  font-size: 0.74em;
+  font-weight: 700;
+  box-shadow: var(--shadow);
+}
 .tile-paid-badge-shifted { left: 40px; }
 .tile-updating-pill {
   position: absolute;
