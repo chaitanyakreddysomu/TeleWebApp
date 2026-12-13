@@ -205,14 +205,8 @@ async function streamHandler(req, res) {
   const fileId = episode.file_id;
   if (!fileId) return res.status(502).send('Could not stream this episode - no Telegram file_id on record');
 
-  // Telegram-tier episodes (not yet migrated to B2/R2) are the one case the
-  // Worker fixes that the presigned-URL approach above never could - a
-  // direct Telegram file URL embeds the bot token itself, which can't be
-  // handed to the client. The Worker holds its own copy of that token as a
-  // secret and fetches on the client's behalf instead.
-  if (edgeWorkerReady) return redirectToWorker('telegram', fileId, episode.file_size);
-
-  // Serve straight from Telegram. A timeout here turns a slow/rate-limited
+  // Telegram-tier episodes always go through this server, never the Worker.
+  // A timeout here turns a slow/rate-limited
   // Telegram call into a real, visible failure instead of a stuck "loading"
   // <audio> element with no error ever reaching the client.
   let fileUrl;

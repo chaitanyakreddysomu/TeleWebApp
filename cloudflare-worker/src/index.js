@@ -114,8 +114,13 @@ async function serveRangedAndCache(cacheKey, range, ctx, fetchOrigin) {
   return new Response(liveRes.body, { status: liveRes.status, headers });
 }
 
-async function serveB2(key, range, env, ctx) {
-  const cacheKey = new Request(`https://cache.internal/b2/${key}`, { method: 'GET' });
+// B2 is asked for each episode once: the first play copies the whole file into
+// R2, and every later request - any user, any location - is served from that
+// copy. (Edge cache alone isn't enough for this, since it's separate in each
+// Cloudflare location and can be evicted at any time.) Two people starting the
+// same never-played episode at the same moment can still cause two B2 fetches.
+async function serveB2(key, range, env) {
+  const r2Key = `b2-cache/${key}`;
   const client = new AwsClient({
     accessKeyId: env.B2_KEY_ID,
     secretAccessKey: env.B2_APPLICATION_KEY,
@@ -123,11 +128,26 @@ async function serveB2(key, range, env, ctx) {
     service: 's3',
   });
   const originUrl = `${env.B2_ENDPOINT}/${env.B2_BUCKET_NAME}/${key}`;
-  return serveRangedAndCache(cacheKey, range, ctx, async (reqRange) => {
-    const originRes = await client.fetch(originUrl, reqRange ? { headers: { Range: reqRange } } : undefined);
+
+  try {
+    if (!(await env.AUDIO_BUCKET.head(r2Key))) {
+      const full = await client.fetch(originUrl);
+      if (!full.ok) throw new Error(`B2 fetch failed (${full.status})`);
+      await env.AUDIO_BUCKET.put(r2Key, full.body, {
+        httpMetadata: { contentType: full.headers.get('content-type') || 'audio/mpeg' },
+      });
+    }
+    return await serveR2(r2Key, range, env);
+  } catch (err) {
+    // R2 unavailable or the copy failed - still play it, straight from B2.
+    console.error(`R2 copy failed for ${key}: ${err.message}`);
+    const originRes = await client.fetch(originUrl, range ? { headers: { Range: range } } : undefined);
     if (!originRes.ok) throw new Error(`B2 fetch failed (${originRes.status})`);
-    return originRes;
-  });
+    return new Response(originRes.body, {
+      status: originRes.status,
+      headers: { ...Object.fromEntries(originRes.headers), ...CORS_HEADERS },
+    });
+  }
 }
 
 // R2's native binding streams straight from the bucket with no credentials,
@@ -154,7 +174,7 @@ async function serveR2(key, range, env) {
   };
   if (r2Range && object.range) {
     const start = object.range.offset;
-    const len = object.range.length ?? object.size - start;
+    const len = Math.min(object.range.length ?? object.size - start, object.size - start);
     headers['content-range'] = `bytes ${start}-${start + len - 1}/${object.size}`;
     headers['content-length'] = String(len);
     return new Response(object.body, { status: 206, headers });
@@ -184,6 +204,13 @@ async function serveTelegram(fileId, range, env, ctx) {
 
 export default {
   async fetch(request, env, ctx) {
+    // The app's downloads send a Range header, which can trigger a preflight.
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {
+        status: 204,
+        headers: { ...CORS_HEADERS, 'access-control-allow-headers': 'range', 'access-control-max-age': '86400' },
+      });
+    }
     const url = new URL(request.url);
     const token = url.searchParams.get('token');
     if (!token) return new Response('Missing token', { status: 400, headers: CORS_HEADERS });
@@ -195,7 +222,7 @@ export default {
     try {
       if (payload.type === 'r2') return await serveR2(payload.key, range, env);
       if (payload.type === 'telegram') return await serveTelegram(payload.key, range, env, ctx);
-      return await serveB2(payload.key, range, env, ctx);
+      return await serveB2(payload.key, range, env);
     } catch (err) {
       return new Response(`Stream failed: ${err.message}`, { status: 502, headers: CORS_HEADERS });
     }
