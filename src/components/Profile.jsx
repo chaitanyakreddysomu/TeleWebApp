@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Plus, Crown, QrCode, Users, List, Coins, PlayCircle, Gauge, Trash2 } from 'lucide-react';
 import { clearAudioCache, getAudioCacheSize } from '../audioCache.js';
+import { api } from '../api.js';
+import CoinHistory from './CoinHistory.jsx';
 
 function fmtCacheSize(bytes) {
   if (!bytes) return '0 MB';
@@ -21,6 +23,14 @@ export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, o
   useEffect(() => {
     getAudioCacheSize().then(setCacheSize);
   }, []);
+
+  // Also brings the current balance, which `me` (loaded at app start) can lag
+  // behind after an approval or an unlock.
+  const [history, setHistory] = useState(null);
+  useEffect(() => {
+    api('/api/coin-history').then(setHistory).catch(() => {});
+  }, []);
+  const coinBalance = history?.coins ?? me?.coins ?? 0;
 
   async function handleClearCache() {
     if (!window.confirm('Clear all downloaded episodes on this device? You will need to re-download them to listen offline again.')) return;
@@ -73,7 +83,7 @@ export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, o
           <h2 className="profile-section-title">Coins</h2>
           <div className="profile-coin-row">
             <div className="profile-coin-balance">
-              <Coins size={18} /> {me?.coins || 0} coin{(me?.coins || 0) === 1 ? '' : 's'}
+              <Coins size={18} /> {coinBalance} coin{coinBalance === 1 ? '' : 's'}
             </div>
             {me?.canBuyCoins && (
               <button type="button" className="profile-coin-buy-btn" onClick={onOpenBuyCoins}>
@@ -87,6 +97,7 @@ export default function Profile({ me, onBack, onOpenAdmin, onOpenPremiumUsers, o
             )}
           </div>
           <div className="profile-coin-hint">1 coin unlocks 1 episode</div>
+          <CoinHistory items={history?.items || []} />
         </>
       )}
 

@@ -989,6 +989,7 @@ export default function App() {
             playlists={playlists}
             onSelect={openPlaylist}
             isAdmin={!!me?.isAdmin}
+            showPaidBadge={!!me?.canBuyCoins}
             onCreatePlaylist={createPlaylist}
             onOpenSettings={() => setShowAppSettings(true)}
           />

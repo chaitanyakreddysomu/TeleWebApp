@@ -706,6 +706,22 @@ h2.playlist-hero-title {
   justify-content: center;
   box-shadow: var(--shadow);
 }
+.tile-paid-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #0f172a;
+  border: 1.5px solid #facc15;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow);
+}
+.tile-paid-badge-shifted { left: 40px; }
 .tile-updating-pill {
   position: absolute;
   bottom: 8px;
@@ -1731,6 +1747,16 @@ input[type="text"]:focus, select:focus, textarea:focus {
 .edit-switch { display: flex; align-items: center; gap: 6px; font-size: 0.8em; font-weight: 600; color: var(--muted); }
 .edit-switch .selected { color: var(--text); }
 .edit-switch-divider { width: 1px; background: var(--border); }
+
+.coin-history { display: flex; flex-direction: column; margin: -14px 0 26px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
+.coin-history-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; }
+.coin-history-row + .coin-history-row { border-top: 1px solid var(--border); }
+.coin-history-info { min-width: 0; }
+.coin-history-title { font-size: 0.9em; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coin-history-date { font-size: 0.75em; color: var(--muted); margin-top: 2px; }
+.coin-history-amount { flex-shrink: 0; font-size: 0.9em; font-weight: 700; }
+.coin-history-amount.plus { color: #16a34a; }
+.coin-history-amount.minus { color: #dc2626; }
 
 .series-lock {
   display: flex;

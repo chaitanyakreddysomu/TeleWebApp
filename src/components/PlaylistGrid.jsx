@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search, CheckCircle2, Plus, Settings, Ban } from 'lucide-react';
+import { Search, CheckCircle2, Plus, Settings, Ban, Crown } from 'lucide-react';
 
 // A playlist counts as "updating" while a new episode is still landing live
 // from a channel post - treated as recent for a couple minutes after it shows up.
@@ -14,7 +14,7 @@ function isUpdating(playlist) {
   return Date.now() - new Date(playlist.latestEpisodeAt).getTime() < UPDATING_WINDOW_MS;
 }
 
-export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePlaylist, onOpenSettings }) {
+export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePlaylist, onOpenSettings, showPaidBadge }) {
   const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
   const [search, setSearch] = useState('');
   const [selectedGenre, setSelectedGenre] = useState(null);
@@ -143,6 +143,12 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePla
                 )}
                 <div className="tile-count-badge">{p.episodeCount}</div>
               </div>
+
+              {showPaidBadge && p.isPaid && (
+                <div className={`tile-paid-badge${inactive ? ' tile-paid-badge-shifted' : ''}`} aria-label="Paid series">
+                  <Crown size={15} color="#facc15" fill="#facc15" />
+                </div>
+              )}
 
               {inactive && (
                 <div className="tile-inactive-badge" aria-label="Inactive">
