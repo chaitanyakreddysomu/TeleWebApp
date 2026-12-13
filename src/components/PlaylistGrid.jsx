@@ -18,8 +18,10 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePla
   const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
   const [search, setSearch] = useState('');
   const [selectedGenre, setSelectedGenre] = useState(null);
-  // Admin only: null = all, 'active' or 'inactive'. Combines with the genre.
+  // Admin only: null = all, 'active' or 'inactive' / 'paid' or 'unpaid'.
+  // The two combine with each other and with the genre.
   const [activeFilter, setActiveFilter] = useState(null);
+  const [paidFilter, setPaidFilter] = useState(null);
 
   function handleImageError(playlistId) {
     setBrokenImageIds((cur) => new Set(cur).add(playlistId));
@@ -41,6 +43,7 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePla
           return false;
         }
         if (isAdmin && activeFilter && (p.active === false) !== (activeFilter === 'inactive')) return false;
+        if (isAdmin && paidFilter && !!p.isPaid !== (paidFilter === 'paid')) return false;
         if (q && !p.title.toLowerCase().includes(q)) return false;
         return true;
       })
@@ -48,7 +51,7 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePla
       // but a plain SQL sort is case-sensitive (all-caps names float to the
       // top), which doesn't read as "alphabetical" to a user.
       .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
-  }, [playlists, search, selectedGenre, activeFilter, isAdmin]);
+  }, [playlists, search, selectedGenre, activeFilter, paidFilter, isAdmin]);
 
   return (
     <section className="episodes">
@@ -116,12 +119,24 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePla
         )}
         {isAdmin && (
           <div className="genre-pills">
-            {[[null, 'All'], ['active', 'Active'], ['inactive', 'Inactive']].map(([key, label]) => (
+            <button
+              type="button"
+              className={`genre-pill-btn${!activeFilter && !paidFilter ? ' active' : ''}`}
+              onClick={() => { setActiveFilter(null); setPaidFilter(null); }}
+            >
+              All
+            </button>
+            {[
+              ['active', 'Active', activeFilter, setActiveFilter],
+              ['inactive', 'Inactive', activeFilter, setActiveFilter],
+              ['paid', 'Paid', paidFilter, setPaidFilter],
+              ['unpaid', 'Unpaid', paidFilter, setPaidFilter],
+            ].map(([key, label, selected, select]) => (
               <button
                 type="button"
-                key={label}
-                className={`genre-pill-btn${activeFilter === key ? ' active' : ''}`}
-                onClick={() => setActiveFilter(key)}
+                key={key}
+                className={`genre-pill-btn${selected === key ? ' active' : ''}`}
+                onClick={() => select(selected === key ? null : key)}
               >
                 {label}
               </button>
