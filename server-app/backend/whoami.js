@@ -1,9 +1,8 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
-const { getPremiumUntil, isPremiumActive, getCoins, isPremiumOnlyMode } = require('./_lib/access');
-const { getSetting } = require('./_lib/settings');
+const { getCoins } = require('./_lib/access');
 const { saveMiniAppUser } = require('./_lib/mini-users');
-const { isTester } = require('./_lib/testers');
+const { isGatedUser } = require('./_lib/paid-mode');
 const { keepAlive } = require('../server/keep-alive');
 
 exports.handler = async (event) => {
@@ -23,27 +22,18 @@ exports.handler = async (event) => {
   // shouldn't wait on it.
   keepAlive(saveMiniAppUser(user));
 
-  // These read tables added for the premium/UPI feature - if that migration
-  // hasn't been run yet, degrade instead of failing the whole request.
-  let premiumUntil = null;
-  let pendingClaims = [];
-  let pendingCoinClaims = [];
-  let adsEnabled = false;
+  // Paid prices, locks and coins are shown only to these users (and the admin).
+  const paidUser = await isGatedUser(telegramId);
+
+  let pendingCoinClaim = null;
   let coins = 0;
-  let premiumOnlyMode = false;
   try {
-    premiumUntil = await getPremiumUntil(telegramId);
-    pendingClaims = await sbFetch(
-      `payment_claims?select=plan_days,amount_inr,created_at&telegram_id=eq.${encodeURIComponent(telegramId)}&status=eq.pending`
-    );
-    pendingCoinClaims = await sbFetch(
+    [pendingCoinClaim = null] = await sbFetch(
       `coin_claims?select=coins,amount_inr,created_at&telegram_id=eq.${encodeURIComponent(telegramId)}&status=eq.pending`
     );
-    adsEnabled = (await getSetting('ads_enabled', false)) === true;
     coins = await getCoins(telegramId);
-    premiumOnlyMode = await isPremiumOnlyMode();
   } catch (err) {
-    console.error('whoami: premium/claim lookup failed (migration not run?)', err.message);
+    console.error('whoami: coin lookup failed (migration not run?)', err.message);
   }
 
   return {
@@ -55,19 +45,10 @@ exports.handler = async (event) => {
       username: user.username,
       photoUrl: user.photo_url || null,
       isAdmin,
-      canBuyCoins: isAdmin || isTester(telegramId),
-      premiumActive: isPremiumActive(premiumUntil),
-      premiumUntil: premiumUntil ? premiumUntil.toISOString() : null,
-      pendingUpiClaim: pendingClaims[0] || null,
-      pendingCoinClaim: pendingCoinClaims[0] || null,
-      adsEnabled,
+      paidUser,
+      canBuyCoins: isAdmin || paidUser,
+      pendingCoinClaim,
       coins,
-      // Coins/ads and the "Go Premium" upsell are only meaningful once the
-      // app actually requires premium for anything - when this is off,
-      // access is fully free and unlimited, so the Profile screen hides
-      // both sections instead of advertising a purchase/earn flow that
-      // wouldn't unlock anything.
-      premiumOnlyMode,
     }),
   };
 };

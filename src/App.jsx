@@ -14,15 +14,10 @@ import Player from './components/Player.jsx';
 import NowPlaying from './components/NowPlaying.jsx';
 import { HomeSkeleton } from './components/Skeleton.jsx';
 import Profile from './components/Profile.jsx';
-import Paywall from './components/Paywall.jsx';
-import UpiPay from './components/UpiPay.jsx';
 import BuyCoins from './components/BuyCoins.jsx';
 import EpisodeBuyModal from './components/EpisodeBuyModal.jsx';
-import AdminPremiumUsers from './components/AdminPremiumUsers.jsx';
 import AdminAllUsers from './components/AdminAllUsers.jsx';
 import AdminUsage from './components/AdminUsage.jsx';
-
-const ADSGRAM_BLOCK_ID = '64473'; // Adsgram "episode-unlock" reward block
 
 const PLAYBACK_STORAGE_KEY = 'telemini_playback';
 
@@ -39,9 +34,6 @@ export default function App() {
   const [unlockingSeries, setUnlockingSeries] = useState(false);
   const [buyingEpisode, setBuyingEpisode] = useState(false);
   const [lockedEpisode, setLockedEpisode] = useState(null);
-  const [buyingPremium, setBuyingPremium] = useState(false);
-  const [showUpi, setShowUpi] = useState(false);
-  const [claimingUpi, setClaimingUpi] = useState(false);
   const [showBuyCoins, setShowBuyCoins] = useState(false);
   const [claimingCoins, setClaimingCoins] = useState(false);
   const [activeEpisode, setActiveEpisode] = useState(null);
@@ -49,7 +41,6 @@ export default function App() {
   const [playingEpisodes, setPlayingEpisodes] = useState([]);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
-  const [showPremiumUsers, setShowPremiumUsers] = useState(false);
   const [showAllUsers, setShowAllUsers] = useState(false);
   const [showUsage, setShowUsage] = useState(false);
   const [editingPlaylist, setEditingPlaylist] = useState(null);
@@ -311,7 +302,7 @@ export default function App() {
 
   function playFromQueue(ep) {
     if (ep.locked) {
-      setLockedEpisode(ep);
+      handleLockedTap(ep);
       return;
     }
     unlockAudioForGesture();
@@ -334,15 +325,24 @@ export default function App() {
     }
   }
 
+  // Next/previous stays within what's being listened to: paid episodes bought
+  // without the series play among themselves, everything else skips them.
+  function queueFor(list) {
+    const current = list.find((e) => e.id === activeEpisode?.id);
+    return current?.beyondPreview
+      ? list.filter((e) => e.beyondPreview && !e.locked)
+      : list.filter((e) => !e.beyondPreview);
+  }
+
   async function playAtOffset(offset) {
     if (!activeEpisode) return;
-    const list = await ensurePlayingEpisodes();
+    const list = queueFor(await ensurePlayingEpisodes());
     const idx = list.findIndex((e) => e.id === activeEpisode.id);
     if (idx === -1) return;
     const next = list[idx + offset];
     if (!next) return;
     if (next.locked) {
-      setLockedEpisode(next);
+      handleLockedTap(next);
       return;
     }
     unlockAudioForGesture();
@@ -396,17 +396,20 @@ export default function App() {
     }
   }
 
+  // A locked episode is either a paid one (bought on its own) or part of a
+  // paid series that hasn't been bought (bought from the series screen).
   function handleLockedTap(ep) {
-    setLockedEpisode(ep);
+    if (ep.advanced || ep.is_paid) return setLockedEpisode({ ...ep, advanced: true });
+    alert('This episode is locked. Open the series and unlock it to play.');
   }
 
-  // The free quota can run out between loading the episode list and actually
-  // pressing play (a slot used up elsewhere), so the stream itself can still
+  // Paid mode can be switched on between loading the episode list and actually
+  // pressing play, so the stream itself can still
   // 403 even though the list showed it unlocked. But <audio>'s error event
   // fires for ANY failure (network blip, Telegram hiccup, etc.), not just
   // access-denied - so check the real status before deciding this is a
-  // paywall case, instead of treating every error as "locked" (which wrongly
-  // popped the paywall even for premium users on an unrelated glitch).
+  // locked episode, instead of treating every error as "locked" (which wrongly
+  // showed the lock message on an unrelated glitch).
   // The partial (first-chunk) blob is a truncated file, cut at an arbitrary
   // byte - some encodes (a moov atom placed at the END of an mp4/m4a instead
   // of the front, a VBR header the decoder needs that isn't in range yet)
@@ -443,7 +446,7 @@ export default function App() {
       const res = await fetch(streamUrl(ep.id), { headers: { Range: 'bytes=0-1' } });
       res.body?.cancel?.();
       if (res.status === 403) {
-        setLockedEpisode(ep);
+        handleLockedTap(ep);
         return;
       }
       if (res.ok) return;
@@ -459,7 +462,7 @@ export default function App() {
       const directRes = await fetch(directUrl, { headers: { Range: 'bytes=0-1' } });
       directRes.body?.cancel?.();
       if (directRes.status === 403) {
-        setLockedEpisode(ep);
+        handleLockedTap(ep);
         return;
       }
       if (directRes.ok) {
@@ -476,78 +479,6 @@ export default function App() {
     }
 
     alert('Could not play this episode. Please try again.');
-  }
-
-  async function handleWatchAd() {
-    try {
-      // show() resolves only once the ad was actually watched through (it
-      // rejects if the user skips/closes it early). Coins themselves are
-      // credited server-to-server by Adsgram calling our Reward URL, which
-      // can land a moment after show() resolves - so poll whoami briefly
-      // instead of crediting from the client (a client-side credit could be
-      // faked by calling the API without ever watching an ad).
-      await window.Adsgram.init({ blockId: ADSGRAM_BLOCK_ID }).show();
-      for (let i = 0; i < 4; i++) {
-        await new Promise((r) => setTimeout(r, 1500));
-        setMe(await api('/api/whoami'));
-      }
-    } catch (err) {
-      if (err?.message) alert(`Could not play ad: ${err.message}`);
-    }
-  }
-
-  async function handleSpendCoin() {
-    if (!lockedEpisode) return;
-    try {
-      const { coins } = await api('/api/spend-coin', {
-        method: 'POST',
-        body: JSON.stringify({ episodeId: lockedEpisode.id }),
-      });
-      setMe((prev) => (prev ? { ...prev, coins } : prev));
-      const ep = lockedEpisode;
-      setLockedEpisode(null);
-      if (activePlaylist) await openPlaylist(activePlaylist);
-      playEpisode(ep);
-    } catch (err) {
-      alert(`Could not unlock episode: ${err.message}`);
-    }
-  }
-
-  async function handleBuyPremium(planId) {
-    setBuyingPremium(true);
-    try {
-      const { link } = await api('/api/create-invoice', { method: 'POST', body: JSON.stringify({ planId }) });
-      const tg = window.Telegram?.WebApp;
-      if (!tg?.openInvoice) throw new Error('Payments only work inside Telegram');
-      tg.openInvoice(link, async (status) => {
-        setBuyingPremium(false);
-        if (status === 'paid') {
-          setMe(await api('/api/whoami'));
-          if (activePlaylist) await openPlaylist(activePlaylist);
-          setLockedEpisode(null);
-        }
-      });
-    } catch (err) {
-      setBuyingPremium(false);
-      alert(`Could not start purchase: ${err.message}`);
-    }
-  }
-
-  function openUpi() {
-    setLockedEpisode(null);
-    setShowUpi(true);
-  }
-
-  async function handleUpiClaim(planId) {
-    setClaimingUpi(true);
-    try {
-      await api('/api/upi-claim', { method: 'POST', body: JSON.stringify({ planId }) });
-      setMe(await api('/api/whoami'));
-    } catch (err) {
-      alert(`Could not submit payment claim: ${err.message}`);
-    } finally {
-      setClaimingUpi(false);
-    }
   }
 
   function openBuyCoins() {
@@ -627,7 +558,7 @@ export default function App() {
     })();
   }, []);
 
-  const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile && !showUpi && !showBuyCoins && !showPremiumUsers && !showAllUsers && !showUsage;
+  const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile && !showBuyCoins && !showAllUsers && !showUsage;
   const [audioSrc, setAudioSrc] = useState(null);
   const objectUrlRef = useRef(null);
   // Episode currently mid-download (tapped but not yet fully cached) - drives
@@ -920,24 +851,13 @@ export default function App() {
       )}
 
       <main>
-        {showUpi ? (
-          <UpiPay
-            pendingClaim={me?.pendingUpiClaim}
-            claiming={claimingUpi}
-            onClaim={handleUpiClaim}
-            onBack={() => setShowUpi(false)}
-            onBuyPremium={handleBuyPremium}
-            buying={buyingPremium}
-          />
-        ) : showBuyCoins ? (
+        {showBuyCoins ? (
           <BuyCoins
             pendingClaim={me?.pendingCoinClaim}
             claiming={claimingCoins}
             onClaim={handleCoinClaim}
             onBack={() => setShowBuyCoins(false)}
           />
-        ) : showPremiumUsers ? (
-          <AdminPremiumUsers onBack={() => setShowPremiumUsers(false)} />
         ) : showAllUsers ? (
           <AdminAllUsers onBack={() => { setShowAllUsers(false); setShowProfile(true); }} />
         ) : showUsage ? (
@@ -946,7 +866,6 @@ export default function App() {
           <Profile
             me={me}
             onBack={() => setShowProfile(false)}
-            onOpenUpi={openUpi}
             onOpenBuyCoins={openBuyCoins}
             onOpenSeries={(playlistId) => {
               const playlist = playlists.find((p) => p.id === playlistId);
@@ -962,7 +881,6 @@ export default function App() {
               setShowProfile(false);
               setShowUsage(true);
             }}
-            onWatchAd={handleWatchAd}
           />
         ) : showAdmin ? (
           <AdminUpload onUploaded={refreshCurrent} onBack={() => setShowAdmin(false)} />
@@ -1005,7 +923,7 @@ export default function App() {
               unlocking={unlockingSeries}
               onUnlockSeries={handleUnlockSeries}
               onBuyCoins={openBuyCoins}
-              showAdvanced={!!me?.canBuyCoins && !me?.isAdmin}
+              showAdvanced={!!me?.paidUser}
             />
         ) : playlistsLoading ? (
           <HomeSkeleton />
@@ -1014,11 +932,18 @@ export default function App() {
             playlists={playlists}
             onSelect={openPlaylist}
             isAdmin={!!me?.isAdmin}
+            showPrices={!!me?.isAdmin || !!me?.paidUser}
             onCreatePlaylist={createPlaylist}
             onOpenSettings={() => setShowAppSettings(true)}
           />
         )}
-        {showAppSettings && <AdminSettings onClose={() => setShowAppSettings(false)} me={me} />}
+        {showAppSettings && <AdminSettings
+            onClose={() => setShowAppSettings(false)}
+            onChanged={async () => {
+              setMe(await api('/api/whoami'));
+              await refreshPlaylists();
+            }}
+          />}
       </main>
 
       {activeEpisode && <audio ref={player.audioRef} {...player.audioProps} />}
@@ -1053,20 +978,20 @@ export default function App() {
           toggle={player.toggle}
           seek={player.seek}
           setSpeed={player.setSpeed}
-          hasNext={playingEpisodes.findIndex((e) => e.id === activeEpisode.id) < playingEpisodes.length - 1}
-          hasPrev={playingEpisodes.findIndex((e) => e.id === activeEpisode.id) > 0}
+          hasNext={queueFor(playingEpisodes).findIndex((e) => e.id === activeEpisode.id) < queueFor(playingEpisodes).length - 1}
+          hasPrev={queueFor(playingEpisodes).findIndex((e) => e.id === activeEpisode.id) > 0}
           onNext={() => playAtOffset(1)}
           onPrev={() => playAtOffset(-1)}
           onClose={() => setShowNowPlaying(false)}
-          upNext={playingEpisodes.slice(
-            playingEpisodes.findIndex((e) => e.id === activeEpisode.id) + 1,
-            playingEpisodes.findIndex((e) => e.id === activeEpisode.id) + 3
+          upNext={queueFor(playingEpisodes).slice(
+            queueFor(playingEpisodes).findIndex((e) => e.id === activeEpisode.id) + 1,
+            queueFor(playingEpisodes).findIndex((e) => e.id === activeEpisode.id) + 3
           )}
           onPlayFromQueue={playFromQueue}
         />
       )}
 
-      {lockedEpisode?.advanced && (
+      {lockedEpisode && (
         <EpisodeBuyModal
           episode={lockedEpisode}
           coins={me?.coins || 0}
@@ -1077,18 +1002,6 @@ export default function App() {
         />
       )}
 
-      <Paywall
-        episode={lockedEpisode?.advanced ? null : lockedEpisode}
-        adAvailable={!!me?.adsEnabled}
-        coins={me?.coins || 0}
-        premiumOnlyMode={!!me?.premiumOnlyMode}
-        buying={buyingPremium}
-        onWatchAd={handleWatchAd}
-        onSpendCoin={handleSpendCoin}
-        onBuyPremium={handleBuyPremium}
-        onOpenUpi={openUpi}
-        onClose={() => setLockedEpisode(null)}
-      />
     </div>
   );
 }

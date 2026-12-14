@@ -7,7 +7,7 @@ function base64url(buf) {
 // Signs a short-lived capability token for the Cloudflare Worker (see
 // cloudflare-worker/src/index.js) to serve one specific object from one
 // specific storage tier - minted only after stream-routes.js has already
-// run its own access check (premium / quota / ad+coin unlock), so this
+// run its own access check (paid series / paid episode), so this
 // token itself carries no authorization logic, just "this key, from this
 // tier, until this time." `type` is 'b2' | 'r2' | 'telegram'; `key` is the
 // B2/R2 object key for those two, or the Telegram file_id for the third.

@@ -14,7 +14,7 @@ function isUpdating(playlist) {
   return Date.now() - new Date(playlist.latestEpisodeAt).getTime() < UPDATING_WINDOW_MS;
 }
 
-export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePlaylist, onOpenSettings }) {
+export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices, onCreatePlaylist, onOpenSettings }) {
   const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
   const [search, setSearch] = useState('');
   const [selectedGenre, setSelectedGenre] = useState(null);
@@ -182,7 +182,7 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, onCreatePla
                 </div>
               )}
 
-              {isAdmin && p.isPaid && (
+              {showPrices && p.isPaid && !p.isPurchased && (
                 <div className={`tile-price-pill${inactive ? ' tile-paid-badge-shifted' : ''}`} aria-label={`Paid series, ${p.priceCoins} coins`}>
                   <Coins size={13} color="#facc15" /> {p.priceCoins}
                 </div>

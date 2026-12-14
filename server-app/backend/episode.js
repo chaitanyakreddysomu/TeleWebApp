@@ -1,8 +1,8 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
-const { isPremiumOnlyMode, getPremiumUntil, isPremiumActive } = require('./_lib/access');
 const { getSeriesGate, getPreviewIds, DEFAULT_PRICE } = require('./_lib/series');
-const { isGatedUser, lockAdvanced } = require('./_lib/episode-unlocks');
+const { lockAdvanced } = require('./_lib/episode-unlocks');
+const { isGatedUser } = require('./_lib/paid-mode');
 
 // A single episode plus its owning playlist's basics - just enough to
 // restore the floating player and show its title/cover. Used on app
@@ -20,7 +20,7 @@ exports.handler = async (event) => {
   const selectFields = isAdmin
     ? 'id,title,performer,file_name,file_size,duration_seconds,created_at,playlist_id,r2_key,r2_file_size,r2_status,b2_key,b2_file_size,b2_status'
     : 'id,title,performer,file_name,file_size,duration_seconds,created_at,playlist_id,r2_file_size,b2_file_size'
-      + (isGatedUser(String(user.id)) ? ',is_paid,price_coins' : '');
+      + ((await isGatedUser(String(user.id))) ? ',is_paid,price_coins' : '');
 
   const episodeRows = await sbFetch(`episodes?select=${selectFields}&id=eq.${encodeURIComponent(episodeId)}`);
   const episode = episodeRows[0];
@@ -32,23 +32,11 @@ exports.handler = async (event) => {
   const p = playlistRows[0];
 
   const telegramId = String(user.id);
-  let premiumOnly = false;
-  let premiumActive = false;
-  try {
-    premiumOnly = await isPremiumOnlyMode();
-    if (premiumOnly) {
-      const premiumUntil = await getPremiumUntil(telegramId);
-      premiumActive = isPremiumActive(premiumUntil);
-    }
-  } catch (err) {
-    console.error('episode: access lookup failed (migration not run?)', err.message);
-  }
-
   const { playlist_id, ...episodeOut } = episode;
   const gate = await getSeriesGate(telegramId, playlist_id);
-  const locked = gate
-    ? gate.locked && !(await getPreviewIds(playlist_id)).has(episode.id)
-    : premiumOnly && !premiumActive;
+  // A paid episode is decided by its own purchase (lockAdvanced below), so the
+  // series lock never applies to it.
+  const locked = !episodeOut.is_paid && !!gate?.locked && !(await getPreviewIds(playlist_id)).has(episode.id);
 
   const [episodeForUser] = await lockAdvanced(telegramId, [{ ...episodeOut, locked }]);
 

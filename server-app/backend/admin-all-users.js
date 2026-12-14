@@ -2,8 +2,7 @@ const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetchAll } = require('./_lib/supabase');
 
 // Every user who has ever opened the bot/app (mini_users - same table /remind
-// draws its recipient list from), not just the premium ones AdminPremiumUsers
-// shows. created_at is first-seen, since saveMiniAppUser's upsert never sends
+// draws its recipient list from), with their coin balance. created_at is first-seen, since saveMiniAppUser's upsert never sends
 // that column again on a repeat visit, so it never gets overwritten.
 exports.handler = async (event) => {
   const user = verifyInitData(getInitData(event), process.env.TELEGRAM_BOT_TOKEN);

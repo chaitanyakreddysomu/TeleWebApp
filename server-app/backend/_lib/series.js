@@ -1,8 +1,7 @@
 // Paid series: the first FREE_PREVIEW episodes are open, the rest need a
-// one-time coin unlock. Only test accounts are affected for now.
+// one-time coin unlock. See paid-mode.js for who this applies to.
 const { sbFetch } = require('./supabase');
-const { getPremiumUntil, isPremiumActive } = require('./access');
-const { isTester } = require('./testers');
+const { isGatedUser } = require('./paid-mode');
 
 const FREE_PREVIEW = 10;
 const DEFAULT_PRICE = 50;
@@ -32,7 +31,7 @@ function sortEpisodes(episodes) {
 // null = paid-series rules don't apply to this user/playlist. Otherwise
 // { locked, price }, where locked: false means they have the full series.
 async function getSeriesGate(telegramId, playlistId) {
-  if (!isTester(telegramId) || telegramId === String(process.env.ADMIN_TELEGRAM_ID)) return null;
+  if (!(await isGatedUser(telegramId))) return null;
   const [playlist] = await sbFetch(`playlists?select=*&id=eq.${encodeURIComponent(playlistId)}`);
   if (!playlist?.is_paid) return null;
   const price = playlist.price_coins ?? DEFAULT_PRICE;
@@ -40,15 +39,21 @@ async function getSeriesGate(telegramId, playlistId) {
   const unlocks = await sbFetch(
     `series_unlocks?select=playlist_id&telegram_id=eq.${encodeURIComponent(telegramId)}&playlist_id=eq.${encodeURIComponent(playlistId)}`
   );
-  if (unlocks.length > 0 || isPremiumActive(await getPremiumUntil(telegramId))) return { locked: false, price };
-  return { locked: true, price };
+  return { locked: unlocks.length === 0, price };
 }
 
+// Checked on every play of a locked series, so kept for a minute.
+const previewCache = new Map(); // playlistId -> { ids, expiresAt }
+
 async function getPreviewIds(playlistId) {
+  const hit = previewCache.get(playlistId);
+  if (hit && hit.expiresAt > Date.now()) return hit.ids;
   const episodes = await sbFetch(
     `episodes?select=id,file_name&playlist_id=eq.${encodeURIComponent(playlistId)}&order=created_at.asc`
   );
-  return new Set(sortEpisodes(episodes).slice(0, FREE_PREVIEW).map((ep) => ep.id));
+  const ids = new Set(sortEpisodes(episodes).slice(0, FREE_PREVIEW).map((ep) => ep.id));
+  previewCache.set(playlistId, { ids, expiresAt: Date.now() + 60 * 1000 });
+  return ids;
 }
 
 module.exports = { FREE_PREVIEW, DEFAULT_PRICE, sortEpisodes, getSeriesGate, getPreviewIds };

@@ -242,9 +242,11 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
   const countLabel = advancedCount > 0 ? `${episodeCount - advancedCount} + ${advancedCount}` : `${episodeCount}`;
 
   const onlyAdvanced = range === 'advanced' && advancedCount > 0;
-  const visibleEpisodes = onlyAdvanced && !seriesLocked
+  const visibleEpisodes = onlyAdvanced
     ? episodes.filter((ep) => ep.is_paid)
-    : Array.isArray(range) && !seriesLocked
+    : seriesLocked
+    ? episodes.filter((ep) => !ep.beyondPreview)
+    : Array.isArray(range)
     ? episodes.filter((_ep, i) => {
         const n = effectiveNumbers[i];
         return n >= range[0] && n <= range[1];
@@ -775,10 +777,10 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
             {countLabel} episode{episodeCount === 1 ? '' : 's'}
           </div>
         )}
-        {!seriesLocked && (ranges.length > 1 || advancedCount > 0) && (
+        {((!seriesLocked && ranges.length > 1) || advancedCount > 0) && (
           <div className="range-dropdown-wrap">
             <button type="button" className="range-dropdown-btn" onClick={() => setShowRangeMenu((v) => !v)}>
-              {onlyAdvanced ? 'Advanced episodes' : Array.isArray(range) ? `Episodes ${range[0]}-${range[1]}` : 'All episodes'}
+              {onlyAdvanced ? 'Advanced episodes' : !seriesLocked && Array.isArray(range) ? `Episodes ${range[0]}-${range[1]}` : 'All episodes'}
               <ChevronDown size={16} />
             </button>
             {showRangeMenu && (
@@ -796,12 +798,12 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                   )}
                   <button
                     type="button"
-                    className={`dropdown-item${!range ? ' active' : ''}`}
+                    className={`dropdown-item${(seriesLocked ? !onlyAdvanced : !range) ? ' active' : ''}`}
                     onClick={() => { setRange(null); setShowRangeMenu(false); }}
                   >
                     All episodes
                   </button>
-                  {ranges.map(([start, end]) => (
+                  {!seriesLocked && ranges.map(([start, end]) => (
                     <button
                       type="button"
                       key={start}
@@ -995,10 +997,10 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
           );
         })}
       </div>
-      {seriesLocked && (
+      {seriesLocked && !onlyAdvanced && (
         <div className="series-lock">
           <div className="series-lock-icon"><Lock size={22} /></div>
-          <div className="series-lock-title">{series.total - episodes.length} more episodes are locked</div>
+          <div className="series-lock-title">{series.remaining} more episodes are locked</div>
           <div className="series-lock-text">Unlock the full series for {series.price} coins</div>
           <div className="series-lock-balance"><Coins size={16} /> You have {series.coins} coin{series.coins === 1 ? '' : 's'}</div>
           {series.coins >= series.price ? (

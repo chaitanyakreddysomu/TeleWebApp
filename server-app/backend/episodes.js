@@ -1,8 +1,9 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
-const { isPremiumOnlyMode, getPremiumUntil, isPremiumActive, getCoins } = require('./_lib/access');
+const { getCoins } = require('./_lib/access');
 const { FREE_PREVIEW, sortEpisodes, getSeriesGate } = require('./_lib/series');
-const { isGatedUser, lockAdvanced } = require('./_lib/episode-unlocks');
+const { lockAdvanced } = require('./_lib/episode-unlocks');
+const { isGatedUser } = require('./_lib/paid-mode');
 
 // A series' episode rows are the same for every user, so they're kept for a
 // minute and shared. Only the rows: purchases, coins, the series' paid setting
@@ -42,7 +43,7 @@ exports.handler = async (event) => {
   const selectFields = isAdmin
     ? '*' // the admin sees every column, including ones added later
     : 'id,title,performer,file_name,file_size,duration_seconds,created_at,r2_file_size,b2_file_size'
-      + (isGatedUser(String(user.id)) ? ',is_paid,price_coins' : '');
+      + ((await isGatedUser(String(user.id))) ? ',is_paid,price_coins' : '');
   const episodes = await episodeRows(
     `episodes?select=${selectFields}&playlist_id=eq.${encodeURIComponent(playlistId)}&order=created_at.asc`,
     isAdmin
@@ -51,25 +52,8 @@ exports.handler = async (event) => {
   const items = sortEpisodes(episodes);
 
   const telegramId = String(user.id);
-  let premiumUntil = null;
-  let premiumActive = false;
-  let premiumOnly = false;
-  try {
-    premiumOnly = await isPremiumOnlyMode();
-    // Premium-only mode off means fully free, unlimited access - premium
-    // status doesn't even need checking, since nothing is locked either way.
-    if (premiumOnly) {
-      premiumUntil = await getPremiumUntil(telegramId);
-      premiumActive = isPremiumActive(premiumUntil);
-    }
-  } catch (err) {
-    // Access-control tables not migrated yet - fall back to "nothing locked"
-    // rather than breaking episode listing entirely.
-    console.error('episodes: access lookup failed (migration not run?)', err.message);
-  }
-
-  // Paid series (test accounts only): a locked one sends just the free
-  // preview; a bought one is fully open even in premium-only mode.
+  // Paid series: a locked one sends the free preview, plus its paid episodes,
+  // which can each be bought without buying the series.
   const gate = await getSeriesGate(telegramId, playlistId);
   const seriesLocked = !!gate?.locked && items.length > FREE_PREVIEW;
   const series = seriesLocked
@@ -78,13 +62,22 @@ exports.handler = async (event) => {
         price: gate.price,
         total: items.length,
         advanced: items.filter((ep) => ep.is_paid).length,
+        // What buying the series would add (paid episodes are sold apart).
+        remaining: items.slice(FREE_PREVIEW).filter((ep) => !ep.is_paid).length,
         coins: await getCoins(telegramId),
       }
     : null;
 
-  const annotated = (seriesLocked ? items.slice(0, FREE_PREVIEW) : items).map((ep) => ({
+  // beyondPreview marks the ones the app lists only under "Advanced episodes".
+  const visible = seriesLocked
+    ? [
+        ...items.slice(0, FREE_PREVIEW),
+        ...items.slice(FREE_PREVIEW).filter((ep) => ep.is_paid).map((ep) => ({ ...ep, beyondPreview: true })),
+      ]
+    : items;
+  const annotated = visible.map((ep) => ({
     ...ep,
-    locked: !gate && premiumOnly && !premiumActive,
+    locked: false,
   }));
   const withAdvanced = await lockAdvanced(telegramId, annotated);
 
@@ -112,11 +105,6 @@ exports.handler = async (event) => {
       items: page,
       total: annotated.length,
       series,
-      access: {
-        premiumOnly,
-        premiumActive,
-        premiumUntil: premiumUntil ? premiumUntil.toISOString() : null,
-      },
     }),
   };
 };

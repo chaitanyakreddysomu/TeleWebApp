@@ -1,6 +1,6 @@
 const { sbFetch } = require('./_lib/supabase');
 const { resolvePlaylistId } = require('./_lib/resolve-playlist');
-const { grantPremiumDays, addCoins } = require('./_lib/access');
+const { addCoins } = require('./_lib/access');
 const { entitiesToHtml } = require('./_lib/telegram-entities');
 const { saveMiniAppUser } = require('./_lib/mini-users');
 const { runBroadcast } = require('./remind-broadcast-background');
@@ -81,12 +81,6 @@ async function sendToChannelWithRetry(method, body, maxRetries = 1) {
   return json;
 }
 
-function formatDate(d) {
-  const day = String(d.getUTCDate()).padStart(2, '0');
-  const month = d.toLocaleString('en-US', { month: 'short', timeZone: 'UTC' });
-  return `${day} - ${month} - ${d.getUTCFullYear()}`;
-}
-
 // Tracks which playlist the admin picked via /episodes, in memory only (same
 // reasoning as before: only needs to survive a few messages, and a 1h TTL
 // makes a cold start look the same as just timing out).
@@ -142,24 +136,10 @@ function buildPlaylistKeyboard(playlists, page) {
 exports.handler = async (event) => {
   const update = JSON.parse(event.body || '{}');
 
-  if (update.pre_checkout_query) {
-    // We only ever create our own invoices (see create-invoice.js), so any
-    // pre-checkout request reaching us is already valid - approve it.
-    await callBot('answerPreCheckoutQuery', { pre_checkout_query_id: update.pre_checkout_query.id, ok: true });
-    return { statusCode: 200, body: 'pre-checkout ok' };
-  }
-
   // Bot added to (or removed from) a channel - connects the backup channel.
   if (update.my_chat_member) {
     await settleTelegram('backup channel', () => handleMembership(update.my_chat_member, callBot));
     return { statusCode: 200, body: 'membership' };
-  }
-
-  const payment = update.message?.successful_payment;
-  if (payment) {
-    const { telegramId, days } = JSON.parse(payment.invoice_payload || '{}');
-    if (telegramId && days) await grantPremiumDays(telegramId, days);
-    return { statusCode: 200, body: 'premium granted' };
   }
 
   // Admin's two bot-driven flows:
@@ -170,7 +150,7 @@ exports.handler = async (event) => {
   //               that playlist, with one running "N/total completed" message
   //               instead of a reply per file.
   const message = update.message;
-  if (message && !message.successful_payment && message.chat.type === 'private') {
+  if (message && message.chat.type === 'private') {
     const fromId = String(message.from.id);
     if (fromId === String(process.env.ADMIN_TELEGRAM_ID)) {
       const chatId = message.chat.id;
@@ -534,61 +514,7 @@ exports.handler = async (event) => {
       return { statusCode: 200, body: 'handled' };
     }
 
-    if (action !== 'approve_claim' && action !== 'reject_claim') {
-      return { statusCode: 200, body: 'ignored callback' };
-    }
-
-    const rows = await sbFetch(`payment_claims?select=*&id=eq.${encodeURIComponent(claimId)}`);
-    const claim = rows[0];
-    if (!claim || claim.status !== 'pending') {
-      await callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Already handled' });
-      return { statusCode: 200, body: 'claim not pending' };
-    }
-
-    if (action === 'approve_claim') {
-      const premiumUntil = await grantPremiumDays(claim.telegram_id, claim.plan_days);
-      await sbFetch(`payment_claims?id=eq.${encodeURIComponent(claimId)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: 'approved', resolved_at: new Date().toISOString() }),
-        prefer: 'return=minimal',
-      });
-      await settleTelegram('premium claim approved: notify payer', () => callBot('sendMessage', {
-        chat_id: claim.telegram_id,
-        text: [
-          '✅ Payment confirmed',
-          '',
-          `Plan: ${claim.plan_days} Days`,
-          `Expire on: ${formatDate(premiumUntil)}`,
-          '',
-          'Enjoy your premium 🎉',
-        ].join('\n'),
-        ...goToAppMarkup,
-      }));
-      await settleTelegram('premium claim approved: answer callback', () => callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Approved' }));
-      await settleTelegram('premium claim approved: edit admin message', () => callBot('editMessageText', {
-        chat_id: cb.message.chat.id,
-        message_id: cb.message.message_id,
-        text: `${cb.message.text}\n\n✅ Approved`,
-      }));
-    } else {
-      await sbFetch(`payment_claims?id=eq.${encodeURIComponent(claimId)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: 'rejected', resolved_at: new Date().toISOString() }),
-        prefer: 'return=minimal',
-      });
-      await settleTelegram('premium claim rejected: notify payer', () => callBot('sendMessage', {
-        chat_id: claim.telegram_id,
-        text: "❌ We couldn't confirm your payment. Please try again or contact support.",
-        ...goToAppMarkup,
-      }));
-      await settleTelegram('premium claim rejected: answer callback', () => callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Rejected' }));
-      await settleTelegram('premium claim rejected: edit admin message', () => callBot('editMessageText', {
-        chat_id: cb.message.chat.id,
-        message_id: cb.message.message_id,
-        text: `${cb.message.text}\n\n❌ Rejected`,
-      }));
-    }
-    return { statusCode: 200, body: 'handled' };
+    return { statusCode: 200, body: 'ignored callback' };
   }
 
   const post = update.channel_post;

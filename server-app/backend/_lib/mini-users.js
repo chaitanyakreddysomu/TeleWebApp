@@ -1,7 +1,7 @@
 const { sbFetch } = require('./supabase');
 
 // Recipient list for /remind: every user who has ever opened the bot/app,
-// kept separate from app_users (which is premium-status only). Called from
+// kept separate from app_users (which holds coin wallets). Called from
 // both /start (telegram-webhook.js) and whoami.js, so a user is recorded the
 // first time they're seen at all - pressing /start is no longer required.
 async function saveMiniAppUser(user) {

@@ -1,8 +1,8 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
 const { getCoins, spendCoins, addCoins } = require('./_lib/access');
-const { getSeriesGate, getPreviewIds } = require('./_lib/series');
-const { isGatedUser, getBoughtEpisodeIds } = require('./_lib/episode-unlocks');
+const { getBoughtEpisodeIds } = require('./_lib/episode-unlocks');
+const { isGatedUser } = require('./_lib/paid-mode');
 
 exports.handler = async (event) => {
   if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'Method not allowed' };
@@ -18,18 +18,13 @@ exports.handler = async (event) => {
     `episodes?select=id,playlist_id,is_paid,price_coins&id=eq.${encodeURIComponent(episodeId)}`
   );
   if (!episode) return { statusCode: 404, body: JSON.stringify({ error: 'Episode not found' }) };
-  if (!isGatedUser(telegramId) || !episode.is_paid) {
+  if (!(await isGatedUser(telegramId)) || !episode.is_paid) {
     return { statusCode: 400, body: JSON.stringify({ error: 'This episode does not need buying' }) };
   }
 
   // Already bought (e.g. a second tap) - never charge twice.
   if ((await getBoughtEpisodeIds(telegramId)).has(episode.id)) {
     return { statusCode: 200, body: JSON.stringify({ ok: true, coins: await getCoins(telegramId) }) };
-  }
-
-  const gate = await getSeriesGate(telegramId, episode.playlist_id);
-  if (gate?.locked && !(await getPreviewIds(episode.playlist_id)).has(episode.id)) {
-    return { statusCode: 400, body: JSON.stringify({ error: 'Unlock the series first' }) };
   }
 
   const coins = await spendCoins(telegramId, episode.price_coins);

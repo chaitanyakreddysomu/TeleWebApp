@@ -1,5 +1,5 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
-const { getSetting, setSetting } = require('./_lib/settings');
+const { isPaidModeOn, setPaidMode } = require('./_lib/paid-mode');
 
 exports.handler = async (event) => {
   const user = verifyInitData(getInitData(event), process.env.TELEGRAM_BOT_TOKEN);
@@ -8,14 +8,7 @@ exports.handler = async (event) => {
   }
 
   if (event.httpMethod === 'GET') {
-    const [premiumOnlyMode, adsEnabled] = await Promise.all([
-      getSetting('premium_only_mode', false),
-      getSetting('ads_enabled', false),
-    ]);
-    return {
-      statusCode: 200,
-      body: JSON.stringify({ premiumOnlyMode: premiumOnlyMode === true, adsEnabled: adsEnabled === true }),
-    };
+    return { statusCode: 200, body: JSON.stringify({ paidMode: await isPaidModeOn() }) };
   }
 
   if (event.httpMethod === 'POST') {
@@ -25,18 +18,9 @@ exports.handler = async (event) => {
     } catch {
       return { statusCode: 400, body: JSON.stringify({ error: 'Invalid JSON body' }) };
     }
-    const updates = [];
-    if (body.premiumOnlyMode !== undefined) updates.push(setSetting('premium_only_mode', !!body.premiumOnlyMode));
-    if (body.adsEnabled !== undefined) updates.push(setSetting('ads_enabled', !!body.adsEnabled));
-    await Promise.all(updates);
-    return {
-      statusCode: 200,
-      body: JSON.stringify({
-        ok: true,
-        ...(body.premiumOnlyMode !== undefined && { premiumOnlyMode: !!body.premiumOnlyMode }),
-        ...(body.adsEnabled !== undefined && { adsEnabled: !!body.adsEnabled }),
-      }),
-    };
+    if (body.paidMode === undefined) return { statusCode: 400, body: JSON.stringify({ error: 'paidMode is required' }) };
+    await setPaidMode(body.paidMode);
+    return { statusCode: 200, body: JSON.stringify({ ok: true, paidMode: !!body.paidMode }) };
   }
 
   return { statusCode: 405, body: 'Method not allowed' };
