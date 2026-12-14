@@ -17,6 +17,14 @@ const MAX_FAILED = 200;
 const ACTIVE_CACHE_MS = 30 * 1000;
 
 const failed = new Set();
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Episodes are copied from 12 AM India time after the day they were uploaded:
+// anything added today waits until tonight.
+function uploadCutoff(now = Date.now()) {
+  return new Date(Math.floor((now + IST_OFFSET_MS) / DAY_MS) * DAY_MS - IST_OFFSET_MS).toISOString();
+}
 let failedSince = Date.now();
 let lastError = null;
 let activeCache = null; // { value, expiresAt }
@@ -181,8 +189,8 @@ async function saveCopy(id, fileId, chatId) {
   }
 }
 
-// Copies up to BATCH episodes that aren't in the current backup channel yet
-// (which includes anything added since the last batch). Returns how long to
+// Copies up to BATCH episodes uploaded before today that aren't in the current
+// backup channel yet. Returns how long to
 // wait before the next one.
 async function copyBatch(gapMs = SEND_GAP_MS) {
   const channel = await getChannel();
@@ -195,7 +203,7 @@ async function copyBatch(gapMs = SEND_GAP_MS) {
   if (failed.size >= MAX_FAILED) return IDLE_MS;
   const skip = failed.size ? `&id=not.in.(${[...failed].join(',')})` : '';
   const rows = await sbFetch(
-    `episodes?select=id,title,file_id,backup_file_id&or=(backup_chat_id.is.null,backup_chat_id.neq.${channel.chatId})${skip}&order=created_at.asc,id.asc&limit=${BATCH}`
+    `episodes?select=id,title,file_id,backup_file_id&or=(backup_chat_id.is.null,backup_chat_id.neq.${channel.chatId})${skip}&created_at=lt.${uploadCutoff()}&order=created_at.asc,id.asc&limit=${BATCH}`
   );
   if (rows.length === 0) return IDLE_MS;
 
@@ -245,9 +253,13 @@ async function getStatus() {
   const connected = !!channel?.chatId && !channel.removed;
   const total = await countEpisodes();
   let copied = 0;
+  let waiting = 0;
   let sqlNeeded = false;
   try {
     copied = await countEpisodes(channel?.chatId ? `&backup_chat_id=eq.${channel.chatId}` : '&backup_chat_id=not.is.null');
+    if (channel?.chatId) {
+      waiting = await countEpisodes(`&created_at=gte.${uploadCutoff()}&or=(backup_chat_id.is.null,backup_chat_id.neq.${channel.chatId})`);
+    }
   } catch {
     sqlNeeded = true;
   }
@@ -256,6 +268,7 @@ async function getStatus() {
     title: channel?.title || null,
     total,
     copied: channel?.chatId ? copied : 0,
+    waiting,
     failed: failed.size,
     active: await isBackupActive(),
     error: lastError,

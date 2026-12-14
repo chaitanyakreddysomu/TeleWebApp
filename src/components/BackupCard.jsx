@@ -55,6 +55,7 @@ export default function BackupCard() {
           </div>
           <div className="usage-card-hint">
             {data.title}
+            {data.waiting > 0 && ` · ${data.waiting.toLocaleString('en-IN')} uploaded today copy after 12 AM`}
             {!data.connected && ' · bot removed, copying stopped'}
             {data.failed > 0 && ` · ${data.failed} could not be copied`}
             {data.error && ` · paused: ${data.error}`}
