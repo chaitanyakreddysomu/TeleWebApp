@@ -11,7 +11,7 @@ export default function BackupCard() {
   useEffect(() => {
     const load = () => api('/api/admin-backup').then(setData).catch(() => {});
     load();
-    const timer = setInterval(load, 15000);
+    const timer = setInterval(() => { if (!document.hidden) load(); }, 60000);
     return () => clearInterval(timer);
   }, []);
 

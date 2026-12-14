@@ -72,6 +72,11 @@ create table if not exists episode_unlocks (
 alter table episode_unlocks enable row level security;
 
 create index if not exists episodes_playlist_id_idx on episodes (playlist_id, sort_order);
+-- A series' episodes by upload time (episode list, newest upload per series).
+create index if not exists episodes_playlist_created_idx on episodes (playlist_id, created_at);
+-- All episodes by upload time, and by backup channel (the backup copier).
+create index if not exists episodes_created_idx on episodes (created_at, id);
+create index if not exists episodes_backup_chat_idx on episodes (backup_chat_id);
 
 -- Atomic increment (a plain read-modify-write PATCH from the backend would
 -- lose counts under concurrent plays - two requests reading the same
@@ -195,3 +200,20 @@ alter table payment_claims enable row level security;
 alter table coin_claims enable row level security;
 alter table bot_admin_state enable row level security;
 alter table app_settings enable row level security;
+
+-- Views the backend reads instead of fetching rows and adding them up.
+-- security_invoker keeps the tables' row level security in force, so the
+-- public anon key can't read anything through them.
+create or replace view playlist_stats with (security_invoker = true) as
+select playlist_id, count(*)::int as episodes, max(created_at) as latest_episode_at
+from episodes
+group by playlist_id;
+
+create or replace view dashboard_stats with (security_invoker = true) as
+select
+  (select count(*) from mini_users)::int as users,
+  (select count(*) from playlists)::int as playlists,
+  (select count(*) from playlists where active = false)::int as inactive,
+  (select count(*) from playlists where is_paid)::int as paid,
+  (select count(*) from episodes)::int as episodes,
+  (select coalesce(sum(file_size), 0) from episodes)::bigint as total_bytes;

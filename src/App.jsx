@@ -252,13 +252,15 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [activePlaylist?.id]);
 
-  // While the home grid is visible, poll for new episodes landing live (e.g. a
-  // channel post syncing in) so the "Uploading..." pill reflects real progress.
+  // While the home grid is visible, check for new episodes. Only the admin sees
+  // the live "Uploading..." pill, so everyone else checks rarely, and nothing
+  // is fetched while the app is in the background.
   useEffect(() => {
     if (activePlaylist || !hydrated) return;
-    const id = setInterval(() => { refreshPlaylists(); }, 8000);
+    const every = me?.isAdmin ? 30 * 1000 : 5 * 60 * 1000;
+    const id = setInterval(() => { if (!document.hidden) refreshPlaylists(); }, every);
     return () => clearInterval(id);
-  }, [activePlaylist, hydrated]);
+  }, [activePlaylist, hydrated, me?.isAdmin]);
 
   // While viewing a playlist, poll for episodes still migrating to R2 (the
   // "Uploading to cloud..." badge) so it flips to done/failed live instead of

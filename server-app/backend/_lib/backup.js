@@ -12,6 +12,8 @@ const { getSetting, setSetting } = require('./settings');
 // Telegram lets a bot post about 20 messages a minute in one channel.
 const SEND_GAP_MS = 3200;
 const IDLE_MS = 60 * 1000;
+// Once everything is copied, look for more only this often.
+const CAUGHT_UP_MS = 5 * 60 * 1000;
 const BATCH = 20;
 const MAX_FAILED = 200;
 const ACTIVE_CACHE_MS = 30 * 1000;
@@ -205,7 +207,7 @@ async function copyBatch(gapMs = SEND_GAP_MS) {
   const rows = await sbFetch(
     `episodes?select=id,title,file_id,backup_file_id&or=(backup_chat_id.is.null,backup_chat_id.neq.${channel.chatId})${skip}&created_at=lt.${uploadCutoff()}&order=created_at.asc,id.asc&limit=${BATCH}`
   );
-  if (rows.length === 0) return IDLE_MS;
+  if (rows.length === 0) return CAUGHT_UP_MS;
 
   const active = await isBackupActive();
   for (const row of rows) {
