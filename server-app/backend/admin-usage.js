@@ -13,15 +13,25 @@ exports.handler = async (event) => {
   const [episodes, users, playlists] = await Promise.all([
     sbFetchAll('episodes?select=file_size&order=id'),
     sbFetchAll('mini_users?select=id&order=id'),
-    sbFetchAll('playlists?select=id&order=id'),
+    sbFetchAll('playlists?select=active,is_paid&order=id'),
   ]);
 
   const actualBytes = episodes.reduce((sum, e) => sum + (Number(e.file_size) || 0), 0);
+
+  const inactive = playlists.filter((p) => p.active === false).length;
+  const paid = playlists.filter((p) => p.is_paid).length;
 
   return {
     statusCode: 200,
     body: JSON.stringify({
       totals: { users: users.length, playlists: playlists.length, episodes: episodes.length },
+      series: {
+        all: playlists.length,
+        active: playlists.length - inactive,
+        inactive,
+        paid,
+        unpaid: playlists.length - paid,
+      },
       storage: { actualBytes, expectedB2Bytes: Math.round(actualBytes * B2_SIZE_RATIO) },
     }),
   };

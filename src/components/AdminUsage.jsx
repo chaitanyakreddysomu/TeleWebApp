@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, HardDrive, Cloud, Users, ListMusic, Headphones } from 'lucide-react';
+import { ArrowLeft, HardDrive, Cloud, Users, ListMusic, Headphones, Eye, EyeOff, Coins, Gift } from 'lucide-react';
 import { api } from '../api.js';
 
 function formatBytes(bytes) {
@@ -49,6 +49,24 @@ export default function AdminUsage({ onBack }) {
             [Users, count(data.totals.users), 'Total users'],
             [ListMusic, count(data.totals.playlists), 'Total playlists'],
             [Headphones, count(data.totals.episodes), 'Total episodes'],
+          ]}
+        />
+      )}
+      {data?.series && (
+        <Tiles
+          items={[
+            [ListMusic, count(data.series.all), 'All channels'],
+            [Eye, count(data.series.active), 'Active channels'],
+            [EyeOff, count(data.series.inactive), 'Inactive channels'],
+          ]}
+        />
+      )}
+      {data?.series && (
+        <Tiles
+          className="stat-tiles-two"
+          items={[
+            [Coins, count(data.series.paid), 'Paid channels'],
+            [Gift, count(data.series.unpaid), 'Unpaid channels'],
           ]}
         />
       )}
