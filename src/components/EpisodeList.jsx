@@ -241,7 +241,9 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
   const advancedCount = !showAdvanced ? 0 : seriesLocked ? series.advanced : episodes.filter((ep) => ep.is_paid).length;
   const countLabel = advancedCount > 0 ? `${episodeCount - advancedCount} + ${advancedCount}` : `${episodeCount}`;
 
-  const onlyAdvanced = range === 'advanced' && advancedCount > 0;
+  // A locked series always offers the advanced view (as a checkbox), even
+  // before it has any advanced episode.
+  const onlyAdvanced = range === 'advanced' && (seriesLocked || advancedCount > 0);
   const visibleEpisodes = onlyAdvanced
     ? episodes.filter((ep) => ep.is_paid)
     : seriesLocked
@@ -777,10 +779,20 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
             {countLabel} episode{episodeCount === 1 ? '' : 's'}
           </div>
         )}
-        {((!seriesLocked && ranges.length > 1) || advancedCount > 0) && (
+        {seriesLocked && !listLoading && (
+          <label className="advanced-toggle">
+            <input
+              type="checkbox"
+              checked={onlyAdvanced}
+              onChange={(e) => setRange(e.target.checked ? 'advanced' : [1, RANGE_SIZE])}
+            />
+            Advanced episodes
+          </label>
+        )}
+        {!seriesLocked && (ranges.length > 1 || advancedCount > 0) && (
           <div className="range-dropdown-wrap">
             <button type="button" className="range-dropdown-btn" onClick={() => setShowRangeMenu((v) => !v)}>
-              {onlyAdvanced ? 'Advanced episodes' : !seriesLocked && Array.isArray(range) ? `Episodes ${range[0]}-${range[1]}` : 'All episodes'}
+              {onlyAdvanced ? 'Advanced episodes' : Array.isArray(range) ? `Episodes ${range[0]}-${range[1]}` : 'All episodes'}
               <ChevronDown size={16} />
             </button>
             {showRangeMenu && (
@@ -798,12 +810,12 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                   )}
                   <button
                     type="button"
-                    className={`dropdown-item${(seriesLocked ? !onlyAdvanced : !range) ? ' active' : ''}`}
+                    className={`dropdown-item${!range ? ' active' : ''}`}
                     onClick={() => { setRange(null); setShowRangeMenu(false); }}
                   >
                     All episodes
                   </button>
-                  {!seriesLocked && ranges.map(([start, end]) => (
+                  {ranges.map(([start, end]) => (
                     <button
                       type="button"
                       key={start}
@@ -825,7 +837,9 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
       ) : (
         <>
       {episodes.length === 0 && <p className="empty">No episodes yet. Check back soon.</p>}
-      {episodes.length > 0 && visibleEpisodes.length === 0 && <p className="empty">No episodes in this range.</p>}
+      {episodes.length > 0 && visibleEpisodes.length === 0 && (
+        <p className="empty">{onlyAdvanced ? 'No advanced episodes yet.' : 'No episodes in this range.'}</p>
+      )}
       <div className="list">
         {visibleEpisodes.map((ep) => {
           const isActive = ep.id === activeId;
