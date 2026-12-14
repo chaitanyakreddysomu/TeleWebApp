@@ -4,6 +4,21 @@ const { isPremiumOnlyMode, getPremiumUntil, isPremiumActive, getCoins } = requir
 const { FREE_PREVIEW, sortEpisodes, getSeriesGate } = require('./_lib/series');
 const { isGatedUser, lockAdvanced } = require('./_lib/episode-unlocks');
 
+// A series' episode rows are the same for every user, so they're kept for a
+// minute and shared. Only the rows: purchases, coins, the series' paid setting
+// and locks are read fresh on every request. The admin always gets fresh rows.
+const CACHE_MS = 60 * 1000;
+const cache = new Map(); // query -> { rows: Promise, expiresAt }
+
+function episodeRows(query, fresh) {
+  const hit = cache.get(query);
+  if (!fresh && hit && hit.expiresAt > Date.now()) return hit.rows;
+  const rows = sbFetch(query);
+  cache.set(query, { rows, expiresAt: Date.now() + CACHE_MS });
+  rows.catch(() => cache.delete(query)); // don't keep a failed read
+  return rows;
+}
+
 exports.handler = async (event) => {
   const user = verifyInitData(getInitData(event), process.env.TELEGRAM_BOT_TOKEN);
   if (!user) return { statusCode: 401, body: JSON.stringify({ error: 'Invalid or missing Telegram session' }) };
@@ -28,8 +43,9 @@ exports.handler = async (event) => {
     ? '*' // the admin sees every column, including ones added later
     : 'id,title,performer,file_name,file_size,duration_seconds,created_at,r2_file_size,b2_file_size'
       + (isGatedUser(String(user.id)) ? ',is_paid,price_coins' : '');
-  const episodes = await sbFetch(
-    `episodes?select=${selectFields}&playlist_id=eq.${encodeURIComponent(playlistId)}&order=created_at.asc`
+  const episodes = await episodeRows(
+    `episodes?select=${selectFields}&playlist_id=eq.${encodeURIComponent(playlistId)}&order=created_at.asc`,
+    isAdmin
   );
 
   const items = sortEpisodes(episodes);
