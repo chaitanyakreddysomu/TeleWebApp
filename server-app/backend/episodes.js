@@ -1,5 +1,5 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
-const { sbFetch } = require('./_lib/supabase');
+const { sbFetch, sbFetchAll } = require('./_lib/supabase');
 const { getCoins } = require('./_lib/access');
 const { FREE_PREVIEW, sortEpisodes, getSeriesGate } = require('./_lib/series');
 const { lockAdvanced } = require('./_lib/episode-unlocks');
@@ -14,7 +14,11 @@ const cache = new Map(); // query -> { rows: Promise, expiresAt }
 function episodeRows(query, fresh) {
   const hit = cache.get(query);
   if (!fresh && hit && hit.expiresAt > Date.now()) return hit.rows;
-  const rows = sbFetch(query);
+  // PostgREST caps a single request at 1000 rows regardless of limit - a
+  // series with more episodes than that was silently missing everything past
+  // #1000 here (while the home screen's count came from a separate aggregate
+  // view, unaffected by this page cap, so it looked right there).
+  const rows = sbFetchAll(query);
   cache.set(query, { rows, expiresAt: Date.now() + CACHE_MS });
   rows.catch(() => cache.delete(query)); // don't keep a failed read
   return rows;
