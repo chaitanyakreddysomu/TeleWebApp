@@ -57,7 +57,7 @@ function fmtRelativeDate(iso) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 }
 
-export default function EpisodeList({ playlist, episodes, listLoading, onPlay, onToggle, onBack, activeId, playing, loading, progress, downloadingId, onCancelDownload, loadTimes, fullyDownloadedTimes, liveElapsed, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, allPlaylists, onLockedTap, onShareLink, series, unlocking, onUnlockSeries, onBuyCoins, showAdvanced }) {
+export default function EpisodeList({ playlist, episodes, listLoading, onPlay, onToggle, onBack, activeId, playing, loading, progress, downloadingId, onCancelDownload, loadTimes, fullyDownloadedTimes, liveElapsed, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, onGrantOldSub, allPlaylists, onLockedTap, onShareLink, series, unlocking, onUnlockSeries, onBuyCoins, showAdvanced }) {
   // Which episodes are already fully downloaded on this device (Telegram-style:
   // a download arrow before that, a plain play icon once cached - no need to
   // re-fetch). Checked whenever the episode list changes.
@@ -101,6 +101,10 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
   const [copiedName, setCopiedName] = useState(false);
   const [showMoveAll, setShowMoveAll] = useState(false);
   const [movingAll, setMovingAll] = useState(false);
+  const [showOldSub, setShowOldSub] = useState(false);
+  const [oldSubTelegramId, setOldSubTelegramId] = useState('');
+  const [grantingOldSub, setGrantingOldSub] = useState(false);
+  const [oldSubError, setOldSubError] = useState('');
   const [descExpanded, setDescExpanded] = useState(false);
   const [showRangeMenu, setShowRangeMenu] = useState(false);
   const titleRef = useRef(null);
@@ -401,6 +405,20 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                       {pushingToR2 || 'Push to B2 (test)'}
                     </button>
                   )}
+                  {onGrantOldSub && (
+                    <button
+                      type="button"
+                      className="dropdown-item"
+                      onClick={() => {
+                        setShowMenu(false);
+                        setOldSubTelegramId('');
+                        setOldSubError('');
+                        setShowOldSub(true);
+                      }}
+                    >
+                      Old subs
+                    </button>
+                  )}
                   {onMoveAllEpisodes && episodes.length > 0 && (
                     <button
                       type="button"
@@ -502,6 +520,52 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
             <button type="button" className="modal-close-btn" onClick={() => setShowOversized(false)}>
               Close
             </button>
+          </div>
+        </div>
+      )}
+
+      {showOldSub && (
+        <div className="modal-overlay" onClick={() => !grantingOldSub && setShowOldSub(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3>Old subs</h3>
+            <p className="modal-summary">
+              Give this Telegram id free access to this series (no coins charged).
+            </p>
+            <input
+              type="text"
+              inputMode="numeric"
+              className="modal-confirm-input"
+              placeholder="Telegram user id"
+              value={oldSubTelegramId}
+              onChange={(e) => setOldSubTelegramId(e.target.value)}
+              disabled={grantingOldSub}
+              autoFocus
+            />
+            {oldSubError && <div className="upi-coin-error">{oldSubError}</div>}
+            <div className="modal-btn-row">
+              <button
+                type="button"
+                className="modal-close-btn modal-select-btn"
+                disabled={grantingOldSub || !oldSubTelegramId.trim()}
+                onClick={async () => {
+                  setOldSubError('');
+                  setGrantingOldSub(true);
+                  try {
+                    await onGrantOldSub(playlist.id, oldSubTelegramId.trim());
+                    setShowOldSub(false);
+                  } catch (err) {
+                    setOldSubError(err.message);
+                  } finally {
+                    setGrantingOldSub(false);
+                  }
+                }}
+              >
+                {grantingOldSub ? 'Adding…' : 'Add'}
+              </button>
+              <button type="button" className="modal-close-btn" disabled={grantingOldSub} onClick={() => setShowOldSub(false)}>
+                Cancel
+              </button>
+            </div>
           </div>
         </div>
       )}

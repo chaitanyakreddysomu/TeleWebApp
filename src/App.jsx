@@ -211,6 +211,14 @@ export default function App() {
     await refreshCurrent();
   }
 
+  async function grantOldSub(playlistId, telegramId) {
+    await api('/api/admin-grant-old-sub', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playlistId, telegramId }),
+    });
+  }
+
   async function deletePlaylist(playlistId) {
     await api('/api/admin-delete-playlist', {
       method: 'POST',
@@ -916,6 +924,7 @@ export default function App() {
               onMoveEpisode={moveEpisode}
               onMoveAllEpisodes={moveAllEpisodes}
               onPushToB2={pushPlaylistToB2}
+              onGrantOldSub={grantOldSub}
               allPlaylists={playlists}
               onLockedTap={handleLockedTap}
               onShareLink={shareLink}
