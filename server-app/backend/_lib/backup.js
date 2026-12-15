@@ -153,10 +153,14 @@ async function telegram(method, body) {
 
 // Re-sends a file by its file_id (no download, so any size works). Returns the
 // new file_id, or null if Telegram won't accept this episode's file.
-// title/performer are passed explicitly (not left to Telegram's own tag
-// parsing) so the backup copy shows the same file name/artist as the app,
-// even if the original file's embedded tags disagree - sendDocument has no
-// such params, so it only ever gets the caption.
+// title/performer are passed explicitly, but Telegram ignores both when the
+// file is resent by file_id (confirmed by test send) - it keeps whatever tags
+// were embedded at the file's original upload instead. There's no way to
+// detect that in advance, so this checks the actual result afterward: if the
+// returned performer doesn't match what was asked for, the performer is
+// appended to the caption instead, as the one thing that always applies
+// regardless of file_id vs fresh upload - sendDocument has no performer/title
+// params at all, so it only ever gets the caption.
 async function sendCopy(chatId, sources, { caption, title, performer } = {}) {
   for (const source of sources) {
     for (const [method, field] of [['sendAudio', 'audio'], ['sendVoice', 'voice'], ['sendDocument', 'document']]) {
@@ -169,7 +173,12 @@ async function sendCopy(chatId, sources, { caption, title, performer } = {}) {
       }
       if (json.ok) {
         const m = json.result;
-        return (m.audio || m.voice || m.document)?.file_id || null;
+        const sent = m.audio || m.voice || m.document;
+        if (performer && sent && sent.performer !== performer) {
+          const fixedCaption = caption ? `${caption}\n${performer}` : performer;
+          await telegram('editMessageCaption', { chat_id: chatId, message_id: m.message_id, caption: fixedCaption });
+        }
+        return sent?.file_id || null;
       }
       const reason = json.description || '';
       if (json.error_code === 403 || /chat not found|not enough rights|need administrator/i.test(reason)) {
