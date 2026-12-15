@@ -268,6 +268,33 @@ main { display: flex; flex-direction: column; gap: 22px; }
   left: 23px;
 }
 
+.settings-row-link-btn {
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--border);
+  color: var(--text);
+  font-weight: 600;
+  text-align: center;
+}
+
+.file-style-reference-img {
+  width: 100%;
+  border-radius: 10px;
+  margin: 10px 0;
+  display: block;
+}
+
+.file-style-mapping {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
 .modal-playlist-list {
   overflow-y: auto;
   max-height: 280px;

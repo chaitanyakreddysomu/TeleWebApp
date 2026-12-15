@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Plus, List, Coins, Gauge, Trash2 } from 'lucide-react';
+import { ArrowLeft, Plus, List, Coins, Gauge, Trash2, Image } from 'lucide-react';
 import { clearAudioCache, getAudioCacheSize } from '../audioCache.js';
 import { api } from '../api.js';
 import CoinHistory from './CoinHistory.jsx';
 import BackupCard from './BackupCard.jsx';
+import fileStyleReference from '../assets/file-style-reference.png';
 
 function fmtCacheSize(bytes) {
   if (!bytes) return '0 MB';
@@ -17,6 +18,7 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
 
   const [clearing, setClearing] = useState(false);
   const [cacheSize, setCacheSize] = useState(null);
+  const [showFileStyle, setShowFileStyle] = useState(false);
 
   useEffect(() => {
     getAudioCacheSize().then(setCacheSize);
@@ -67,8 +69,28 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
           <button type="button" className="profile-admin-action" onClick={onOpenUsage}>
             <Gauge size={18} /> Dashboard
           </button>
+          <button type="button" className="profile-admin-action" onClick={() => setShowFileStyle(true)}>
+            <Image size={18} /> File Style
+          </button>
           <BackupCard />
         </>
+      )}
+
+      {showFileStyle && (
+        <div className="modal-overlay" onClick={() => setShowFileStyle(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3>File Style</h3>
+            <img src={fileStyleReference} alt="File style reference" className="file-style-reference-img" />
+            <div className="file-style-mapping">
+              <div>file name = file name</div>
+              <div>Title = Caption</div>
+              <div>performer = Artist</div>
+            </div>
+            <button type="button" className="modal-close-btn" onClick={() => setShowFileStyle(false)}>
+              Close
+            </button>
+          </div>
+        </div>
       )}
 
       {me?.canBuyCoins && (

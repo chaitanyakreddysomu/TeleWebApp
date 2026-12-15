@@ -152,12 +152,17 @@ async function telegram(method, body) {
 
 // Re-sends a file by its file_id (no download, so any size works). Returns the
 // new file_id, or null if Telegram won't accept this episode's file.
-async function sendCopy(chatId, sources, caption) {
+// title/performer are passed explicitly (not left to Telegram's own tag
+// parsing) so the backup copy shows the same file name/artist as the app,
+// even if the original file's embedded tags disagree - sendDocument has no
+// such params, so it only ever gets the caption.
+async function sendCopy(chatId, sources, { caption, title, performer } = {}) {
   for (const source of sources) {
     for (const [method, field] of [['sendAudio', 'audio'], ['sendVoice', 'voice'], ['sendDocument', 'document']]) {
+      const tags = method === 'sendDocument' ? {} : { title: title || undefined, performer: performer || undefined };
       let json;
       for (;;) {
-        json = await telegram(method, { chat_id: chatId, [field]: source, caption, disable_notification: true });
+        json = await telegram(method, { chat_id: chatId, [field]: source, caption, ...tags, disable_notification: true });
         if (json.ok || json.parameters?.retry_after === undefined) break;
         await sleep((json.parameters.retry_after + 1) * 1000);
       }
@@ -205,14 +210,18 @@ async function copyBatch(gapMs = SEND_GAP_MS) {
   if (failed.size >= MAX_FAILED) return IDLE_MS;
   const skip = failed.size ? `&id=not.in.(${[...failed].join(',')})` : '';
   const rows = await sbFetch(
-    `episodes?select=id,title,file_id,backup_file_id&or=(backup_chat_id.is.null,backup_chat_id.neq.${channel.chatId})${skip}&created_at=lt.${uploadCutoff()}&order=created_at.asc,id.asc&limit=${BATCH}`
+    `episodes?select=id,title,file_name,performer,file_id,backup_file_id&or=(backup_chat_id.is.null,backup_chat_id.neq.${channel.chatId})${skip}&created_at=lt.${uploadCutoff()}&order=created_at.asc,id.asc&limit=${BATCH}`
   );
   if (rows.length === 0) return CAUGHT_UP_MS;
 
   const active = await isBackupActive();
   for (const row of rows) {
     const order = active ? [row.backup_file_id, row.file_id] : [row.file_id, row.backup_file_id];
-    const fileId = await sendCopy(channel.chatId, [...new Set(order.filter(Boolean))], row.title || undefined);
+    const fileId = await sendCopy(channel.chatId, [...new Set(order.filter(Boolean))], {
+      caption: row.title || undefined,
+      title: row.file_name || undefined,
+      performer: row.performer || undefined,
+    });
     if (fileId) await saveCopy(row.id, fileId, channel.chatId);
     else failed.add(row.id);
     await sleep(gapMs);
