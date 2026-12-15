@@ -215,11 +215,12 @@ async function copyBatch(gapMs = SEND_GAP_MS) {
   // a real series. Anything over 20MB is skipped too - Telegram's cloud Bot
   // API (which the bot token here always talks to, unlike AudioToolsBot's
   // local server) refuses getFile above that size, so a backup copy of it
-  // could never actually be streamed back anyway.
+  // could never actually be streamed back anyway. An inactive series is
+  // being fixed up / hidden on purpose - not worth copying until it's active.
   const rows = await sbFetch(
-    `episodes?select=id,title,file_name,performer,file_id,backup_file_id` +
+    `episodes?select=id,title,file_name,performer,file_id,backup_file_id,playlists!inner(active)` +
     `&and=(or(backup_chat_id.is.null,backup_chat_id.neq.${channel.chatId}),or(file_size.is.null,file_size.lte.20971520))` +
-    `&playlist_id=neq.${UNCATEGORISED_PLAYLIST_ID}${skip}&created_at=lt.${uploadCutoff()}&order=created_at.asc,id.asc&limit=${BATCH}`
+    `&playlist_id=neq.${UNCATEGORISED_PLAYLIST_ID}&playlists.active=eq.true${skip}&created_at=lt.${uploadCutoff()}&order=created_at.asc,id.asc&limit=${BATCH}`
   );
   if (rows.length === 0) return CAUGHT_UP_MS;
 
