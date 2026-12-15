@@ -728,8 +728,8 @@ h2.playlist-hero-title {
   gap: 4px;
   padding: 0 8px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.78);
-  color: #fff;
+  background: #fff;
+  color: #0f172a;
   font-size: 0.7em;
   font-weight: 700;
   box-shadow: var(--shadow);

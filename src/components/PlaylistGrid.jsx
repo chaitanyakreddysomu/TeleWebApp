@@ -19,9 +19,11 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
   const [search, setSearch] = useState('');
   const [selectedGenre, setSelectedGenre] = useState(null);
   // Admin only: null = all, 'active' or 'inactive' / 'paid' or 'unpaid'.
-  // The two combine with each other and with the genre.
+  // All three combine with each other and with the genre.
   const [activeFilter, setActiveFilter] = useState(null);
   const [paidFilter, setPaidFilter] = useState(null);
+  // 'more' or 'less' re-sorts by views instead of filtering anything out.
+  const [viewsSort, setViewsSort] = useState(null);
 
   function handleImageError(playlistId) {
     setBrokenImageIds((cur) => new Set(cur).add(playlistId));
@@ -47,11 +49,17 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
         if (q && !p.title.toLowerCase().includes(q)) return false;
         return true;
       })
-      // Case-insensitive alphabetical - the backend already orders by title,
-      // but a plain SQL sort is case-sensitive (all-caps names float to the
-      // top), which doesn't read as "alphabetical" to a user.
-      .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
-  }, [playlists, search, selectedGenre, activeFilter, paidFilter, isAdmin]);
+      .sort((a, b) => {
+        if (isAdmin && viewsSort) {
+          const diff = (a.views ?? 0) - (b.views ?? 0);
+          if (diff !== 0) return viewsSort === 'more' ? -diff : diff;
+        }
+        // Case-insensitive alphabetical - the backend already orders by title,
+        // but a plain SQL sort is case-sensitive (all-caps names float to the
+        // top), which doesn't read as "alphabetical" to a user.
+        return a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
+      });
+  }, [playlists, search, selectedGenre, activeFilter, paidFilter, viewsSort, isAdmin]);
 
   return (
     <section className="episodes">
@@ -121,8 +129,8 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
           <div className="genre-pills">
             <button
               type="button"
-              className={`genre-pill-btn${!activeFilter && !paidFilter ? ' active' : ''}`}
-              onClick={() => { setActiveFilter(null); setPaidFilter(null); }}
+              className={`genre-pill-btn${!activeFilter && !paidFilter && !viewsSort ? ' active' : ''}`}
+              onClick={() => { setActiveFilter(null); setPaidFilter(null); setViewsSort(null); }}
             >
               All
             </button>
@@ -131,6 +139,8 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
               ['inactive', 'Inactive', activeFilter, setActiveFilter],
               ['paid', 'Paid', paidFilter, setPaidFilter],
               ['unpaid', 'Unpaid', paidFilter, setPaidFilter],
+              ['more', 'More views', viewsSort, setViewsSort],
+              ['less', 'Less views', viewsSort, setViewsSort],
             ].map(([key, label, selected, select]) => (
               <button
                 type="button"
