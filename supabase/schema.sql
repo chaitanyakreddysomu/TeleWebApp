@@ -205,7 +205,8 @@ alter table app_settings enable row level security;
 -- security_invoker keeps the tables' row level security in force, so the
 -- public anon key can't read anything through them.
 create or replace view playlist_stats with (security_invoker = true) as
-select playlist_id, count(*)::int as episodes, max(created_at) as latest_episode_at
+select playlist_id, count(*)::int as episodes, max(created_at) as latest_episode_at,
+  coalesce(sum(view_count), 0)::int as views
 from episodes
 group by playlist_id;
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search, CheckCircle2, Plus, Settings, Ban, Crown, Coins } from 'lucide-react';
+import { Search, CheckCircle2, Plus, Settings, Ban, Crown, Coins, Eye } from 'lucide-react';
 
 // A playlist counts as "updating" while a new episode is still landing live
 // from a channel post - treated as recent for a couple minutes after it shows up.
@@ -195,6 +195,12 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
               )}
 
               {isAdmin && isUpdating(p) && <div className="tile-updating-pill">Uploading...</div>}
+
+              {isAdmin && (
+                <div className="tile-views-badge" aria-label={`${p.views ?? 0} views`}>
+                  <Eye size={12} /> {p.views ?? 0}
+                </div>
+              )}
             </div>
           );
         })}

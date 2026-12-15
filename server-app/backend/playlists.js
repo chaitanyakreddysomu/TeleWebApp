@@ -21,6 +21,7 @@ async function queryPlaylists() {
       ...p,
       episodes: [{ count: byId.get(p.id)?.episodes ?? 0 }],
       latest: byId.has(p.id) ? [{ created_at: byId.get(p.id).latest_episode_at }] : [],
+      views: byId.get(p.id)?.views ?? 0,
     }));
   } catch (err) {
     console.error('playlist_stats view unavailable', err.message);
@@ -70,6 +71,7 @@ exports.handler = async (event) => {
     episodeCount: p.episode_count_override ?? (p.episodes?.[0]?.count ?? 0),
     episodeCountOverride: p.episode_count_override,
     latestEpisodeAt: p.latest?.[0]?.created_at || null,
+    ...(isAdmin ? { views: p.views ?? 0 } : {}),
   }));
   return { statusCode: 200, body: JSON.stringify({ items }) };
 };
