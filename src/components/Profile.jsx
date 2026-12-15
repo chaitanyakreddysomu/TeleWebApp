@@ -86,6 +86,13 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
               <div>Title = Caption</div>
               <div>performer = Artist</div>
             </div>
+
+            <div className="file-style-example-label">Example</div>
+            <div className="file-style-mapping">
+              <div>file name = Ep 229 - Bodyguard Siddharth</div>
+              <div>Title = Sigma Caption</div>
+              <div>performer = Sigma Love | సిగ్మా లవ్</div>
+            </div>
             <button type="button" className="modal-close-btn" onClick={() => setShowFileStyle(false)}>
               Close
             </button>

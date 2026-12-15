@@ -295,6 +295,15 @@ main { display: flex; flex-direction: column; gap: 22px; }
   margin-bottom: 14px;
 }
 
+.file-style-example-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 4px 0 6px;
+}
+
 .modal-playlist-list {
   overflow-y: auto;
   max-height: 280px;
