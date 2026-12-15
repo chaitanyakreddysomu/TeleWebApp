@@ -17,6 +17,7 @@ const CAUGHT_UP_MS = 5 * 60 * 1000;
 const BATCH = 20;
 const MAX_FAILED = 200;
 const ACTIVE_CACHE_MS = 30 * 1000;
+const UNCATEGORISED_PLAYLIST_ID = '5b87a96b-939e-4186-bd57-3492e1514ea4';
 
 const failed = new Set();
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -209,8 +210,11 @@ async function copyBatch(gapMs = SEND_GAP_MS) {
   }
   if (failed.size >= MAX_FAILED) return IDLE_MS;
   const skip = failed.size ? `&id=not.in.(${[...failed].join(',')})` : '';
+  // "Uncategorised" is a holding area for episodes awaiting proper sorting -
+  // never worth copying to the backup channel until they've been moved into
+  // a real series.
   const rows = await sbFetch(
-    `episodes?select=id,title,file_name,performer,file_id,backup_file_id&or=(backup_chat_id.is.null,backup_chat_id.neq.${channel.chatId})${skip}&created_at=lt.${uploadCutoff()}&order=created_at.asc,id.asc&limit=${BATCH}`
+    `episodes?select=id,title,file_name,performer,file_id,backup_file_id&or=(backup_chat_id.is.null,backup_chat_id.neq.${channel.chatId})&playlist_id=neq.${UNCATEGORISED_PLAYLIST_ID}${skip}&created_at=lt.${uploadCutoff()}&order=created_at.asc,id.asc&limit=${BATCH}`
   );
   if (rows.length === 0) return CAUGHT_UP_MS;
 
