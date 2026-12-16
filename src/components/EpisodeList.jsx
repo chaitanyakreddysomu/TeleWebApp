@@ -12,6 +12,21 @@ function episodeNumber(fileName) {
   return match ? parseInt(match[1], 10) : null;
 }
 
+// A merged file covering several episodes at once is named like
+// "130 - 140 Yodha.mp3" - episodeNumber() above only ever sees the first
+// number ("130"), so without this every number after it (131-140) would
+// read as missing even though this one file already covers them.
+function episodeNumberRange(fileName) {
+  const match = fileName?.match(/^(\d+)\s*-\s*(\d+)\b/);
+  if (match) {
+    const start = parseInt(match[1], 10);
+    const end = parseInt(match[2], 10);
+    if (end > start) return [start, end];
+  }
+  const single = episodeNumber(fileName);
+  return single != null ? [single, single] : null;
+}
+
 const RANGE_SIZE = 100;
 
 function fmtDuration(s) {
@@ -191,7 +206,8 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
   // often has no number in its file name at all, so fall back to position in
   // that order - every playlist still gets pills, not just ones named "Ep 12...".
   const effectiveNumbers = episodes.map((ep, i) => episodeNumber(ep.file_name) ?? i + 1);
-  const maxNumber = effectiveNumbers.length ? Math.max(...effectiveNumbers) : 0;
+  const episodeRanges = episodes.map((ep, i) => episodeNumberRange(ep.file_name) ?? [effectiveNumbers[i], effectiveNumbers[i]]);
+  const maxNumber = episodeRanges.length ? Math.max(...episodeRanges.map(([, end]) => end)) : 0;
   const ranges = [];
   for (let start = 1; start <= maxNumber; start += RANGE_SIZE) {
     ranges.push([start, Math.min(start + RANGE_SIZE - 1, maxNumber)]);
@@ -201,7 +217,10 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
   // total) extends the scan past what's actually uploaded yet, so "missing"
   // also covers episodes not uploaded at all, not just holes between them.
   const totalExpected = playlist.episodeCountOverride ?? maxNumber;
-  const presentNumbers = new Set(effectiveNumbers);
+  const presentNumbers = new Set();
+  episodeRanges.forEach(([start, end]) => {
+    for (let n = start; n <= end; n++) presentNumbers.add(n);
+  });
   const missingNumbers = [];
   for (let n = 1; n <= totalExpected; n++) {
     if (!presentNumbers.has(n)) missingNumbers.push(n);
