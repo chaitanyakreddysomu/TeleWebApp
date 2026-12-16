@@ -12,7 +12,12 @@ function stripIcons(str) {
 function significantWords(str) {
   return stripIcons(str)
     .toLowerCase()
-    .split(/[\s|/,\-–—]+/)
+    // Insert a boundary wherever digits and non-digits touch directly (e.g.
+    // "668yodha" -> "668 yodha", "yodha401" -> "yodha 401") so a glued-on
+    // episode number never merges into a real word below.
+    .replace(/(\d)([^\d\s])/g, '$1 $2')
+    .replace(/([^\d\s])(\d)/g, '$1 $2')
+    .split(/[\s|/,_()&\-–—]+/)
     .map((w) => w.trim())
     .filter((w) => w.length >= 2);
 }
@@ -40,7 +45,10 @@ const GENERIC_WORDS = new Set([
 ]);
 
 function meaningfulWords(words) {
-  return words.filter((w) => !GENERIC_WORDS.has(w));
+  // A bare number is always noise here (episode number, range, duplicate-
+  // upload suffix) - never a real word of the series name - so drop it
+  // regardless of where it sits in the string, not just a leading prefix.
+  return words.filter((w) => !GENERIC_WORDS.has(w) && !/^\d+$/.test(w));
 }
 
 function isSubset(shorterWords, longerSet) {
@@ -48,14 +56,19 @@ function isSubset(shorterWords, longerSet) {
 }
 
 // Many bot uploads are named "<episode number> <series name>.mp3" with no
-// performer/caption tag at all. Strips the extension and any leading episode
-// number (plus the separator after it: space, dot, underscore or dash) so
-// "72 Some Series Name.mp3" yields "Some Series Name" as a match candidate.
+// performer/caption tag at all - or some range/merged-file variant of that
+// ("130-140 Name", "95 To 99 Name", "241&242 name", "668name" with no
+// separator at all). Just strips the extension here; significantWords() /
+// meaningfulWords() below already strip out any bare number wherever it
+// falls, so there's no need to specifically pattern-match every numbering
+// style up front.
 function extractNameFromFileName(fileName) {
   if (!fileName) return null;
-  const noExt = fileName.replace(/\.[^./\\]+$/, '');
-  const stripped = noExt.replace(/^\s*\d+[\s._-]+/, '').trim();
-  return stripped || null;
+  // Strips every trailing extension, not just one - a stray double extension
+  // like "264 yodha .mp3.mp3" would otherwise leave ".mp3" stuck on as if it
+  // were part of the series name.
+  const noExt = fileName.replace(/(\.[a-zA-Z0-9]{2,5})+$/, '').trim();
+  return noExt || null;
 }
 
 // Two checks, either one is enough to call it a match:
