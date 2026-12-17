@@ -3,10 +3,14 @@ import { ChevronDown, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 
 const SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4];
 
+// Past an hour, switch from "90:33" to "01:30:33" - minutes alone stop
+// being readable once they roll past 60.
 function fmt(s) {
   if (!isFinite(s) || s < 0) return '0:00';
-  const m = Math.floor(s / 60);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
   const sec = Math.floor(s % 60).toString().padStart(2, '0');
+  if (h > 0) return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${sec}`;
   return `${m}:${sec}`;
 }
 

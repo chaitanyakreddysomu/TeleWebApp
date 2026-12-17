@@ -33,18 +33,24 @@ function episodeNumberRange(fileName) {
 
 const RANGE_SIZE = 100;
 
+// Past an hour, switch from "90:33" to "01:30:33" - minutes alone stop
+// being readable once they roll past 60.
+function fmtHMS(totalSeconds) {
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const sec = Math.floor(totalSeconds % 60).toString().padStart(2, '0');
+  if (h > 0) return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${sec}`;
+  return `${m}:${sec}`;
+}
+
 function fmtDuration(s) {
   if (!s) return '';
-  const m = Math.floor(s / 60);
-  const sec = Math.floor(s % 60).toString().padStart(2, '0');
-  return `${m}:${sec}`;
+  return fmtHMS(s);
 }
 
 function fmtTime(s) {
   if (!isFinite(s) || s < 0) return '0:00';
-  const m = Math.floor(s / 60);
-  const sec = Math.floor(s % 60).toString().padStart(2, '0');
-  return `${m}:${sec}`;
+  return fmtHMS(s);
 }
 
 function fmtSize(bytes) {
