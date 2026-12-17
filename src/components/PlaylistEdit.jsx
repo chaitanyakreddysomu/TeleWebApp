@@ -24,7 +24,26 @@ export function SwitchField({ title, offLabel, onLabel, checked, onChange }) {
   );
 }
 
-export default function PlaylistEdit({ playlist, onSaved, onBack }) {
+// Same leading-number/range extraction EpisodeList.jsx uses - duplicated
+// rather than imported to avoid a circular import (EpisodeList imports
+// SwitchField from this file).
+function episodeNumberRange(fileName) {
+  const match = fileName?.match(/^(?:ep\.?\s*)?(\d+)\s*(?:-|to|&)\s*(\d+)\b/i);
+  if (match) {
+    const start = parseInt(match[1], 10);
+    const end = parseInt(match[2], 10);
+    if (end > start) return [start, end];
+  }
+  const single = fileName?.match(/(\d+)/);
+  return single ? [parseInt(single[1], 10), parseInt(single[1], 10)] : null;
+}
+
+function lastEpisodeNumber(episodes) {
+  const numbers = (episodes || []).map((ep) => episodeNumberRange(ep.file_name)?.[1]).filter((n) => n != null);
+  return numbers.length ? Math.max(...numbers) : null;
+}
+
+export default function PlaylistEdit({ playlist, episodes, onSaved, onBack }) {
   const [title, setTitle] = useState(playlist.title);
   const [status, setStatus] = useState(playlist.status || 'running');
   const [genre, setGenre] = useState(playlist.genre || '');
@@ -63,7 +82,7 @@ export default function PlaylistEdit({ playlist, onSaved, onBack }) {
       form.append('active', String(active));
       form.append('isPaid', String(isPaid));
       if (isPaid) form.append('priceCoins', price.trim());
-      form.append('episodeCountOverride', episodeCountMode === 'manual' ? episodeCountValue.trim() : '');
+      form.append('episodeCountOverride', episodeCountMode !== 'auto' ? episodeCountValue.trim() : '');
       if (file) form.append('image', file);
 
       const res = await fetch('/api/admin-update-playlist', {
@@ -155,13 +174,24 @@ export default function PlaylistEdit({ playlist, onSaved, onBack }) {
 
         <label>
           Episode count
-          <select value={episodeCountMode} onChange={(e) => setEpisodeCountMode(e.target.value)}>
+          <select
+            value={episodeCountMode}
+            onChange={(e) => {
+              const mode = e.target.value;
+              setEpisodeCountMode(mode);
+              if (mode === 'last') {
+                const last = lastEpisodeNumber(episodes);
+                if (last != null) setEpisodeCountValue(String(last));
+              }
+            }}
+          >
             <option value="auto">Auto (count of uploaded episodes)</option>
             <option value="manual">Manual</option>
+            <option value="last">Last episode number</option>
           </select>
         </label>
 
-        {episodeCountMode === 'manual' && (
+        {(episodeCountMode === 'manual' || episodeCountMode === 'last') && (
           <label>
             Episode count value
             <input
@@ -170,6 +200,7 @@ export default function PlaylistEdit({ playlist, onSaved, onBack }) {
               value={episodeCountValue}
               onChange={(e) => setEpisodeCountValue(e.target.value)}
               placeholder="e.g. 150"
+              readOnly={episodeCountMode === 'last'}
             />
           </label>
         )}

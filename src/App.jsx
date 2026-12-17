@@ -895,6 +895,7 @@ export default function App() {
         ) : editingPlaylist ? (
           <PlaylistEdit
             playlist={editingPlaylist}
+            episodes={episodes}
             onSaved={refreshPlaylists}
             onBack={() => setEditingPlaylist(null)}
           />
