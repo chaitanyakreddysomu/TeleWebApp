@@ -22,6 +22,13 @@ const goToAppMarkup = MINI_APP_URL
   ? { reply_markup: { inline_keyboard: [[{ text: 'Go To App', url: MINI_APP_URL }]] } }
   : {};
 
+// Same "startapp=pl_<id>" deep link the app's own share button builds
+// (src/api.js's buildPlaylistShareLink) - opens the Mini App straight into
+// that series instead of the home grid. Used by /remind's "{Series Name}" tag.
+function buildPlaylistDeepLink(playlistId) {
+  return `${MINI_APP_URL}?startapp=pl_${playlistId}`;
+}
+
 const BOT_API = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
 
 // Render's connection to Telegram has intermittent ETIMEDOUT blips (same
@@ -253,19 +260,39 @@ exports.handler = async (event) => {
         // Keep bold/italic/quote/etc formatting (Telegram sends it as plain text
         // + an entities array, not markup) by converting to HTML and sending
         // with parse_mode: 'HTML' everywhere below, instead of flattening it.
-        const remindText = entitiesToHtml(rawText, message.entities || message.caption_entities).trim();
+        let remindText = entitiesToHtml(rawText, message.entities || message.caption_entities).trim();
         if (!rawText.trim() && !photo) {
           await callBot('sendMessage', { chat_id: chatId, text: 'Please send text or a photo (with caption) for the reminder.' });
           return { statusCode: 200, body: 'empty reminder' };
         }
 
-        setEpisodeSession(fromId, { awaiting: 'remind_confirm', text: remindText, photoFileId: photo?.file_id || null });
+        // "{Series Name}" - an exact (case-insensitive) match to a playlist's
+        // title - is stripped out of the sent message and replaced with an
+        // "Open series" button that deep-links straight into that series,
+        // instead of staying as a literal '{...}' tag for recipients to see.
+        let playlistId = null;
+        let playlistTitle = null;
+        const seriesTagMatch = remindText.match(/\{([^{}]+)\}/);
+        if (seriesTagMatch && MINI_APP_URL) {
+          const seriesName = seriesTagMatch[1].trim();
+          const [playlist] = await sbFetch(`playlists?select=id,title&title=ilike.${encodeURIComponent(seriesName)}`);
+          if (playlist) {
+            playlistId = playlist.id;
+            playlistTitle = playlist.title;
+            remindText = remindText.replace(seriesTagMatch[0], '').replace(/[ \t]+\n/g, '\n').trim();
+          }
+        }
+        const seriesButtonMarkup = playlistId
+          ? { inline_keyboard: [[{ text: `Open ${playlistTitle}`, url: buildPlaylistDeepLink(playlistId) }]] }
+          : undefined;
+
+        setEpisodeSession(fromId, { awaiting: 'remind_confirm', text: remindText, photoFileId: photo?.file_id || null, playlistId, playlistTitle });
 
         await callBot('sendMessage', { chat_id: chatId, text: '📢 Reminder preview:' });
         if (photo) {
-          await callBot('sendPhoto', { chat_id: chatId, photo: photo.file_id, caption: remindText || undefined, parse_mode: 'HTML' });
+          await callBot('sendPhoto', { chat_id: chatId, photo: photo.file_id, caption: remindText || undefined, parse_mode: 'HTML', reply_markup: seriesButtonMarkup });
         } else {
-          await callBot('sendMessage', { chat_id: chatId, text: remindText, parse_mode: 'HTML' });
+          await callBot('sendMessage', { chat_id: chatId, text: remindText, parse_mode: 'HTML', reply_markup: seriesButtonMarkup });
         }
         await callBot('sendMessage', {
           chat_id: chatId,
@@ -449,6 +476,8 @@ exports.handler = async (event) => {
         messageId: cb.message.message_id,
         text: session.text,
         photoFileId: session.photoFileId,
+        playlistId: session.playlistId || null,
+        playlistTitle: session.playlistTitle || null,
       }));
       return { statusCode: 200, body: 'broadcast started' };
     }
