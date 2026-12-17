@@ -585,6 +585,9 @@ export default function App() {
   // episode falls through to the real error handling instead of retrying
   // forever.
   const nativeFallbackRef = useRef(null);
+  // When this episode's audio element actually started loading - a circuit
+  // breaker against 'ended' firing implausibly soon (see onEnded below).
+  const episodeStartRef = useRef(0);
   // Admin-only diagnostic: press-to-playing timing per episode. Started the
   // moment a download begins, frozen the moment playback actually starts,
   // then left showing that final number (not cleared).
@@ -672,10 +675,19 @@ export default function App() {
     // however long the new episode's first chunk took to fetch below - the
     // previous track kept playing the whole time instead of waiting.
     player.audioRef.current?.pause();
+    // Explicitly zero this out, not just pause - leaving the old episode's
+    // currentTime sitting near ITS duration carried over into the next
+    // <audio> load and, for an episode of similar length, read as already-
+    // at-the-end the instant metadata loaded: 'ended' fired within a
+    // fraction of a second with no real playback, which cascaded through
+    // hundreds of episodes back-to-back (each as short-lived as the last)
+    // until the browser ran out of sockets for the resulting track-view spam.
+    if (player.audioRef.current) player.audioRef.current.currentTime = 0;
     setAudioSrc(null);
     if (!activeEpisode) {
       return;
     }
+    episodeStartRef.current = Date.now();
     const networkUrl = streamUrl(activeEpisode.id);
     getCachedAudioUrl(activeEpisode.id).then(async (cachedUrl) => {
       if (cancelled) return;
@@ -748,7 +760,17 @@ export default function App() {
     onError: handlePlaybackError,
     // Auto-advance to the next episode in the current queue once this one
     // finishes, instead of just sitting paused on the last frame.
-    onEnded: () => playAtOffset(1),
+    // Guard against 'ended' firing within moments of the episode starting -
+    // seen once when the <audio> element's stale currentTime (near the PREVIOUS
+    // episode's duration) carried into a same-length next track and read as
+    // already-at-the-end the instant metadata loaded, which cascaded through
+    // hundreds of episodes back-to-back. currentTime is now reset to 0 on
+    // every switch (see the layout effect above), so this is a second line
+    // of defense, not the primary fix.
+    onEnded: () => {
+      if (Date.now() - episodeStartRef.current < 3000) return;
+      playAtOffset(1);
+    },
   });
 
   // Freezes the admin-only load timer the first time playback actually
