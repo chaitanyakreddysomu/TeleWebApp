@@ -13,12 +13,15 @@ function episodeNumber(fileName) {
 }
 
 // A merged file covering several episodes at once is named like
-// "130 - 140 Yodha.mp3", "166 To 168 Yodha TW.mp3" or "241&242 Yodha.mp3" -
-// episodeNumber() above only ever sees the first number ("130"), so without
-// this every number after it (131-140) would read as missing even though
-// this one file already covers them.
+// "130 - 140 Yodha.mp3", "166 To 168 Yodha TW.mp3", "241&242 Yodha.mp3" or
+// "EP 53-55 - Title.mp3" - episodeNumber() above only ever sees the first
+// number ("130"/"53"), so without this every number after it (131-140,
+// 54-55) would read as missing even though this one file already covers
+// them. The optional "EP " prefix has to be allowed here too, or every
+// range file named that way falls through to the single-number fallback
+// and silently drops everything but its first episode.
 function episodeNumberRange(fileName) {
-  const match = fileName?.match(/^(\d+)\s*(?:-|to|&)\s*(\d+)\b/i);
+  const match = fileName?.match(/^(?:ep\.?\s*)?(\d+)\s*(?:-|to|&)\s*(\d+)\b/i);
   if (match) {
     const start = parseInt(match[1], 10);
     const end = parseInt(match[2], 10);
