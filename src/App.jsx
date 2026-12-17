@@ -585,6 +585,11 @@ export default function App() {
   // episode falls through to the real error handling instead of retrying
   // forever.
   const nativeFallbackRef = useRef(null);
+  // Separate one-shot tracker for onEnded's own native-stream retry (see
+  // below) - kept apart from nativeFallbackRef so a decode-error retry and a
+  // premature-'ended' retry on the same episode don't consume each other's
+  // single attempt and give up early.
+  const endedFallbackRef = useRef(null);
   // Whether the CURRENT episode is playing from its complete audio (cached,
   // resumed, or the background full-file fetch has swapped in) rather than
   // the initial ~20% partial blob - see onEnded below.
@@ -760,6 +765,7 @@ export default function App() {
 
   const player = useAudioPlayer(audioSrc, {
     autoPlay: !resuming,
+    resetKey: activeEpisode?.id,
     onError: handlePlaybackError,
     // Auto-advance to the next episode in the current queue once this one
     // finishes, instead of just sitting paused on the last frame.
@@ -770,14 +776,22 @@ export default function App() {
     // starting, well before the background full-file swap (fullSwapDoneRef)
     // has happened. A real end only occurs once that swap is done (or
     // playback started from a cached/resumed full file). Anything claiming
-    // to end before that, on a track long enough for an instant real finish
-    // to be implausible, is this bug - fall back to the raw network URL once
-    // (same recovery used for a decode error) instead of wrongly skipping
-    // ahead to the next episode.
+    // to end before that is this bug, not a real finish - fall back to the
+    // raw network URL once instead of wrongly skipping ahead. duration isn't
+    // trusted as "really this short" unless it's an actual finite number -
+    // NaN/Infinity (metadata not settled yet on the truncated blob) is
+    // treated the same as "can't rule the bug out", not as "safe to skip".
     onEnded: () => {
       const ep = activeEpisode;
-      if (ep && !fullSwapDoneRef.current && player.duration > 30 && nativeFallbackRef.current !== ep.id) {
-        nativeFallbackRef.current = ep.id;
+      const plausiblyReallyShort = Number.isFinite(player.duration) && player.duration <= 30;
+      if (ep && !fullSwapDoneRef.current && !plausiblyReallyShort && endedFallbackRef.current !== ep.id) {
+        endedFallbackRef.current = ep.id;
+        // The background full-file fetch (if one is still in flight for this
+        // same episode) would otherwise resolve after this swap and silently
+        // overwrite audioSrc again, restarting/seeking playback right after
+        // this recovery "fixed" it.
+        downloadAbortRef.current?.abort();
+        downloadAbortRef.current = null;
         if (objectUrlRef.current) {
           URL.revokeObjectURL(objectUrlRef.current);
           objectUrlRef.current = null;

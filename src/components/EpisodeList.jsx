@@ -270,10 +270,13 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
   // are no ranges to pick from and the real count comes from the server.
   const seriesLocked = !!series?.locked;
   // A manual/"last episode number" override on the series should read the
-  // same here as it does on the home screen (playlists.js), not the actual
-  // uploaded count - only plain "auto" mode falls back to episodes.length.
+  // same here as it does on the home screen (playlists.js) - using
+  // playlist.episodeCount (computed server-side over every episode) rather
+  // than totalExpected (computed client-side from whatever pages of this
+  // paginated series have loaded so far) so a long series doesn't show a
+  // lower count here than on the home screen before the rest has loaded.
   const hasEpisodeCountOverride = playlist.episodeCountOverride != null || playlist.episodeCountUseLast;
-  const episodeCount = seriesLocked ? series.total : hasEpisodeCountOverride ? totalExpected : episodes.length;
+  const episodeCount = seriesLocked ? series.total : hasEpisodeCountOverride ? playlist.episodeCount : episodes.length;
   // Test accounts see advanced (paid) episodes counted apart: "188 + 1".
   const advancedCount = !showAdvanced ? 0 : seriesLocked ? series.advanced : episodes.filter((ep) => ep.is_paid).length;
   const countLabel = advancedCount > 0 ? `${episodeCount - advancedCount} + ${advancedCount}` : `${episodeCount}`;

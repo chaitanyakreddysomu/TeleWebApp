@@ -1,12 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 
-export function useAudioPlayer(src, { autoPlay = true, onError, onEnded } = {}) {
+export function useAudioPlayer(src, { autoPlay = true, onError, onEnded, resetKey } = {}) {
   const audioRef = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
   const [speed, setSpeed] = useState(1);
+
+  // Tracks an explicit user pause, independent of src - a same-episode src
+  // swap (the partial blob being replaced by the full download once it
+  // finishes, see App.jsx) must NOT auto-resume playback the user chose to
+  // pause, even though the autoPlay effect below is keyed on src and would
+  // otherwise treat any src change as a fresh "start playing" signal. Keyed
+  // on resetKey (the episode id), not src, so pausing mid-partial-clip stays
+  // paused through that swap, but picking a genuinely new episode still
+  // autoplays normally.
+  const userPausedRef = useRef(false);
+  const prevResetKeyRef = useRef(resetKey);
+  if (prevResetKeyRef.current !== resetKey) {
+    prevResetKeyRef.current = resetKey;
+    userPausedRef.current = false;
+  }
 
   // Switching to a new src used to show a flash of stale state ("Now playing
   // 0:00" from the *old* episode's leftover loading=false) for one frame
@@ -58,7 +73,7 @@ export function useAudioPlayer(src, { autoPlay = true, onError, onEnded } = {}) 
     }
 
     function tryStart() {
-      if (started || bufferedRatio() < 0.2) return;
+      if (started || userPausedRef.current || bufferedRatio() < 0.2) return;
       started = true;
       attemptPlay();
     }
@@ -69,7 +84,7 @@ export function useAudioPlayer(src, { autoPlay = true, onError, onEnded } = {}) 
     // server that doesn't report content-length) - start anyway after a
     // few seconds rather than leaving playback stuck forever.
     const fallback = setTimeout(() => {
-      if (!started) {
+      if (!started && !userPausedRef.current) {
         started = true;
         attemptPlay();
       }
@@ -94,8 +109,10 @@ export function useAudioPlayer(src, { autoPlay = true, onError, onEnded } = {}) 
     const audio = audioRef.current;
     if (!audio) return;
     if (audio.paused) {
+      userPausedRef.current = false;
       audio.play();
     } else {
+      userPausedRef.current = true;
       audio.pause();
       setPlaying(false);
     }
