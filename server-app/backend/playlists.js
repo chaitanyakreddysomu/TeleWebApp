@@ -1,6 +1,36 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
-const { sbFetch } = require('./_lib/supabase');
+const { sbFetch, sbFetchAll } = require('./_lib/supabase');
 const { DEFAULT_PRICE } = require('./_lib/series');
+
+// Same leading-number/range extraction EpisodeList.jsx uses on the client -
+// duplicated here since this runs server-side with no shared module between
+// frontend and backend.
+function lastNumberFromFileName(fileName) {
+  const m = fileName?.match(/^(?:ep\.?\s*)?(\d+)\s*(?:-|to|&)\s*(\d+)\b/i);
+  if (m) {
+    const start = parseInt(m[1], 10);
+    const end = parseInt(m[2], 10);
+    if (end > start) return end;
+  }
+  const single = fileName?.match(/(\d+)/);
+  return single ? parseInt(single[1], 10) : null;
+}
+
+// For playlists in "last episode number" mode, the displayed count is the
+// highest episode number among uploaded files - recomputed here on every
+// (cache-window) read so it tracks new uploads instead of a saved snapshot.
+async function lastEpisodeNumbers(playlistIds) {
+  if (!playlistIds.length) return {};
+  const rows = await sbFetchAll(
+    `episodes?select=playlist_id,file_name&playlist_id=in.(${playlistIds.join(',')})`
+  );
+  const max = {};
+  for (const r of rows) {
+    const n = lastNumberFromFileName(r.file_name);
+    if (n != null) max[r.playlist_id] = Math.max(max[r.playlist_id] || 0, n);
+  }
+  return max;
+}
 
 // One query for every series with its episode count and newest upload time -
 // no episode rows are read beyond that one per series. The result is the same
@@ -55,6 +85,10 @@ exports.handler = async (event) => {
     ? playlists
     : playlists.filter((p) => p.title !== 'Uncategorized' && p.active !== false);
 
+  const lastCounts = await lastEpisodeNumbers(
+    visiblePlaylists.filter((p) => p.episode_count_use_last).map((p) => p.id)
+  );
+
   const items = visiblePlaylists.map((p) => ({
     id: p.id,
     title: p.title,
@@ -68,8 +102,11 @@ exports.handler = async (event) => {
     isPaid: p.is_paid === true,
     isPurchased: purchasedIds.has(p.id),
     priceCoins: p.price_coins ?? DEFAULT_PRICE,
-    episodeCount: p.episode_count_override ?? (p.episodes?.[0]?.count ?? 0),
+    episodeCount: p.episode_count_use_last
+      ? (lastCounts[p.id] ?? (p.episodes?.[0]?.count ?? 0))
+      : (p.episode_count_override ?? (p.episodes?.[0]?.count ?? 0)),
     episodeCountOverride: p.episode_count_override,
+    episodeCountUseLast: p.episode_count_use_last === true,
     latestEpisodeAt: p.latest?.[0]?.created_at || null,
     ...(isAdmin ? { views: p.views ?? 0 } : {}),
   }));

@@ -34,7 +34,7 @@ exports.handler = async (event) => {
   }
 
   const { fields, fileBuffer, mimeType } = await parseMultipart(event);
-  const { playlistId, title, status, genre, description, episodeCountOverride, active, isPaid, priceCoins } = fields;
+  const { playlistId, title, status, genre, description, episodeCountMode, episodeCountOverride, active, isPaid, priceCoins } = fields;
   if (!playlistId) {
     return { statusCode: 400, body: JSON.stringify({ error: 'playlistId is required' }) };
   }
@@ -47,7 +47,14 @@ exports.handler = async (event) => {
   if (status) patch.status = status;
   if (genre !== undefined) patch.genre = genre.trim() || null;
   if (description !== undefined) patch.description = description.trim() || null;
-  if (episodeCountOverride !== undefined) {
+  if (episodeCountMode !== undefined) {
+    // "last" tracks the highest uploaded episode number automatically
+    // (computed fresh on every read in playlists.js) - no fixed number is
+    // saved here, so it never needs re-entering as new episodes land.
+    patch.episode_count_use_last = episodeCountMode === 'last';
+    patch.episode_count_override =
+      episodeCountMode === 'manual' && episodeCountOverride?.trim() ? parseInt(episodeCountOverride, 10) : null;
+  } else if (episodeCountOverride !== undefined) {
     patch.episode_count_override = episodeCountOverride.trim() ? parseInt(episodeCountOverride, 10) : null;
   }
   if (active !== undefined) patch.active = active === 'true';
