@@ -51,7 +51,25 @@ async function relay(req, res, url, fallbackType) {
   res.setHeader('accept-ranges', 'bytes');
   if (origin.headers.get('content-length')) res.setHeader('content-length', origin.headers.get('content-length'));
   if (origin.headers.get('content-range')) res.setHeader('content-range', origin.headers.get('content-range'));
-  pipeline(Readable.fromWeb(origin.body), res, (err) => {
+
+  // The 15s timer above only covers getting the origin's headers - once
+  // streaming starts, nothing previously bounded how long the body transfer
+  // could go quiet for. A stalled upstream connection (half-open TCP, origin
+  // hanging mid-body) left the listener's <audio> stuck buffering forever,
+  // with no error ever reaching the client to trigger a retry. This restarts
+  // on every chunk, so it only fires on genuine inactivity, not slow-but-live
+  // transfers.
+  const body = Readable.fromWeb(origin.body);
+  let stallTimer;
+  const resetStallTimer = () => {
+    clearTimeout(stallTimer);
+    stallTimer = setTimeout(() => body.destroy(new Error('stream stalled: no data for 20s')), 20000);
+  };
+  body.on('data', resetStallTimer);
+  resetStallTimer();
+
+  pipeline(body, res, (err) => {
+    clearTimeout(stallTimer);
     if (err && err.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('stream relay failed', err.message);
   });
   return Number(origin.headers.get('content-length')) || 0;
@@ -91,6 +109,17 @@ function buildServerTiming(timings, t0) {
 // into one in-flight call - cuts that out.
 const FILE_URL_CACHE_TTL_MS = 50 * 60 * 1000;
 const fileUrlCache = new Map(); // file_id -> { url, expiresAt } | { pending: Promise<string> }
+
+// Entries were only ever removed lazily (on the next lookup for that same
+// file_id after it expired), so a file played once and never again just sat
+// in memory forever - over weeks of a growing catalog that's an unbounded
+// leak. Sweep expired entries on a timer instead of waiting on reuse.
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, value] of fileUrlCache) {
+    if (!value.pending && value.expiresAt <= now) fileUrlCache.delete(key);
+  }
+}, 10 * 60 * 1000).unref();
 
 async function resolveFileUrl(fileId) {
   const cached = fileUrlCache.get(fileId);
