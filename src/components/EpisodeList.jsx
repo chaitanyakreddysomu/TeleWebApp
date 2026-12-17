@@ -269,7 +269,11 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
   // A locked paid series only receives its free preview episodes, so there
   // are no ranges to pick from and the real count comes from the server.
   const seriesLocked = !!series?.locked;
-  const episodeCount = seriesLocked ? series.total : episodes.length;
+  // A manual/"last episode number" override on the series should read the
+  // same here as it does on the home screen (playlists.js), not the actual
+  // uploaded count - only plain "auto" mode falls back to episodes.length.
+  const hasEpisodeCountOverride = playlist.episodeCountOverride != null || playlist.episodeCountUseLast;
+  const episodeCount = seriesLocked ? series.total : hasEpisodeCountOverride ? totalExpected : episodes.length;
   // Test accounts see advanced (paid) episodes counted apart: "188 + 1".
   const advancedCount = !showAdvanced ? 0 : seriesLocked ? series.advanced : episodes.filter((ep) => ep.is_paid).length;
   const countLabel = advancedCount > 0 ? `${episodeCount - advancedCount} + ${advancedCount}` : `${episodeCount}`;
