@@ -1033,9 +1033,15 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                     // tagged "downloading" for the cache) is still going on
                     // behind it, that's no longer what this icon is about.
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
-                  ) : isDownloading ? (
+                  ) : isDownloading && loading ? (
                     // Telegram-style: spinner + X while the file is downloading
                     // and hasn't started playing yet - tapping it cancels.
+                    // Gated on `loading` (not just isDownloading) because the
+                    // background full-file download keeps running even after
+                    // the user pauses - without this, pausing mid-episode
+                    // left this row stuck on the download spinner instead of
+                    // flipping to the same play icon the floating player
+                    // shows for "paused".
                     <span className="pill-download-spinner">
                       <span className="dots-loading-ring" />
                       <X size={12} />
