@@ -585,9 +585,10 @@ export default function App() {
   // episode falls through to the real error handling instead of retrying
   // forever.
   const nativeFallbackRef = useRef(null);
-  // When this episode's audio element actually started loading - a circuit
-  // breaker against 'ended' firing implausibly soon (see onEnded below).
-  const episodeStartRef = useRef(0);
+  // Whether the CURRENT episode is playing from its complete audio (cached,
+  // resumed, or the background full-file fetch has swapped in) rather than
+  // the initial ~20% partial blob - see onEnded below.
+  const fullSwapDoneRef = useRef(false);
   // Admin-only diagnostic: press-to-playing timing per episode. Started the
   // moment a download begins, frozen the moment playback actually starts,
   // then left showing that final number (not cleared).
@@ -687,13 +688,14 @@ export default function App() {
     if (!activeEpisode) {
       return;
     }
-    episodeStartRef.current = Date.now();
+    fullSwapDoneRef.current = false;
     const networkUrl = streamUrl(activeEpisode.id);
     getCachedAudioUrl(activeEpisode.id).then(async (cachedUrl) => {
       if (cancelled) return;
       if (cachedUrl) {
         objectUrlRef.current = cachedUrl;
         setAudioSrc(cachedUrl);
+        fullSwapDoneRef.current = true;
         return;
       }
 
@@ -723,6 +725,7 @@ export default function App() {
           const fullUrl = URL.createObjectURL(fullBlob);
           objectUrlRef.current = fullUrl;
           setAudioSrc(fullUrl);
+          fullSwapDoneRef.current = true;
           setDownloadingId((id) => (id === activeEpisode.id ? null : id));
           downloadAbortRef.current = null;
         } catch (err) {
@@ -760,15 +763,28 @@ export default function App() {
     onError: handlePlaybackError,
     // Auto-advance to the next episode in the current queue once this one
     // finishes, instead of just sitting paused on the last frame.
-    // Guard against 'ended' firing within moments of the episode starting -
-    // seen once when the <audio> element's stale currentTime (near the PREVIOUS
-    // episode's duration) carried into a same-length next track and read as
-    // already-at-the-end the instant metadata loaded, which cascaded through
-    // hundreds of episodes back-to-back. currentTime is now reset to 0 on
-    // every switch (see the layout effect above), so this is a second line
-    // of defense, not the primary fix.
+    // The initial ~20% partial blob occasionally still reports its
+    // container's full declared duration even though only a fraction of
+    // that is actually present in the blob - the browser then jumps straight
+    // from currentTime 0 to duration and fires 'ended' within moments of
+    // starting, well before the background full-file swap (fullSwapDoneRef)
+    // has happened. A real end only occurs once that swap is done (or
+    // playback started from a cached/resumed full file). Anything claiming
+    // to end before that, on a track long enough for an instant real finish
+    // to be implausible, is this bug - fall back to the raw network URL once
+    // (same recovery used for a decode error) instead of wrongly skipping
+    // ahead to the next episode.
     onEnded: () => {
-      if (Date.now() - episodeStartRef.current < 3000) return;
+      const ep = activeEpisode;
+      if (ep && !fullSwapDoneRef.current && player.duration > 30 && nativeFallbackRef.current !== ep.id) {
+        nativeFallbackRef.current = ep.id;
+        if (objectUrlRef.current) {
+          URL.revokeObjectURL(objectUrlRef.current);
+          objectUrlRef.current = null;
+        }
+        setAudioSrc(streamUrl(ep.id));
+        return;
+      }
       playAtOffset(1);
     },
   });
@@ -810,6 +826,7 @@ export default function App() {
         if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
         objectUrlRef.current = fullUrl;
         setAudioSrc(fullUrl);
+        fullSwapDoneRef.current = true;
         setDownloadingId((id) => (id === episodeId ? null : id));
         downloadAbortRef.current = null;
 
