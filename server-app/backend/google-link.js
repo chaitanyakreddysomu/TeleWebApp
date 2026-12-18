@@ -1,6 +1,8 @@
 const { verifyLinkToken } = require('./_lib/link-token');
 const { verifyGoogleIdToken } = require('./_lib/google-auth');
 const { findByGoogleId, upsertGoogleLink } = require('./_lib/account-links');
+const { sendTelegramMessage } = require('./_lib/telegram-send');
+const { keepAlive } = require('../server/keep-alive');
 
 // Called from the plain static public/link-google.html page (opened in the
 // device's real browser via Telegram.WebApp.openLink, not from inside the
@@ -24,5 +26,6 @@ exports.handler = async (event) => {
   }
 
   await upsertGoogleLink(telegramId, google);
+  keepAlive(sendTelegramMessage(telegramId, `✅ Google account linked (${google.email}). Go back to the app to see it.`));
   return { statusCode: 200, body: JSON.stringify({ ok: true, email: google.email, name: google.name, picture: google.picture }) };
 };

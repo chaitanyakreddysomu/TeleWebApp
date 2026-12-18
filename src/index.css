@@ -1550,9 +1550,36 @@ h2.playlist-hero-title {
   flex-shrink: 0;
 }
 .premium-user-info { flex: 1; min-width: 0; }
-.premium-user-name { font-weight: 700; font-size: 0.92em; }
-.premium-user-username { font-size: 0.78em; color: var(--muted); }
-.premium-user-meta { text-align: right; flex-shrink: 0; }
+.premium-user-name-row { display: flex; align-items: center; gap: 8px; }
+.premium-user-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 0.92em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.premium-user-username {
+  font-size: 0.78em;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.user-coins-pill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-weight: 700;
+  font-size: 0.78em;
+  color: #7a5b00;
+  background: linear-gradient(135deg, #ffe385, #ffc83d);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
 
 .usage-section-title {
   display: flex;

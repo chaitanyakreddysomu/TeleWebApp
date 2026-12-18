@@ -102,11 +102,11 @@ export default function AdminAllUsers({ onBack, onOpenSeries }) {
           >
             <div className="premium-user-icon"><User size={16} /></div>
             <div className="premium-user-info">
-              <div className="premium-user-name">{u.full_name || 'Unknown'}</div>
+              <div className="premium-user-name-row">
+                <div className="premium-user-name">{u.full_name || 'Unknown'}</div>
+                <div className="user-coins-pill"><Coins size={12} /> {u.coins || 0}</div>
+              </div>
               {u.username && <div className="premium-user-username">{u.username}</div>}
-            </div>
-            <div className="premium-user-meta">
-              <div className="user-coins"><Coins size={13} /> {u.coins || 0}</div>
               <div className="user-joined">{formatDate(u.created_at)}</div>
             </div>
           </button>
