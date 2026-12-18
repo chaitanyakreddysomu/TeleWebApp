@@ -3,6 +3,7 @@ const { resolvePlaylistId } = require('./_lib/resolve-playlist');
 const { addCoins } = require('./_lib/access');
 const { entitiesToHtml } = require('./_lib/telegram-entities');
 const { saveMiniAppUser } = require('./_lib/mini-users');
+const { upsertPhoneLink } = require('./_lib/account-links');
 const { runBroadcast } = require('./remind-broadcast-background');
 const { keepAlive } = require('../server/keep-alive');
 const { handleMembership, handleDecision, fallbackUploadChat, getChannel, isBackupActive } = require('./_lib/backup');
@@ -159,6 +160,20 @@ exports.handler = async (event) => {
   const message = update.message;
   if (message && message.chat.type === 'private') {
     const fromId = String(message.from.id);
+
+    // Reply to the Mini App's Telegram.WebApp.requestContact() popup - Telegram
+    // delivers the shared contact as a normal message here, it's never handed
+    // back to the frontend directly. Only accept it when it's the user's own
+    // number (contact.user_id matches the sender), not a contact card shared
+    // from their address book.
+    if (message.contact) {
+      if (String(message.contact.user_id) === fromId) {
+        await upsertPhoneLink(fromId, message.contact.phone_number).catch(() => {});
+        await callBot('sendMessage', { chat_id: message.chat.id, text: '✅ Phone number linked. Go back to the app to see it.' });
+      }
+      return { statusCode: 200, body: 'contact' };
+    }
+
     if (fromId === String(process.env.ADMIN_TELEGRAM_ID)) {
       const chatId = message.chat.id;
       const text = (message.text || '').trim();

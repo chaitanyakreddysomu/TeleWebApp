@@ -3,6 +3,7 @@ const { sbFetch } = require('./_lib/supabase');
 const { getCoins } = require('./_lib/access');
 const { saveMiniAppUser } = require('./_lib/mini-users');
 const { isGatedUser } = require('./_lib/paid-mode');
+const { getAccountLink } = require('./_lib/account-links');
 const { keepAlive } = require('../server/keep-alive');
 
 exports.handler = async (event) => {
@@ -36,6 +37,15 @@ exports.handler = async (event) => {
     console.error('whoami: coin lookup failed (migration not run?)', err.message);
   }
 
+  // Link accounts: same gate as coins/refer-earn - testers and the admin for
+  // now, everyone once Paid mode is on. Only bothers with the lookup when the
+  // section would actually be shown.
+  const canLinkAccounts = isAdmin || paidUser;
+  let accountLink = null;
+  if (canLinkAccounts) {
+    accountLink = await getAccountLink(telegramId).catch(() => null);
+  }
+
   return {
     statusCode: 200,
     body: JSON.stringify({
@@ -50,6 +60,11 @@ exports.handler = async (event) => {
       // Refer & earn: visible to testers (and the admin) while Paid mode is
       // off, to everyone once the admin turns it on - same gate as coins.
       canReferEarn: isAdmin || paidUser,
+      canLinkAccounts,
+      googleLinked: accountLink?.google_email
+        ? { email: accountLink.google_email, name: accountLink.google_name, picture: accountLink.google_picture }
+        : null,
+      phoneLinked: accountLink?.phone || null,
       pendingCoinClaim,
       coins,
     }),

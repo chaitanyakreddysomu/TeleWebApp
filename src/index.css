@@ -1097,6 +1097,20 @@ h2.playlist-hero-title {
   margin-bottom: 26px;
 }
 
+.link-account-row { margin-bottom: 14px; }
+.link-account-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--text);
+  font-size: 0.9em;
+  font-weight: 600;
+}
+.link-account-check { color: var(--primary); flex-shrink: 0; }
+
 /* Floating "Clear cache" bar - same glass-pill treatment as .player-bar so it
    reads as the same kind of floating control, docked to the same spot. Only
    rendered when no episode is playing in the background, so it never fights
@@ -1302,6 +1316,13 @@ h2.playlist-hero-title {
   border-radius: 10px;
 }
 .login-telegram-btn:disabled { opacity: 0.6; cursor: default; }
+.login-or-divider {
+  margin: 6px 0;
+  font-size: 0.78em;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
 .login-debug {
   margin-top: 18px;
   font-size: 0.72em;

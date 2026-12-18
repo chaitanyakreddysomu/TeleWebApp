@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Plus, List, Coins, Gauge, Trash2, Image, Gift } from 'lucide-react';
+import { ArrowLeft, Plus, List, Coins, Gauge, Trash2, Image, Gift, Phone, Check } from 'lucide-react';
 import { clearAudioCache, getAudioCacheSize } from '../audioCache.js';
-import { api } from '../api.js';
+import { api, isInTelegram } from '../api.js';
 import CoinHistory from './CoinHistory.jsx';
 import BackupCard from './BackupCard.jsx';
+import GoogleButton from './GoogleButton.jsx';
 import fileStyleReference from '../assets/file-style-reference.png';
 
 function fmtCacheSize(bytes) {
@@ -52,6 +53,53 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
     }
   }
 
+  const [googleLinked, setGoogleLinked] = useState(me?.googleLinked || null);
+  const [phoneLinked, setPhoneLinked] = useState(me?.phoneLinked || null);
+  const [googleLinkError, setGoogleLinkError] = useState('');
+  const [sharingContact, setSharingContact] = useState(false);
+
+  async function handleGoogleCredential(credential) {
+    setGoogleLinkError('');
+    try {
+      const res = await api('/api/google-link', { method: 'POST', body: JSON.stringify({ credential }) });
+      setGoogleLinked({ email: res.email, name: res.name, picture: res.picture });
+    } catch (err) {
+      setGoogleLinkError(err.message);
+    }
+  }
+
+  function handleSharePhone() {
+    if (!window.Telegram?.WebApp?.requestContact) return;
+    setSharingContact(true);
+    window.Telegram.WebApp.requestContact((sent) => {
+      if (!sent) {
+        setSharingContact(false);
+        return;
+      }
+      // Telegram delivers the actual number to the bot as a chat message, not
+      // back to this callback - poll whoami for a bit until the webhook has
+      // had a chance to save it.
+      let tries = 0;
+      const poll = setInterval(async () => {
+        tries += 1;
+        try {
+          const data = await api('/api/whoami');
+          if (data.phoneLinked) {
+            setPhoneLinked(data.phoneLinked);
+            clearInterval(poll);
+            setSharingContact(false);
+          } else if (tries >= 8) {
+            clearInterval(poll);
+            setSharingContact(false);
+          }
+        } catch {
+          clearInterval(poll);
+          setSharingContact(false);
+        }
+      }, 2000);
+    });
+  }
+
   async function handleClearCache() {
     if (!window.confirm('Clear all downloaded episodes on this device? You will need to re-download them to listen offline again.')) return;
     setClearing(true);
@@ -84,6 +132,36 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
         <button type="button" className="profile-admin-action" onClick={onOpenReferEarn}>
           <Gift size={18} /> Refer & earn
         </button>
+      )}
+
+      {me?.canLinkAccounts && (
+        <>
+          <h2 className="profile-section-title">Link accounts</h2>
+          <div className="link-account-row">
+            {googleLinked ? (
+              <div className="link-account-status">
+                <Check size={16} className="link-account-check" /> Google linked: {googleLinked.email}
+              </div>
+            ) : (
+              <GoogleButton onCredential={handleGoogleCredential} text="signin_with" />
+            )}
+          </div>
+          {googleLinkError && <div className="status">{googleLinkError}</div>}
+
+          <div className="link-account-row">
+            {phoneLinked ? (
+              <div className="link-account-status">
+                <Check size={16} className="link-account-check" /> Phone linked: {phoneLinked}
+              </div>
+            ) : isInTelegram() ? (
+              <button type="button" className="profile-admin-action" onClick={handleSharePhone} disabled={sharingContact}>
+                <Phone size={18} /> {sharingContact ? 'Waiting for Telegram…' : 'Link phone number'}
+              </button>
+            ) : (
+              <div className="status">Open the app in Telegram to link your phone number.</div>
+            )}
+          </div>
+        </>
       )}
 
       {me?.isAdmin && (

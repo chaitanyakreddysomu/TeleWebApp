@@ -68,6 +68,30 @@ export function streamUrl(episodeId, { direct } = {}) {
 // ever renamed.
 const MINI_APP_LINK = 'https://t.me/allpocketfmseriestelugubot/telugupodcast';
 
+// Public by design (Google's own docs say this id is not a secret) - safe to
+// ship in frontend JS. Same id is used as the backend's GOOGLE_CLIENT_ID so
+// it can check the token's audience; a future React Native app would reuse
+// this exact id too (as its `webClientId`), so one id covers every platform.
+export const GOOGLE_CLIENT_ID = '264939828567-g59lpqioprs6010878dvrsnj52l4r1ud.apps.googleusercontent.com';
+
+let googleScriptPromise = null;
+// Loads https://accounts.google.com/gsi/client once and resolves with the
+// `google` global - both the Profile "Link Google account" button and the
+// browser login page's "Log in with Google" button share this loader.
+export function loadGoogleScript() {
+  if (window.google?.accounts?.id) return Promise.resolve(window.google);
+  if (googleScriptPromise) return googleScriptPromise;
+  googleScriptPromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = () => resolve(window.google);
+    script.onerror = () => reject(new Error('Could not load Google sign-in script'));
+    document.body.appendChild(script);
+  });
+  return googleScriptPromise;
+}
+
 // A startapp payload reaches the opened Mini App as
 // Telegram.WebApp.initDataUnsafe.start_param (see getStartParam below).
 // Telegram only allows [A-Za-z0-9_-] in it, so a playlist id (plain integer

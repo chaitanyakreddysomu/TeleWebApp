@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { setWebInitData } from '../api.js';
+import GoogleButton from './GoogleButton.jsx';
 
 // Shown only when the app is opened in a plain browser (not inside Telegram),
 // where there's no WebApp bridge and so no initData at all. Uses Telegram's
@@ -44,6 +45,25 @@ export default function TelegramLogin({ onLoggedIn }) {
     };
   }, []);
 
+  async function handleGoogleCredential(credential) {
+    setError('');
+    setLoggingIn(true);
+    try {
+      const res = await fetch('/api/google-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential }),
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body?.error || 'Login failed');
+      setWebInitData(body.initData);
+      onLoggedIn();
+    } catch (err) {
+      setLoggingIn(false);
+      setError(err.message);
+    }
+  }
+
   function handleLogin() {
     setError('');
     if (!window.Telegram?.Login || !botId) {
@@ -87,6 +107,8 @@ export default function TelegramLogin({ onLoggedIn }) {
       >
         {loggingIn ? 'Opening Telegram...' : 'Log in with Telegram'}
       </button>
+      <div className="login-or-divider">or</div>
+      <GoogleButton onCredential={handleGoogleCredential} />
       {error && <div className="status">{error}</div>}
       <div className="login-debug">
         script ready: {String(ready)} · bot id: {String(botId)} · Telegram.Login present: {String(!!window.Telegram?.Login)}
