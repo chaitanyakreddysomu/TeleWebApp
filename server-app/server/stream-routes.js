@@ -235,10 +235,18 @@ async function streamHandler(req, res) {
   const fileId = await pickFileId(episodeId, episode.file_id);
   if (!fileId) return res.status(502).send('Could not stream this episode - no Telegram file_id on record');
 
-  // Telegram-tier episodes always go through this server, never the Worker.
-  // A timeout here turns a slow/rate-limited
-  // Telegram call into a real, visible failure instead of a stuck "loading"
-  // <audio> element with no error ever reaching the client.
+  // Same as the B2/R2 tiers above: once the Worker is deployed, hand off
+  // Telegram-sourced episodes to it too, instead of this server resolving
+  // and relaying the bytes itself. The Worker resolves file_id -> URL with
+  // its own copy of the bot token and caches the result at the edge, so
+  // repeat plays of the same episode (any user, any location) stop hitting
+  // Telegram - and stop going through this server's own bandwidth - at all.
+  if (edgeWorkerReady) return redirectToWorker('telegram', fileId, episode.file_size);
+
+  // No Worker: resolve and relay through this server, as before. A timeout
+  // here turns a slow/rate-limited Telegram call into a real, visible
+  // failure instead of a stuck "loading" <audio> element with no error ever
+  // reaching the client.
   let fileUrl;
   try {
     fileUrl = await resolveFileUrl(fileId);
