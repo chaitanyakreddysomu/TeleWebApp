@@ -27,10 +27,30 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
   // Also brings the current balance, which `me` (loaded at app start) can lag
   // behind after an approval or an unlock.
   const [history, setHistory] = useState(null);
+  const [historyItems, setHistoryItems] = useState([]);
+  const [historyHasMore, setHistoryHasMore] = useState(false);
+  const [loadingMoreHistory, setLoadingMoreHistory] = useState(false);
   useEffect(() => {
-    api('/api/coin-history').then(setHistory).catch(() => {});
+    api('/api/coin-history').then((data) => {
+      setHistory(data);
+      setHistoryItems(data.items || []);
+      setHistoryHasMore(data.hasMore || false);
+    }).catch(() => {});
   }, []);
   const coinBalance = history?.coins ?? me?.coins ?? 0;
+
+  async function loadMoreHistory() {
+    setLoadingMoreHistory(true);
+    try {
+      const data = await api(`/api/coin-history?offset=${historyItems.length}`);
+      setHistoryItems((prev) => [...prev, ...(data.items || [])]);
+      setHistoryHasMore(data.hasMore || false);
+    } catch {
+      // leave the Load more button in place - tapping it again just retries
+    } finally {
+      setLoadingMoreHistory(false);
+    }
+  }
 
   async function handleClearCache() {
     if (!window.confirm('Clear all downloaded episodes on this device? You will need to re-download them to listen offline again.')) return;
@@ -118,7 +138,12 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
             </button>
           </div>
           <div className="profile-coin-hint">1 coin = ₹1</div>
-          <CoinHistory items={history?.items || []} onOpenSeries={onOpenSeries} />
+          <CoinHistory items={historyItems} onOpenSeries={onOpenSeries} />
+          {historyHasMore && (
+            <button type="button" className="load-more-btn" onClick={loadMoreHistory} disabled={loadingMoreHistory}>
+              {loadingMoreHistory ? 'Loading…' : 'Load more'}
+            </button>
+          )}
         </>
       )}
 

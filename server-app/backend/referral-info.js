@@ -1,11 +1,12 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
-const { sbFetch } = require('./_lib/supabase');
 const { isGatedUser } = require('./_lib/paid-mode');
+const { getReferralStats, getReferralItems } = require('./_lib/referrals');
 
-// The signed-in user's own Refer & Earn stats: their personal share link,
-// how many people it has signed up, and coins earned from it so far.
-// REFER_COINS mirrors the amount referral-claim.js actually awards - this is
-// display only, never used to grant coins itself.
+// The signed-in user's own Refer & Earn stats: their personal share link, how
+// many people it has signed up, coins earned from it, and the list of who
+// they referred (paginated 100 at a time - pass ?offset=100 etc. for "load
+// more"). REFER_COINS mirrors the amount referral-claim.js actually awards -
+// this is display only, never used to grant coins itself.
 const REFER_COINS = 5;
 
 exports.handler = async (event) => {
@@ -20,17 +21,18 @@ exports.handler = async (event) => {
     return { statusCode: 403, body: JSON.stringify({ error: 'Refer & earn is not available yet' }) };
   }
 
-  const rows = await sbFetch(`referrals?select=coins_awarded&referrer_telegram_id=eq.${encodeURIComponent(telegramId)}`);
-  const referralCount = rows.length;
-  const earnedCoins = rows.reduce((sum, r) => sum + (r.coins_awarded || 0), 0);
+  const offset = parseInt(event.queryStringParameters?.offset, 10) || 0;
+  const [stats, page] = await Promise.all([getReferralStats(telegramId), getReferralItems(telegramId, offset)]);
 
   return {
     statusCode: 200,
     body: JSON.stringify({
       referralLink: process.env.MINI_APP_URL ? `${process.env.MINI_APP_URL}?startapp=ref_${telegramId}` : null,
-      referralCount,
-      earnedCoins,
+      referralCount: stats.count,
+      earnedCoins: stats.earnedCoins,
       coinsPerReferral: REFER_COINS,
+      items: page.items,
+      hasMore: page.hasMore,
     }),
   };
 };

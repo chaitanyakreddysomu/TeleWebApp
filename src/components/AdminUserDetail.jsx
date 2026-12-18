@@ -12,11 +12,51 @@ export default function AdminUserDetail({ userId, onBack, onOpenSeries }) {
   const [error, setError] = useState('');
   const [tab, setTab] = useState('purchases'); // 'purchases' | 'referrals'
 
+  const [purchaseItems, setPurchaseItems] = useState([]);
+  const [purchasesHasMore, setPurchasesHasMore] = useState(false);
+  const [loadingPurchases, setLoadingPurchases] = useState(false);
+
+  const [referralItems, setReferralItems] = useState([]);
+  const [referralsHasMore, setReferralsHasMore] = useState(false);
+  const [loadingReferrals, setLoadingReferrals] = useState(false);
+
   useEffect(() => {
     setData(null);
     setError('');
-    api(`/api/admin-user-detail?userId=${encodeURIComponent(userId)}`).then(setData).catch((err) => setError(err.message));
+    api(`/api/admin-user-detail?userId=${encodeURIComponent(userId)}`).then((res) => {
+      setData(res);
+      setPurchaseItems(res.purchases.items || []);
+      setPurchasesHasMore(res.purchases.hasMore || false);
+      setReferralItems(res.referrals.items || []);
+      setReferralsHasMore(res.referrals.hasMore || false);
+    }).catch((err) => setError(err.message));
   }, [userId]);
+
+  async function loadMorePurchases() {
+    setLoadingPurchases(true);
+    try {
+      const page = await api(`/api/admin-user-detail?userId=${encodeURIComponent(userId)}&section=purchases&offset=${purchaseItems.length}`);
+      setPurchaseItems((prev) => [...prev, ...(page.items || [])]);
+      setPurchasesHasMore(page.hasMore || false);
+    } catch {
+      // leave the Load more button in place - tapping it again just retries
+    } finally {
+      setLoadingPurchases(false);
+    }
+  }
+
+  async function loadMoreReferrals() {
+    setLoadingReferrals(true);
+    try {
+      const page = await api(`/api/admin-user-detail?userId=${encodeURIComponent(userId)}&section=referrals&offset=${referralItems.length}`);
+      setReferralItems((prev) => [...prev, ...(page.items || [])]);
+      setReferralsHasMore(page.hasMore || false);
+    } catch {
+      // leave the Load more button in place - tapping it again just retries
+    } finally {
+      setLoadingReferrals(false);
+    }
+  }
 
   return (
     <section className="episodes">
@@ -64,11 +104,18 @@ export default function AdminUserDetail({ userId, onBack, onOpenSeries }) {
           </div>
 
           {tab === 'purchases' && (
-            data.purchases.length ? (
-              <CoinHistory items={data.purchases} onOpenSeries={onOpenSeries} />
-            ) : (
-              <div className="status">No purchases yet.</div>
-            )
+            <>
+              {purchaseItems.length ? (
+                <CoinHistory items={purchaseItems} onOpenSeries={onOpenSeries} />
+              ) : (
+                <div className="status">No purchases yet.</div>
+              )}
+              {purchasesHasMore && (
+                <button type="button" className="load-more-btn" onClick={loadMorePurchases} disabled={loadingPurchases}>
+                  {loadingPurchases ? 'Loading…' : 'Load more'}
+                </button>
+              )}
+            </>
           )}
 
           {tab === 'referrals' && (
@@ -86,11 +133,11 @@ export default function AdminUserDetail({ userId, onBack, onOpenSeries }) {
                 </div>
               </div>
 
-              {data.referrals.items.length === 0 ? (
+              {referralItems.length === 0 ? (
                 <div className="status">Hasn't referred anyone yet.</div>
               ) : (
                 <div className="coin-history">
-                  {data.referrals.items.map((r) => (
+                  {referralItems.map((r) => (
                     <div className="coin-history-row" key={r.telegramId}>
                       <div className="coin-history-info">
                         <div className="coin-history-title">
@@ -103,6 +150,11 @@ export default function AdminUserDetail({ userId, onBack, onOpenSeries }) {
                     </div>
                   ))}
                 </div>
+              )}
+              {referralsHasMore && (
+                <button type="button" className="load-more-btn" onClick={loadMoreReferrals} disabled={loadingReferrals}>
+                  {loadingReferrals ? 'Loading…' : 'Load more'}
+                </button>
               )}
             </>
           )}

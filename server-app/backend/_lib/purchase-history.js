@@ -1,0 +1,62 @@
+const { sbFetch } = require('./supabase');
+
+const PAGE_SIZE = 100;
+// Caps each source query even at a deep "load more" offset - nobody
+// realistically pages through thousands of rows one by one, and this keeps
+// every request's Supabase calls bounded even if they tried.
+const MAX_FETCH = 2000;
+
+// One page of a user's purchase/spend timeline: coin top-ups and referral
+// earnings (+) and series/episode unlocks (-), merged from 4 separate tables
+// and re-sorted by date. True offset/limit pagination across heterogeneous
+// unioned sources isn't something a single REST query can do, so this
+// re-fetches a growing window from each source (capped at MAX_FETCH) and
+// slices it - simple, and fine at the volumes one person's own history
+// realistically reaches.
+async function getPurchaseHistory(telegramId, offset = 0) {
+  const fetchLimit = Math.min(offset + PAGE_SIZE + 1, MAX_FETCH);
+  const id = encodeURIComponent(telegramId);
+
+  const [purchases, unlocks, episodes, referrals] = await Promise.all([
+    sbFetch(`coin_claims?select=id,coins,created_at,resolved_at&telegram_id=eq.${id}&status=eq.approved&order=created_at.desc&limit=${fetchLimit}`),
+    sbFetch(`series_unlocks?select=playlist_id,price_coins,created_at,playlists(title)&telegram_id=eq.${id}&order=created_at.desc&limit=${fetchLimit}`),
+    sbFetch(`episode_unlocks?select=episode_id,price_coins,created_at,episodes(title,file_name,playlist_id)&telegram_id=eq.${id}&order=created_at.desc&limit=${fetchLimit}`)
+      .catch(() => []),
+    sbFetch(`referrals?select=referred_telegram_id,coins_awarded,created_at&referrer_telegram_id=eq.${id}&order=created_at.desc&limit=${fetchLimit}`),
+  ]);
+
+  const referredIds = referrals.map((r) => r.referred_telegram_id);
+  const referredProfiles = referredIds.length
+    ? await sbFetch(`mini_users?select=user_id,full_name,username&user_id=in.(${referredIds.join(',')})`)
+    : [];
+  const referredProfileById = new Map(referredProfiles.map((p) => [String(p.user_id), p]));
+
+  const combined = [
+    ...purchases.map((p) => ({ id: `claim_${p.id}`, title: 'Coins purchased', coins: p.coins, at: p.resolved_at || p.created_at })),
+    ...unlocks.map((u) => ({ id: `series_${u.playlist_id}_${u.created_at}`, title: u.playlists?.title || 'Series', coins: -u.price_coins, at: u.created_at, playlistId: u.playlist_id })),
+    ...episodes.map((e) => ({
+      id: `ep_${e.episode_id}`,
+      title: e.episodes?.file_name?.replace(/\.[^./\\]+$/, '') || e.episodes?.title || 'Episode',
+      coins: -e.price_coins,
+      at: e.created_at,
+      playlistId: e.episodes?.playlist_id,
+    })),
+    ...referrals.map((r) => {
+      const p = referredProfileById.get(String(r.referred_telegram_id));
+      return {
+        id: `ref_${r.referred_telegram_id}`,
+        title: `Referral: ${p?.full_name || 'Unknown'}${p?.username ? ` (${p.username})` : ''}`,
+        coins: r.coins_awarded,
+        at: r.created_at,
+      };
+    }),
+  ].sort((a, b) => new Date(b.at) - new Date(a.at));
+
+  const hitFetchCap = [purchases, unlocks, episodes, referrals].some((rows) => rows.length >= fetchLimit);
+  const hasMore = combined.length > offset + PAGE_SIZE || hitFetchCap;
+  const items = combined.slice(offset, offset + PAGE_SIZE);
+
+  return { items, hasMore };
+}
+
+module.exports = { PAGE_SIZE, getPurchaseHistory };
