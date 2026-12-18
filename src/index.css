@@ -2379,12 +2379,23 @@ input.seek::-moz-range-thumb {
   flex-shrink: 0;
 }
 .up-next-title {
+  flex: 1;
+  min-width: 0;
   font-size: 0.9em;
   font-weight: 600;
   color: var(--text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.up-next-duration {
+  flex-shrink: 0;
+  font-size: 0.75em;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--primary-soft);
+  padding: 3px 9px;
+  border-radius: 999px;
 }
 
 /* Loading dots (buffering indicator) */

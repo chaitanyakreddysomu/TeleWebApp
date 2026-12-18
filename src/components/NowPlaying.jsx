@@ -139,6 +139,7 @@ export default function NowPlaying({
                 <Play size={14} />
               </div>
               <div className="up-next-title">{stripExtension(ep.file_name) || ep.title || 'Untitled'}</div>
+              {!!ep.duration_seconds && <div className="up-next-duration">{fmt(ep.duration_seconds)}</div>}
             </div>
           ))}
         </div>
