@@ -37,7 +37,9 @@ exports.handler = async (event) => {
       id: Number(link.telegram_id),
       first_name: profile?.full_name || google.name || 'User',
       username: profile?.username ? profile.username.replace(/^@/, '') : undefined,
-      photo_url: google.picture || undefined,
+      // Deliberately not google.picture - the Profile page should always show
+      // the person's actual Telegram photo (or the blue initial-letter circle
+      // when there isn't one), never their Google account's picture.
     },
     process.env.TELEGRAM_BOT_TOKEN
   );

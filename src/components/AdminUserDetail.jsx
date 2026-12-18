@@ -75,11 +75,8 @@ export default function AdminUserDetail({ userId, onBack, onOpenSeries }) {
               <div className="profile-name">{data.profile.full_name || 'Unknown'}</div>
               {data.profile.username && <div className="profile-username">{data.profile.username}</div>}
             </div>
-          </div>
-
-          <div className="profile-coin-row" style={{ justifyContent: 'center', marginBottom: 20 }}>
-            <div className="profile-coin-balance">
-              <Coins size={18} /> {data.coins} coin{data.coins === 1 ? '' : 's'}
+            <div className="user-coins-pill admin-user-detail-coins">
+              <Coins size={13} /> {data.coins}
             </div>
           </div>
 

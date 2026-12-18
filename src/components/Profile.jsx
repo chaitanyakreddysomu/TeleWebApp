@@ -13,6 +13,24 @@ function fmtCacheSize(bytes) {
   return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
 }
 
+// Shared row style for every Profile nav button - keeps Refer & earn, Link
+// accounts, and the admin-only rows all looking identical.
+function MenuCard({ icon, title, desc, badge, onClick }) {
+  return (
+    <button type="button" className="profile-menu-card" onClick={onClick}>
+      <div className="profile-menu-icon">{icon}</div>
+      <div className="profile-menu-text">
+        <div className="profile-menu-title-row">
+          <span className="profile-menu-title">{title}</span>
+          {badge}
+        </div>
+        <div className="profile-menu-desc">{desc}</div>
+      </div>
+      <ChevronRight size={20} className="profile-menu-chevron" />
+    </button>
+  );
+}
+
 export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpenBuyCoins, onOpenReferEarn, onOpenSeries }) {
   const fullName = [me?.firstName, me?.lastName].filter(Boolean).join(' ') || 'Guest';
   const initial = (me?.firstName || '?').charAt(0).toUpperCase();
@@ -100,38 +118,29 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
       </div>
 
       {me?.canReferEarn && (
-        <button type="button" className="profile-admin-action" onClick={onOpenReferEarn}>
-          <Gift size={18} /> Refer & earn
-        </button>
+        <MenuCard
+          icon={<Gift size={22} />}
+          title="Refer & earn"
+          desc="Share your link and earn coins"
+          onClick={onOpenReferEarn}
+        />
       )}
 
       {me?.canLinkAccounts && (
-        <button type="button" className="linked-accounts-card" onClick={() => setShowLinkedAccounts(true)}>
-          <div className="linked-accounts-icon">
-            <Link2 size={22} />
-          </div>
-          <div className="linked-accounts-text">
-            <div className="linked-accounts-title-row">
-              <span className="linked-accounts-title">Link accounts</span>
-              {!accountsFullyLinked && <span className="linked-accounts-badge">Attention</span>}
-            </div>
-            <div className="linked-accounts-desc">Add a phone number or Google account</div>
-          </div>
-          <ChevronRight size={20} className="linked-accounts-chevron" />
-        </button>
+        <MenuCard
+          icon={<Link2 size={22} />}
+          title="Link accounts"
+          desc="Add a phone number or Google account"
+          badge={!accountsFullyLinked && <span className="linked-accounts-badge">Attention</span>}
+          onClick={() => setShowLinkedAccounts(true)}
+        />
       )}
 
       {me?.isAdmin && (
         <>
-          <button type="button" className="profile-admin-action" onClick={onOpenAllUsers}>
-            <List size={18} /> All users
-          </button>
-          <button type="button" className="profile-admin-action" onClick={onOpenUsage}>
-            <Gauge size={18} /> Dashboard
-          </button>
-          <button type="button" className="profile-admin-action" onClick={() => setShowFileStyle(true)}>
-            <Image size={18} /> File Style
-          </button>
+          <MenuCard icon={<List size={22} />} title="All users" desc="Everyone who has opened the app" onClick={onOpenAllUsers} />
+          <MenuCard icon={<Gauge size={22} />} title="Dashboard" desc="Usage and storage stats" onClick={onOpenUsage} />
+          <MenuCard icon={<Image size={22} />} title="File Style" desc="How uploaded files should be named" onClick={() => setShowFileStyle(true)} />
           <BackupCard />
         </>
       )}
