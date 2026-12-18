@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { User } from 'lucide-react';
 import { api, streamUrl, isInTelegram, clearWebInitData, buildPlaylistShareLink, getStartParam, getReferralStartParam } from './api.js';
-import { getCachedAudioUrl, saveAudioToCache } from './audioCache.js';
+import { getCachedAudioUrl, saveAudioToCache, isCached } from './audioCache.js';
 import { fetchPartial, fetchFull } from './progressiveAudio.js';
 import TelegramLogin from './components/TelegramLogin.jsx';
 import { useAudioPlayer } from './useAudioPlayer.js';
@@ -613,6 +613,17 @@ export default function App() {
   // resumed, or the background full-file fetch has swapped in) rather than
   // the initial ~20% partial blob - see onEnded below.
   const fullSwapDoneRef = useRef(false);
+  // Next-up episode being speculatively downloaded once the current one
+  // crosses 75% (see the effect below): { id, controller, partialBlob,
+  // fullBlob, fullPromise }. partialBlob lands fast (same ~20% as a cold
+  // play) so even a 4x-speed listener who reaches the next episode before
+  // the full file is done still gets an instant start instead of waiting on
+  // a network fetch - the full-swap effect below then just finishes
+  // whichever of partial/full this already has, instead of re-fetching.
+  const nextPrefetchRef = useRef(null);
+  // Which currently-playing episode's 75% mark has already kicked off a
+  // prefetch, so repeated timeupdate ticks past that point don't retrigger it.
+  const prefetchTriggerGateRef = useRef(null);
   // Admin-only diagnostic: press-to-playing timing per episode. Started the
   // moment a download begins, frozen the moment playback actually starts,
   // then left showing that final number (not cleared).
@@ -692,6 +703,13 @@ export default function App() {
       downloadAbortRef.current.abort();
       downloadAbortRef.current = null;
     }
+    // Only tear down the speculative next-episode fetch if we're NOT
+    // switching into that very episode - otherwise abort it right as it's
+    // about to be consumed below.
+    if (nextPrefetchRef.current && nextPrefetchRef.current.id !== activeEpisode?.id) {
+      nextPrefetchRef.current.controller?.abort();
+      nextPrefetchRef.current = null;
+    }
     setDownloadingId(null);
     nativeFallbackRef.current = null;
     // Stop whatever was audibly playing immediately. Without this, switching
@@ -723,8 +741,6 @@ export default function App() {
         return;
       }
 
-      const controller = new AbortController();
-      downloadAbortRef.current = controller;
       setDownloadingId(activeEpisode.id);
       downloadStartRef.current[activeEpisode.id] = performance.now();
       setLoadTimes((prev) => {
@@ -739,6 +755,33 @@ export default function App() {
         delete next[activeEpisode.id];
         return next;
       });
+
+      // Landing on an episode that was already being speculatively
+      // downloaded (see the 75%-prefetch effect below): reuse whatever it
+      // already has instead of starting a fresh fetch from scratch.
+      const prefetched = nextPrefetchRef.current?.id === activeEpisode.id ? nextPrefetchRef.current : null;
+      if (prefetched?.fullBlob) {
+        saveAudioToCache(activeEpisode.id, prefetched.fullBlob);
+        recordFullyDownloaded(activeEpisode.id);
+        const fullUrl = URL.createObjectURL(prefetched.fullBlob);
+        objectUrlRef.current = fullUrl;
+        setAudioSrc(fullUrl);
+        fullSwapDoneRef.current = true;
+        setDownloadingId(null);
+        nextPrefetchRef.current = null;
+        return;
+      }
+      if (prefetched?.partialBlob) {
+        downloadAbortRef.current = prefetched.controller;
+        const partialUrl = URL.createObjectURL(prefetched.partialBlob);
+        objectUrlRef.current = partialUrl;
+        setAudioSrc(partialUrl);
+        pendingFullRef.current = activeEpisode.id;
+        return;
+      }
+
+      const controller = new AbortController();
+      downloadAbortRef.current = controller;
 
       if (resuming) {
         try {
@@ -845,9 +888,16 @@ export default function App() {
     const episodeId = activeEpisode.id;
     const networkUrl = streamUrl(episodeId);
     const controller = downloadAbortRef.current;
+    // If this episode was being speculatively prefetched, its full-file
+    // fetch may already be in flight (or done) - reuse that instead of
+    // starting a second, redundant one over the network.
+    const reusablePrefetch = nextPrefetchRef.current?.id === episodeId ? nextPrefetchRef.current : null;
     (async () => {
       try {
-        const fullBlob = await fetchFull(networkUrl, controller?.signal);
+        const fullBlob = reusablePrefetch?.fullPromise
+          ? await reusablePrefetch.fullPromise
+          : await fetchFull(networkUrl, controller?.signal);
+        if (nextPrefetchRef.current?.id === episodeId) nextPrefetchRef.current = null;
         saveAudioToCache(episodeId, fullBlob);
         recordFullyDownloaded(episodeId);
         if (activeEpisodeIdRef.current !== episodeId) return; // user moved on already
@@ -887,6 +937,57 @@ export default function App() {
       setResumeInfo(null);
     }
   }, [resuming, player.duration, resumeInfo, player]);
+
+  // Once the current episode is 75%+ through, start downloading whatever
+  // plays next in the background so switching to it lands on an instant,
+  // already-cached file instead of waiting on a fresh fetch - the same
+  // benefit the current episode's own full-file fetch gives on a replay.
+  // Grabs the same ~20% partial first (fast) before the full file, so even
+  // a fast listener (2x/4x speed shrinks how much real time is left to
+  // finish the prefetch) who reaches the next episode early still gets an
+  // instant start instead of waiting on a cold fetch - see the switch-episode
+  // effect above, which consumes whichever of partial/full is ready.
+  useEffect(() => {
+    if (!activeEpisode) return;
+    if (!Number.isFinite(player.duration) || player.duration <= 0) return;
+    if (player.progress / player.duration < 0.75) return;
+    if (prefetchTriggerGateRef.current === activeEpisode.id) return;
+    prefetchTriggerGateRef.current = activeEpisode.id;
+
+    (async () => {
+      const list = queueFor(await ensurePlayingEpisodes());
+      const idx = list.findIndex((e) => e.id === activeEpisode.id);
+      const next = idx === -1 ? null : list[idx + 1];
+      if (!next || next.locked) return;
+      if (await isCached(next.id)) return;
+
+      nextPrefetchRef.current?.controller?.abort();
+      const controller = new AbortController();
+      const entry = { id: next.id, controller, partialBlob: null, fullBlob: null, fullPromise: null };
+      nextPrefetchRef.current = entry;
+      const networkUrl = streamUrl(next.id);
+      try {
+        const partialBlob = await fetchPartial(networkUrl, next.file_size, 0.2, controller.signal);
+        if (nextPrefetchRef.current === entry) entry.partialBlob = partialBlob;
+      } catch {
+        // No partial head yet - the full fetch below may still land in time.
+      }
+      if (nextPrefetchRef.current !== entry) return; // superseded or consumed already
+
+      entry.fullPromise = fetchFull(networkUrl, controller.signal);
+      try {
+        const fullBlob = await entry.fullPromise;
+        if (nextPrefetchRef.current === entry) {
+          entry.fullBlob = fullBlob;
+          saveAudioToCache(next.id, fullBlob);
+        }
+      } catch {
+        // Best-effort - a failed/aborted prefetch just means the normal
+        // fetch-on-play path handles it like today.
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeEpisode?.id, player.progress, player.duration]);
 
   useEffect(() => {
     if (!hydrated) return;
