@@ -12,7 +12,7 @@ function fmtCacheSize(bytes) {
   return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
 }
 
-export default function Profile({ me, hasActiveEpisode, onBack, onOpenAllUsers, onOpenUsage, onOpenBuyCoins, onOpenReferEarn, onOpenSeries }) {
+export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpenBuyCoins, onOpenReferEarn, onOpenSeries }) {
   const fullName = [me?.firstName, me?.lastName].filter(Boolean).join(' ') || 'Guest';
   const initial = (me?.firstName || '?').charAt(0).toUpperCase();
 
@@ -146,17 +146,15 @@ export default function Profile({ me, hasActiveEpisode, onBack, onOpenAllUsers, 
         </>
       )}
 
-      {!hasActiveEpisode && !!cacheSize && (
-        <button
-          type="button"
-          className="profile-clear-cache-bar"
-          onClick={handleClearCache}
-          disabled={clearing}
-        >
-          <Trash2 size={18} />
-          {clearing ? 'Clearing…' : `Clear downloaded episodes (${fmtCacheSize(cacheSize)})`}
-        </button>
-      )}
+      <button
+        type="button"
+        className="profile-clear-cache-bar"
+        onClick={handleClearCache}
+        disabled={clearing || !cacheSize}
+      >
+        <Trash2 size={18} />
+        {clearing ? 'Clearing…' : `Clear downloaded episodes${cacheSize ? ` (${fmtCacheSize(cacheSize)})` : ''}`}
+      </button>
     </section>
   );
 }

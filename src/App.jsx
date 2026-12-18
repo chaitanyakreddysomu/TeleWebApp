@@ -955,7 +955,6 @@ export default function App() {
         ) : showProfile ? (
           <Profile
             me={me}
-            hasActiveEpisode={!!activeEpisode}
             onBack={() => setShowProfile(false)}
             onOpenBuyCoins={openBuyCoins}
             onOpenReferEarn={() => { setShowProfile(false); openReferEarn(); }}
@@ -1042,7 +1041,7 @@ export default function App() {
 
       {activeEpisode && <audio ref={player.audioRef} {...player.audioProps} />}
 
-      {!showNowPlaying && (
+      {!showNowPlaying && !showProfile && (
         <Player
           episode={activeEpisode}
           playlist={playingPlaylist}
