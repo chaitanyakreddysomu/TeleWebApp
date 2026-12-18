@@ -12,6 +12,11 @@ async function findByGoogleId(googleId) {
   return row || null;
 }
 
+async function findByPhone(phone) {
+  const [row] = await sbFetch(`account_links?select=telegram_id&phone=eq.${encodeURIComponent(phone)}`);
+  return row || null;
+}
+
 // Both upserts below use on_conflict=telegram_id with merge-duplicates -
 // PostgREST only updates the columns present in the JSON body, so linking a
 // phone never touches an existing google_* value and vice versa.
@@ -37,4 +42,4 @@ async function upsertPhoneLink(telegramId, phone) {
   });
 }
 
-module.exports = { getAccountLink, findByGoogleId, upsertGoogleLink, upsertPhoneLink };
+module.exports = { getAccountLink, findByGoogleId, findByPhone, upsertGoogleLink, upsertPhoneLink };

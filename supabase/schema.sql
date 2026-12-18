@@ -240,16 +240,17 @@ select
 -- Link accounts: one row per Telegram user holding whichever other identities
 -- they've linked (Google sign-in, Telegram-verified phone number). Both
 -- columns are nullable and filled in independently - a user can link just
--- one, both, or neither. google_id has its own unique constraint so a Google
--- account can only ever be linked to one Telegram account (checked again in
--- google-link.js before insert, for a clearer error than a raw DB conflict).
+-- one, both, or neither. google_id and phone both have their own unique
+-- constraint so neither can ever end up linked to two Telegram accounts
+-- (checked again in google-link.js/telegram-webhook.js before insert, for a
+-- clearer error than a raw DB conflict).
 create table if not exists account_links (
   telegram_id text primary key,
   google_id text unique,
   google_email text,
   google_name text,
   google_picture text,
-  phone text,
+  phone text unique,
   created_at timestamptz not null default now()
 );
 alter table account_links enable row level security;
