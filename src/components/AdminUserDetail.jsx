@@ -71,19 +71,33 @@ export default function AdminUserDetail({ userId, onBack, onOpenSeries }) {
         <>
           <div className="profile-header">
             <div className="profile-avatar">{(data.profile.full_name || '?').charAt(0).toUpperCase()}</div>
-            <div className="profile-name">{data.profile.full_name || 'Unknown'}</div>
-            {data.profile.username && <div className="profile-username">{data.profile.username}</div>}
-            {data.referredBy && (
-              <div className="admin-user-referred-by">
-                Referred by {data.referredBy.name}{data.referredBy.username ? ` (${data.referredBy.username})` : ''}
-              </div>
-            )}
+            <div className="profile-header-text">
+              <div className="profile-name">{data.profile.full_name || 'Unknown'}</div>
+              {data.profile.username && <div className="profile-username">{data.profile.username}</div>}
+            </div>
           </div>
 
           <div className="profile-coin-row" style={{ justifyContent: 'center', marginBottom: 20 }}>
             <div className="profile-coin-balance">
               <Coins size={18} /> {data.coins} coin{data.coins === 1 ? '' : 's'}
             </div>
+          </div>
+
+          {data.referredBy && (
+            <div className="admin-info-box">
+              <span>Referred by</span>
+              <span className="admin-info-box-value">{data.referredBy.name}</span>
+            </div>
+          )}
+
+          <h2 className="profile-section-title">Linked accounts</h2>
+          <div className="linked-row">
+            <div className="linked-row-label">Phone number</div>
+            <div className="linked-row-value">{data.phoneLinked || '-'}</div>
+          </div>
+          <div className="linked-row">
+            <div className="linked-row-label">Google account</div>
+            <div className="linked-row-value">{data.googleLinked?.email || '-'}</div>
           </div>
 
           <div className="segmented-toggle">

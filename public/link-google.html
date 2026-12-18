@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Link Google account</title>
+<style>
+  :root {
+    --primary: #008dc0;
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e5e9f0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Inter', -apple-system, 'Segoe UI', system-ui, sans-serif;
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg);
+    color: var(--text);
+    padding: 24px;
+  }
+  .card {
+    width: 100%;
+    max-width: 360px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 24px;
+    text-align: center;
+    box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.07), 0 2px 4px -2px rgba(15, 23, 42, 0.06);
+  }
+  h1 { font-size: 1.1em; margin: 0 0 6px; }
+  .note { font-size: 0.85em; color: var(--muted); margin-bottom: 20px; }
+  .g-btn-holder { display: flex; justify-content: center; }
+  .error { color: #e5484d; font-size: 0.9em; margin-top: 14px; }
+  .success { color: #16a34a; font-size: 0.95em; font-weight: 600; margin-top: 10px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Link your Google account</h1>
+    <div class="note" id="note">Sign in with the Google account you want linked. This page opened in your regular browser because Google sign-in doesn't work inside Telegram's in-app browser.</div>
+    <div class="g-btn-holder" id="g-btn"></div>
+    <div id="status"></div>
+  </div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+  // Kept in sync by hand with src/api.js's GOOGLE_CLIENT_ID - this page is
+  // plain static HTML (served as-is by Netlify, not bundled), so it can't
+  // import that module. Same reasoning as public/upi-payment.html.
+  var GOOGLE_CLIENT_ID = '264939828567-g59lpqioprs6010878dvrsnj52l4r1ud.apps.googleusercontent.com';
+
+  var token = new URLSearchParams(window.location.search).get('token');
+  var statusEl = document.getElementById('status');
+
+  if (!token) {
+    statusEl.innerHTML = '<div class="error">Missing link token. Go back to the app and tap "Link Google account" again.</div>';
+  } else {
+    function onCredential(resp) {
+      document.getElementById('note').textContent = 'Linking…';
+      fetch('/api/google-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: resp.credential, token: token }),
+      })
+        .then(function (res) { return res.json().then(function (body) { return { ok: res.ok, body: body }; }); })
+        .then(function (result) {
+          if (!result.ok) throw new Error(result.body && result.body.error ? result.body.error : 'Linking failed');
+          document.getElementById('note').textContent = '';
+          statusEl.innerHTML = '<div class="success">✅ Google account linked (' + result.body.email + '). You can close this tab and go back to Telegram.</div>';
+        })
+        .catch(function (err) {
+          statusEl.innerHTML = '<div class="error">' + err.message + '</div>';
+        });
+    }
+
+    function init() {
+      if (!window.google || !window.google.accounts) {
+        setTimeout(init, 200);
+        return;
+      }
+      google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onCredential });
+      google.accounts.id.renderButton(document.getElementById('g-btn'), { theme: 'outline', size: 'large', text: 'signin_with', width: 280 });
+    }
+    init();
+  }
+</script>
+</body>
+</html>

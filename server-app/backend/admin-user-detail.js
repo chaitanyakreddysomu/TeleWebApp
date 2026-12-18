@@ -3,6 +3,7 @@ const { sbFetch } = require('./_lib/supabase');
 const { getCoins } = require('./_lib/access');
 const { getPurchaseHistory } = require('./_lib/purchase-history');
 const { getReferralStats, getReferralItems } = require('./_lib/referrals');
+const { getAccountLink } = require('./_lib/account-links');
 
 // One user's profile for the admin's "All users" page: who referred them (if
 // anyone), their purchase history (coin top-ups + series/episode unlocks +
@@ -33,7 +34,7 @@ exports.handler = async (event) => {
   }
 
   const id = encodeURIComponent(userId);
-  const [profileRows, coins, purchasesPage, referralStats, referralsPage, referredByRows] = await Promise.all([
+  const [profileRows, coins, purchasesPage, referralStats, referralsPage, referredByRows, accountLink] = await Promise.all([
     sbFetch(`mini_users?select=user_id,full_name,username,created_at&user_id=eq.${id}`),
     getCoins(userId),
     getPurchaseHistory(userId, 0),
@@ -41,6 +42,7 @@ exports.handler = async (event) => {
     getReferralItems(userId, 0),
     // Who referred this user, if anyone.
     sbFetch(`referrals?select=referrer_telegram_id,coins_awarded,created_at&referred_telegram_id=eq.${id}`),
+    getAccountLink(userId),
   ]);
 
   const profile = profileRows[0];
@@ -64,6 +66,8 @@ exports.handler = async (event) => {
       profile,
       coins,
       referredBy,
+      googleLinked: accountLink?.google_email ? { email: accountLink.google_email, name: accountLink.google_name } : null,
+      phoneLinked: accountLink?.phone || null,
       purchases: purchasesPage,
       referrals: { count: referralStats.count, earnedCoins: referralStats.earnedCoins, ...referralsPage },
     }),

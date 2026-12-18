@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Plus, List, Coins, Gauge, Trash2, Image, Gift, Phone, Check } from 'lucide-react';
+import { ArrowLeft, Plus, List, Coins, Gauge, Trash2, Image, Gift, Link2, ChevronRight } from 'lucide-react';
 import { clearAudioCache, getAudioCacheSize } from '../audioCache.js';
-import { api, isInTelegram } from '../api.js';
+import { api } from '../api.js';
 import CoinHistory from './CoinHistory.jsx';
 import BackupCard from './BackupCard.jsx';
-import GoogleButton from './GoogleButton.jsx';
+import LinkedAccounts from './LinkedAccounts.jsx';
 import fileStyleReference from '../assets/file-style-reference.png';
 
 function fmtCacheSize(bytes) {
@@ -55,50 +55,8 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
 
   const [googleLinked, setGoogleLinked] = useState(me?.googleLinked || null);
   const [phoneLinked, setPhoneLinked] = useState(me?.phoneLinked || null);
-  const [googleLinkError, setGoogleLinkError] = useState('');
-  const [sharingContact, setSharingContact] = useState(false);
-
-  async function handleGoogleCredential(credential) {
-    setGoogleLinkError('');
-    try {
-      const res = await api('/api/google-link', { method: 'POST', body: JSON.stringify({ credential }) });
-      setGoogleLinked({ email: res.email, name: res.name, picture: res.picture });
-    } catch (err) {
-      setGoogleLinkError(err.message);
-    }
-  }
-
-  function handleSharePhone() {
-    if (!window.Telegram?.WebApp?.requestContact) return;
-    setSharingContact(true);
-    window.Telegram.WebApp.requestContact((sent) => {
-      if (!sent) {
-        setSharingContact(false);
-        return;
-      }
-      // Telegram delivers the actual number to the bot as a chat message, not
-      // back to this callback - poll whoami for a bit until the webhook has
-      // had a chance to save it.
-      let tries = 0;
-      const poll = setInterval(async () => {
-        tries += 1;
-        try {
-          const data = await api('/api/whoami');
-          if (data.phoneLinked) {
-            setPhoneLinked(data.phoneLinked);
-            clearInterval(poll);
-            setSharingContact(false);
-          } else if (tries >= 8) {
-            clearInterval(poll);
-            setSharingContact(false);
-          }
-        } catch {
-          clearInterval(poll);
-          setSharingContact(false);
-        }
-      }, 2000);
-    });
-  }
+  const [showLinkedAccounts, setShowLinkedAccounts] = useState(false);
+  const accountsFullyLinked = !!googleLinked && !!phoneLinked;
 
   async function handleClearCache() {
     if (!window.confirm('Clear all downloaded episodes on this device? You will need to re-download them to listen offline again.')) return;
@@ -109,6 +67,19 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
     } finally {
       setClearing(false);
     }
+  }
+
+  if (showLinkedAccounts) {
+    return (
+      <LinkedAccounts
+        me={me}
+        onBack={() => setShowLinkedAccounts(false)}
+        onChange={({ googleLinked: g, phoneLinked: p }) => {
+          setGoogleLinked(g);
+          setPhoneLinked(p);
+        }}
+      />
+    );
   }
 
   return (
@@ -135,33 +106,19 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
       )}
 
       {me?.canLinkAccounts && (
-        <>
-          <h2 className="profile-section-title">Link accounts</h2>
-          <div className="link-account-row">
-            {googleLinked ? (
-              <div className="link-account-status">
-                <Check size={16} className="link-account-check" /> Google linked: {googleLinked.email}
-              </div>
-            ) : (
-              <GoogleButton onCredential={handleGoogleCredential} text="signin_with" />
-            )}
+        <button type="button" className="linked-accounts-card" onClick={() => setShowLinkedAccounts(true)}>
+          <div className="linked-accounts-icon">
+            <Link2 size={22} />
           </div>
-          {googleLinkError && <div className="status">{googleLinkError}</div>}
-
-          <div className="link-account-row">
-            {phoneLinked ? (
-              <div className="link-account-status">
-                <Check size={16} className="link-account-check" /> Phone linked: {phoneLinked}
-              </div>
-            ) : isInTelegram() ? (
-              <button type="button" className="profile-admin-action" onClick={handleSharePhone} disabled={sharingContact}>
-                <Phone size={18} /> {sharingContact ? 'Waiting for Telegram…' : 'Link phone number'}
-              </button>
-            ) : (
-              <div className="status">Open the app in Telegram to link your phone number.</div>
-            )}
+          <div className="linked-accounts-text">
+            <div className="linked-accounts-title-row">
+              <span className="linked-accounts-title">Link accounts</span>
+              {!accountsFullyLinked && <span className="linked-accounts-badge">Attention</span>}
+            </div>
+            <div className="linked-accounts-desc">Add a phone number or Google account</div>
           </div>
-        </>
+          <ChevronRight size={20} className="linked-accounts-chevron" />
+        </button>
       )}
 
       {me?.isAdmin && (
