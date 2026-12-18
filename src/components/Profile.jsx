@@ -33,6 +33,10 @@ function MenuCard({ icon, title, desc, badge, onClick }) {
 
 export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpenBuyCoins, onOpenReferEarn, onOpenSeries }) {
   const fullName = [me?.firstName, me?.lastName].filter(Boolean).join(' ') || 'Guest';
+  // Telegram's photo_url sometimes 404s/expires by the time the browser
+  // actually fetches it - fall back to the initial letter instead of a
+  // broken-image icon when that happens.
+  const [avatarBroken, setAvatarBroken] = useState(false);
   const initial = (me?.firstName || '?').charAt(0).toUpperCase();
 
   const [clearing, setClearing] = useState(false);
@@ -108,7 +112,11 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
 
       <div className="profile-header">
         <div className="profile-avatar">
-          {me?.photoUrl ? <img src={me.photoUrl} alt="" /> : initial}
+          {me?.photoUrl && !avatarBroken ? (
+            <img src={me.photoUrl} alt="" onError={() => setAvatarBroken(true)} />
+          ) : (
+            initial
+          )}
         </div>
         <div className="profile-header-text">
           <div className="profile-name">{fullName}</div>
