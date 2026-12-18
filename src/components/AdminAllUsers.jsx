@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Search, User, Coins } from 'lucide-react';
 import { api } from '../api.js';
+import AdminUserDetail from './AdminUserDetail.jsx';
 
 function formatDate(iso) {
   const d = new Date(iso);
@@ -9,11 +10,12 @@ function formatDate(iso) {
   return `${Number(day)} ${month} ${d.getFullYear()}`;
 }
 
-export default function AdminAllUsers({ onBack }) {
+export default function AdminAllUsers({ onBack, onOpenSeries }) {
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState('newest'); // 'newest' | 'coins'
+  const [selectedUserId, setSelectedUserId] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -39,6 +41,16 @@ export default function AdminAllUsers({ onBack }) {
       return name.includes(q) || username.includes(q);
     });
   }, [items, search, sortBy]);
+
+  if (selectedUserId) {
+    return (
+      <AdminUserDetail
+        userId={selectedUserId}
+        onBack={() => setSelectedUserId(null)}
+        onOpenSeries={onOpenSeries}
+      />
+    );
+  }
 
   return (
     <section className="episodes">
@@ -82,7 +94,12 @@ export default function AdminAllUsers({ onBack }) {
 
       <div className="premium-user-list">
         {filtered.map((u) => (
-          <div key={u.user_id} className="premium-user-card">
+          <button
+            type="button"
+            key={u.user_id}
+            className="premium-user-card"
+            onClick={() => setSelectedUserId(u.user_id)}
+          >
             <div className="premium-user-icon"><User size={16} /></div>
             <div className="premium-user-info">
               <div className="premium-user-name">{u.full_name || 'Unknown'}</div>
@@ -92,7 +109,7 @@ export default function AdminAllUsers({ onBack }) {
               <div className="user-coins"><Coins size={13} /> {u.coins || 0}</div>
               <div className="user-joined">{formatDate(u.created_at)}</div>
             </div>
-          </div>
+          </button>
         ))}
       </div>
     </section>

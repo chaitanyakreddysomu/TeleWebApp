@@ -85,3 +85,20 @@ export function getStartParam() {
   const match = /^pl_(.+)$/.exec(raw);
   return match ? match[1] : null;
 }
+
+// A user's personal Refer & Earn link - opens the Mini App tagged with their
+// own Telegram id, so referral-claim.js (called once at startup, see App.jsx)
+// knows who to credit when whoever opens it is a brand new user.
+export function buildReferralLink(telegramId) {
+  return `${MINI_APP_LINK}?startapp=ref_${telegramId}`;
+}
+
+// The referrer's Telegram id from a "ref_<id>" startapp payload, if that's
+// what opened this session - same mechanism as getStartParam's "pl_" case,
+// just a different prefix so the two deep-link kinds don't collide.
+export function getReferralStartParam() {
+  const raw = tg?.initDataUnsafe?.start_param;
+  if (!raw) return null;
+  const match = /^ref_(\d+)$/.exec(raw);
+  return match ? match[1] : null;
+}

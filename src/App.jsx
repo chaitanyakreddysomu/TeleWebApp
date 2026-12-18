@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { User } from 'lucide-react';
-import { api, streamUrl, isInTelegram, clearWebInitData, buildPlaylistShareLink, getStartParam } from './api.js';
+import { api, streamUrl, isInTelegram, clearWebInitData, buildPlaylistShareLink, getStartParam, getReferralStartParam } from './api.js';
 import { getCachedAudioUrl, saveAudioToCache } from './audioCache.js';
 import { fetchPartial, fetchFull } from './progressiveAudio.js';
 import TelegramLogin from './components/TelegramLogin.jsx';
@@ -18,6 +18,7 @@ import BuyCoins from './components/BuyCoins.jsx';
 import EpisodeBuyModal from './components/EpisodeBuyModal.jsx';
 import AdminAllUsers from './components/AdminAllUsers.jsx';
 import AdminUsage from './components/AdminUsage.jsx';
+import ReferEarn from './components/ReferEarn.jsx';
 
 const PLAYBACK_STORAGE_KEY = 'telemini_playback';
 
@@ -35,6 +36,7 @@ export default function App() {
   const [buyingEpisode, setBuyingEpisode] = useState(false);
   const [lockedEpisode, setLockedEpisode] = useState(null);
   const [showBuyCoins, setShowBuyCoins] = useState(false);
+  const [showReferEarn, setShowReferEarn] = useState(false);
   const [claimingCoins, setClaimingCoins] = useState(false);
   const [activeEpisode, setActiveEpisode] = useState(null);
   const [playingPlaylist, setPlayingPlaylist] = useState(null);
@@ -494,6 +496,10 @@ export default function App() {
     setShowBuyCoins(true);
   }
 
+  function openReferEarn() {
+    setShowReferEarn(true);
+  }
+
   async function handleCoinClaim(coins, refId) {
     setClaimingCoins(true);
     try {
@@ -508,6 +514,18 @@ export default function App() {
 
   useEffect(() => {
     (async () => {
+      // Opened via someone's Refer & Earn link (?startapp=ref_<telegramId>) -
+      // tell the backend who referred this session, and do it (awaited)
+      // *before* /api/whoami below - that's the call that records this visit
+      // in mini_users, and referral-claim.js tells a brand new referral apart
+      // from a returning user re-opening the link by checking whether a
+      // mini_users row already exists. Calling it any later would let that
+      // check see the row this same visit is about to create.
+      const referrerId = getReferralStartParam();
+      if (referrerId) {
+        await api('/api/referral-claim', { method: 'POST', body: JSON.stringify({ ref: referrerId }) }).catch(() => {});
+      }
+
       try {
         setMe(await api('/api/whoami'));
       } catch (err) {
@@ -522,6 +540,7 @@ export default function App() {
         }
         setAuthError(err.status === 401 ? 'Could not verify Telegram session.' : err.message);
       }
+
       let loadedPlaylists = [];
       try {
         loadedPlaylists = await refreshPlaylists();
@@ -566,7 +585,7 @@ export default function App() {
     })();
   }, []);
 
-  const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile && !showBuyCoins && !showAllUsers && !showUsage;
+  const showHeader = !activePlaylist && !editingPlaylist && !showAdmin && !showProfile && !showBuyCoins && !showAllUsers && !showUsage && !showReferEarn;
   const [audioSrc, setAudioSrc] = useState(null);
   const objectUrlRef = useRef(null);
   // Episode currently mid-download (tapped but not yet fully cached) - drives
@@ -920,14 +939,25 @@ export default function App() {
             onBack={() => setShowBuyCoins(false)}
           />
         ) : showAllUsers ? (
-          <AdminAllUsers onBack={() => { setShowAllUsers(false); setShowProfile(true); }} />
+          <AdminAllUsers
+            onBack={() => { setShowAllUsers(false); setShowProfile(true); }}
+            onOpenSeries={(playlistId) => {
+              const playlist = playlists.find((p) => p.id === playlistId);
+              if (!playlist) return alert('This series is not available right now.');
+              setShowAllUsers(false);
+              openPlaylist(playlist);
+            }}
+          />
         ) : showUsage ? (
           <AdminUsage onBack={() => { setShowUsage(false); setShowProfile(true); }} />
+        ) : showReferEarn ? (
+          <ReferEarn onBack={() => { setShowReferEarn(false); setShowProfile(true); }} />
         ) : showProfile ? (
           <Profile
             me={me}
             onBack={() => setShowProfile(false)}
             onOpenBuyCoins={openBuyCoins}
+            onOpenReferEarn={() => { setShowProfile(false); openReferEarn(); }}
             onOpenSeries={(playlistId) => {
               const playlist = playlists.find((p) => p.id === playlistId);
               if (!playlist) return alert('This series is not available right now.');

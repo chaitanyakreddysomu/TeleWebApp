@@ -1088,6 +1088,94 @@ h2.playlist-hero-title {
   margin-bottom: 26px;
 }
 
+.segmented-toggle {
+  display: flex;
+  background: var(--bg-soft, #f1f2f6);
+  border-radius: 999px;
+  padding: 4px;
+  gap: 4px;
+  margin-bottom: 18px;
+}
+.segmented-toggle-option {
+  flex: 1;
+  padding: 10px 12px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.88em;
+  color: var(--muted);
+  background: transparent;
+}
+.segmented-toggle-option.active {
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.admin-user-referred-by {
+  font-size: 0.82em;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.refer-hint {
+  font-size: 0.88em;
+  color: var(--muted);
+  margin: 4px 0 18px;
+}
+.refer-link-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--card, #1b1b26);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 20px;
+}
+.refer-link-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.9em;
+  color: var(--text);
+}
+.refer-copy-btn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: #fff;
+}
+.refer-copy-btn:disabled {
+  opacity: 0.5;
+}
+.refer-stats-row {
+  display: flex;
+  gap: 12px;
+}
+.refer-stat-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: var(--card, #1b1b26);
+  border-radius: 12px;
+  padding: 16px 10px;
+}
+.refer-stat-value {
+  font-size: 1.3em;
+  font-weight: 700;
+  color: var(--text);
+}
+.refer-stat-label {
+  font-size: 0.78em;
+  color: var(--muted);
+}
+
 .upi-coin-hint {
   font-size: 0.85em;
   color: var(--muted);
@@ -1302,6 +1390,9 @@ h2.playlist-hero-title {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   padding: 12px 14px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
 }
 .premium-user-icon {
   width: 34px;

@@ -47,6 +47,9 @@ exports.handler = async (event) => {
       isAdmin,
       paidUser,
       canBuyCoins: isAdmin || paidUser,
+      // Refer & earn: visible to testers (and the admin) while Paid mode is
+      // off, to everyone once the admin turns it on - same gate as coins.
+      canReferEarn: isAdmin || paidUser,
       pendingCoinClaim,
       coins,
     }),

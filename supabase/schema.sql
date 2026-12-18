@@ -181,6 +181,20 @@ create table if not exists coin_claims (
   resolved_at timestamptz
 );
 
+-- Refer & earn: one row per referred user, ever - the primary key on
+-- referred_telegram_id is what makes a user countable only once, no matter
+-- how many times they reopen the referral link (referral-claim.js inserts
+-- with on_conflict=referred_telegram_id + ignore-duplicates, so a repeat
+-- insert is a silent no-op instead of a second coin award).
+create table if not exists referrals (
+  referred_telegram_id text primary key,
+  referrer_telegram_id text not null,
+  coins_awarded integer not null default 5,
+  created_at timestamptz not null default now()
+);
+create index if not exists referrals_referrer_idx on referrals (referrer_telegram_id);
+alter table referrals enable row level security;
+
 -- Single-row key/value table for app-wide toggles the admin can flip from the
 -- app itself (no code push needed) - e.g. premium_only_mode. One row per key,
 -- value is jsonb so booleans/numbers/strings all fit without separate columns.
