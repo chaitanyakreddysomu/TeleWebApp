@@ -12,7 +12,7 @@ function fmtCacheSize(bytes) {
   return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
 }
 
-export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpenBuyCoins, onOpenReferEarn, onOpenSeries }) {
+export default function Profile({ me, hasActiveEpisode, onBack, onOpenAllUsers, onOpenUsage, onOpenBuyCoins, onOpenReferEarn, onOpenSeries }) {
   const fullName = [me?.firstName, me?.lastName].filter(Boolean).join(' ') || 'Guest';
   const initial = (me?.firstName || '?').charAt(0).toUpperCase();
 
@@ -70,16 +70,15 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
       </button>
 
       <div className="profile-header">
-        <div className="profile-avatar">{initial}</div>
-        <div className="profile-name">{fullName}</div>
-        {me?.username && <div className="profile-username">@{me.username}</div>}
-        {me?.isAdmin && <div className="profile-admin-badge">Admin</div>}
+        <div className="profile-avatar">
+          {me?.photoUrl ? <img src={me.photoUrl} alt="" /> : initial}
+        </div>
+        <div className="profile-header-text">
+          <div className="profile-name">{fullName}</div>
+          {me?.username && <div className="profile-username">@{me.username}</div>}
+          {me?.isAdmin && <div className="profile-admin-badge">Admin</div>}
+        </div>
       </div>
-
-      <button type="button" className="profile-admin-action" onClick={handleClearCache} disabled={clearing || !cacheSize}>
-        <Trash2 size={18} />
-        {clearing ? 'Clearing…' : `Clear downloaded episodes${cacheSize ? ` (${fmtCacheSize(cacheSize)})` : ''}`}
-      </button>
 
       {me?.canReferEarn && (
         <button type="button" className="profile-admin-action" onClick={onOpenReferEarn}>
@@ -147,6 +146,17 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
         </>
       )}
 
+      {!hasActiveEpisode && !!cacheSize && (
+        <button
+          type="button"
+          className="profile-clear-cache-bar"
+          onClick={handleClearCache}
+          disabled={clearing}
+        >
+          <Trash2 size={18} />
+          {clearing ? 'Clearing…' : `Clear downloaded episodes (${fmtCacheSize(cacheSize)})`}
+        </button>
+      )}
     </section>
   );
 }

@@ -955,6 +955,7 @@ export default function App() {
         ) : showProfile ? (
           <Profile
             me={me}
+            hasActiveEpisode={!!activeEpisode}
             onBack={() => setShowProfile(false)}
             onOpenBuyCoins={openBuyCoins}
             onOpenReferEarn={() => { setShowProfile(false); openReferEarn(); }}
