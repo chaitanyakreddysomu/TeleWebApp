@@ -62,6 +62,40 @@ export function streamUrl(episodeId, { direct } = {}) {
   return `${STREAM_HOST}/api/stream?episodeId=${encodeURIComponent(episodeId)}&auth=${encodeURIComponent(initData)}${direct ? '&direct=1' : ''}`;
 }
 
+// How much of an episode to fetch up front before playback starts (see
+// progressiveAudio.js). A slow/constrained connection benefits from a
+// smaller first chunk - faster time-to-first-sound - since the Cloudflare
+// Worker serving the rest is fast regardless; a good connection can afford
+// the existing ~20% so more is already buffered before the full-file fetch
+// takes over. Falls back to the long-standing 0.2 default when the Network
+// Information API isn't available at all (notably Safari/iOS WebViews,
+// including Telegram's own on iOS).
+export function adaptivePartialRatio() {
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (!conn) return 0.2;
+  if (conn.saveData) return 0.08;
+  if (typeof conn.downlink === 'number') {
+    if (conn.downlink < 0.5) return 0.08;
+    if (conn.downlink < 1.5) return 0.12;
+    return 0.2;
+  }
+  if (conn.effectiveType === 'slow-2g' || conn.effectiveType === '2g') return 0.08;
+  if (conn.effectiveType === '3g') return 0.12;
+  return 0.2;
+}
+
+// Whether this connection looks good enough to justify downloading several
+// episodes ahead in the background (see the deep-prefetch effect in
+// App.jsx) instead of just the next one. No Network Information API at all
+// means we can't tell - stays conservative (shallow) rather than risk
+// burning a slow/metered connection's data.
+export function isGoodConnectionForDeepPrefetch() {
+  const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (!conn) return false;
+  if (conn.saveData) return false;
+  return conn.effectiveType === '4g';
+}
+
 // The Mini App's own t.me link (bot username + app short name, from BotFather)
 // - same bot the /start button already links to (see MINI_APP_URL in the
 // backend's telegram-webhook.js). Keep these two in sync if the bot/app is

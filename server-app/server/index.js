@@ -3,8 +3,10 @@
 // functions there can't host an always-on cron scheduler, see server/app.js.
 const { app } = require('./app');
 const { startBackupCopier } = require('../backend/_lib/backup');
+const { startEdgeWarmer } = require('../backend/_lib/edge-warm');
 
 startBackupCopier();
+startEdgeWarmer();
 
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log(`Backend listening on :${port}`));

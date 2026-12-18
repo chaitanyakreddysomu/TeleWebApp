@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { User } from 'lucide-react';
-import { api, streamUrl, isInTelegram, clearWebInitData, buildPlaylistShareLink, getStartParam, getReferralStartParam } from './api.js';
+import { api, streamUrl, isInTelegram, clearWebInitData, buildPlaylistShareLink, getStartParam, getReferralStartParam, adaptivePartialRatio, isGoodConnectionForDeepPrefetch } from './api.js';
 import { getCachedAudioUrl, saveAudioToCache, isCached } from './audioCache.js';
 import { fetchPartial, fetchFull } from './progressiveAudio.js';
 import TelegramLogin from './components/TelegramLogin.jsx';
@@ -789,7 +789,7 @@ export default function App() {
       }
 
       try {
-        const partialBlob = await fetchPartial(networkUrl, activeEpisode.file_size, 0.2, controller.signal);
+        const partialBlob = await fetchPartial(networkUrl, activeEpisode.file_size, adaptivePartialRatio(), controller.signal);
         if (cancelled) return;
         const partialUrl = URL.createObjectURL(partialBlob);
         objectUrlRef.current = partialUrl;
@@ -923,32 +923,44 @@ export default function App() {
 
   // The moment the current episode's own file finishes downloading (not
   // tied to playback progress at all), immediately start downloading
-  // whatever plays next - one episode fully cached ahead at a time. Once
-  // that download lands, this goes idle; the same effect fires again (for
-  // episode 3) once the listener actually reaches episode 2 and ITS
-  // download completes - whether that's an instant cache hit (already
-  // prefetched in time) or a fresh fetch (prefetch didn't finish before the
-  // listener got there, so it falls back to today's normal cold-start path).
+  // whatever plays next - one episode fully cached ahead at a time, same as
+  // before. On a connection good enough to afford it (see
+  // isGoodConnectionForDeepPrefetch - no Data Saver, reported 4g), reach
+  // further: 2-3 episodes ahead, each fully downloaded in turn (never two at
+  // once, same reasoning as the single-ahead case) rather than just one, so
+  // a whole commute's worth is ready even if the listener never idles long
+  // enough on any single episode for this to re-trigger episode by episode.
+  // Once it runs out of episodes to reach, or hits a locked one, it goes
+  // idle; the same effect fires again once the listener actually reaches
+  // whichever episode this didn't finish caching.
   useEffect(() => {
     if (!activeEpisode || !fullyReady) return;
     if (nextDownloadGateRef.current === activeEpisode.id) return;
     nextDownloadGateRef.current = activeEpisode.id;
 
+    const depth = isGoodConnectionForDeepPrefetch() ? 3 : 1;
+
     (async () => {
       const list = queueFor(await ensurePlayingEpisodes());
       const idx = list.findIndex((e) => e.id === activeEpisode.id);
-      const next = idx === -1 ? null : list[idx + 1];
-      if (!next || next.locked) return;
-      if (await isCached(next.id)) return;
+      if (idx === -1) return;
 
-      const controller = new AbortController();
-      nextDownloadAbortRef.current = controller;
-      try {
-        const blob = await fetchFull(streamUrl(next.id), controller.signal);
-        await saveAudioToCache(next.id, blob);
-      } catch {
-        // Best-effort - a failed/aborted prefetch just means the normal
-        // fetch-on-play path handles it like today.
+      for (let i = 1; i <= depth; i++) {
+        const ep = list[idx + i];
+        if (!ep || ep.locked) break;
+        if (await isCached(ep.id)) continue; // already have it - reach further
+
+        const controller = new AbortController();
+        nextDownloadAbortRef.current = controller;
+        try {
+          const blob = await fetchFull(streamUrl(ep.id), controller.signal);
+          await saveAudioToCache(ep.id, blob);
+        } catch {
+          // Best-effort - a failed/aborted fetch just means the normal
+          // fetch-on-play path handles it like today; don't keep reaching
+          // further ahead past a real failure.
+          break;
+        }
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
