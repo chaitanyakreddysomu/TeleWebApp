@@ -108,7 +108,8 @@ exports.handler = async (event) => {
     episodeCountOverride: p.episode_count_override,
     episodeCountUseLast: p.episode_count_use_last === true,
     latestEpisodeAt: p.latest?.[0]?.created_at || null,
-    ...(isAdmin ? { views: p.views ?? 0 } : {}),
+    // Was admin-only - now every client gets it too, to rank "Most played".
+    views: p.views ?? 0,
   }));
   return { statusCode: 200, body: JSON.stringify({ items }) };
 };
