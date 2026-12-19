@@ -4,9 +4,11 @@
 const { app } = require('./app');
 const { startBackupCopier } = require('../backend/_lib/backup');
 const { startEdgeWarmer } = require('../backend/_lib/edge-warm');
+const { startViewCountFlusher } = require('../backend/_lib/view-count-flush');
 
 startBackupCopier();
 startEdgeWarmer();
+startViewCountFlusher();
 
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log(`Backend listening on :${port}`));

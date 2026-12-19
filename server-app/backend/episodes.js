@@ -4,6 +4,7 @@ const { getCoins } = require('./_lib/access');
 const { FREE_PREVIEW, sortEpisodes, getSeriesGate } = require('./_lib/series');
 const { lockAdvanced } = require('./_lib/episode-unlocks');
 const { isGatedUser } = require('./_lib/paid-mode');
+const { getPendingViewCounts } = require('./_lib/redis');
 
 // A series' episode rows are the same for every user, so they're kept for a
 // minute and shared. Only the rows: purchases, coins, the series' paid setting
@@ -52,6 +53,16 @@ exports.handler = async (event) => {
     `episodes?select=${selectFields}&playlist_id=eq.${encodeURIComponent(playlistId)}&order=created_at.asc`,
     isAdmin
   );
+
+  // The admin's view-count column reads straight from Supabase, which only
+  // gets a batched update once a minute (see view-count-flush.js) - add
+  // whatever's still sitting in Redis, not yet flushed, so it looks live.
+  if (isAdmin) {
+    const pending = await getPendingViewCounts(episodes.map((ep) => ep.id));
+    for (const ep of episodes) {
+      if (pending[ep.id]) ep.view_count = (ep.view_count || 0) + pending[ep.id];
+    }
+  }
 
   const items = sortEpisodes(episodes);
 

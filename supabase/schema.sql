@@ -90,6 +90,14 @@ returns void as $$
   update episodes set view_count = view_count + 1 where id = p_episode_id;
 $$ language sql;
 
+-- Batched counterpart used by server-app/backend/_lib/view-count-flush.js,
+-- which accumulates per-episode play counts in Redis and applies them here
+-- once a minute instead of one RPC call per play.
+create or replace function increment_episode_view_by(p_episode_id uuid, p_amount int)
+returns void as $$
+  update episodes set view_count = view_count + p_amount where id = p_episode_id;
+$$ language sql;
+
 -- Access control: free tier (first N episodes) + 1 extra unlock/day per series,
 -- ad-based single-episode unlocks, and paid premium (unlimited, time-boxed).
 create table if not exists app_users (

@@ -5,3 +5,17 @@ services:
     ports:
       - "3000:3000"
     restart: unless-stopped
+    depends_on:
+      - redis
+    environment:
+      - REDIS_URL=redis://redis:6379
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    command: redis-server --save 60 1000
+
+volumes:
+  redis-data:
