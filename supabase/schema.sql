@@ -262,3 +262,14 @@ create table if not exists account_links (
   created_at timestamptz not null default now()
 );
 alter table account_links enable row level security;
+
+-- One row per series a user has favourited (the heart icon) - lets it follow
+-- the account across devices/reinstalls instead of living only in that
+-- device's local storage.
+create table if not exists favourites (
+  telegram_id text not null,
+  playlist_id uuid not null references playlists(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (telegram_id, playlist_id)
+);
+alter table favourites enable row level security;
