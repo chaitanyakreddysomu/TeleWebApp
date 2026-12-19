@@ -7,6 +7,7 @@ const { upsertPhoneLink, findByPhone } = require('./_lib/account-links');
 const { runBroadcast } = require('./remind-broadcast-background');
 const { keepAlive } = require('../server/keep-alive');
 const { handleMembership, handleDecision, fallbackUploadChat, getChannel, isBackupActive } = require('./_lib/backup');
+const { redis } = require('./_lib/redis');
 
 // Shown on /start so opening the app is a single tap instead of typing
 // anything. This is the bot's Mini App *direct link* from BotFather
@@ -160,6 +161,35 @@ exports.handler = async (event) => {
   const message = update.message;
   if (message && message.chat.type === 'private') {
     const fromId = String(message.from.id);
+
+    // The RN app's login flow (see rn-login-start.js): this payload means
+    // "the person holding this phone, who just tapped this bot's deep link
+    // inside their own Telegram app, is who they say they are" - the one
+    // moment this flow touches their real Telegram identity. Checked before
+    // any admin/generic /start handling since it applies to anyone,
+    // including the admin, and is unrelated to those flows.
+    const startMatch = /^\/start rnlogin_([a-f0-9]+)$/.exec((message.text || '').trim());
+    if (startMatch) {
+      const [, token] = startMatch;
+      const key = `rnlogin:${token}`;
+      const raw = redis ? await redis.get(key) : null;
+      if (!raw) {
+        await callBot('sendMessage', { chat_id: message.chat.id, text: '⌛ This login link has expired. Go back to the app and try again.' });
+        return { statusCode: 200, body: 'rnlogin expired' };
+      }
+      await redis.set(key, JSON.stringify({
+        status: 'verified',
+        user: {
+          id: message.from.id,
+          first_name: message.from.first_name,
+          last_name: message.from.last_name,
+          username: message.from.username,
+        },
+      }), 'KEEPTTL');
+      await saveMiniAppUser(message.from);
+      await callBot('sendMessage', { chat_id: message.chat.id, text: `✅ Logged in as ${message.from.first_name || 'you'}. Go back to the app.` });
+      return { statusCode: 200, body: 'rnlogin verified' };
+    }
 
     // Reply to the Mini App's Telegram.WebApp.requestContact() popup - Telegram
     // delivers the shared contact as a normal message here, it's never handed
