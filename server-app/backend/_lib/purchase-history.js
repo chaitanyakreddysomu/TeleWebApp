@@ -17,8 +17,13 @@ async function getPurchaseHistory(telegramId, offset = 0) {
   const fetchLimit = Math.min(offset + PAGE_SIZE + 1, MAX_FETCH);
   const id = encodeURIComponent(telegramId);
 
-  const [purchases, unlocks, episodes, referrals] = await Promise.all([
+  const [purchases, pending, unlocks, episodes, referrals] = await Promise.all([
     sbFetch(`coin_claims?select=id,coins,created_at,resolved_at&telegram_id=eq.${id}&status=eq.approved&order=created_at.desc&limit=${fetchLimit}`),
+    // Shown at the top of the timeline too, not just the wallet's "in review"
+    // summary - same row the admin is deciding on, so it's here until they do.
+    offset === 0
+      ? sbFetch(`coin_claims?select=id,coins,created_at&telegram_id=eq.${id}&status=eq.pending&order=created_at.desc`)
+      : [],
     sbFetch(`series_unlocks?select=playlist_id,price_coins,created_at,playlists(title)&telegram_id=eq.${id}&order=created_at.desc&limit=${fetchLimit}`),
     sbFetch(`episode_unlocks?select=episode_id,price_coins,created_at,episodes(title,file_name,playlist_id)&telegram_id=eq.${id}&order=created_at.desc&limit=${fetchLimit}`)
       .catch(() => []),
@@ -33,6 +38,7 @@ async function getPurchaseHistory(telegramId, offset = 0) {
 
   const combined = [
     ...purchases.map((p) => ({ id: `claim_${p.id}`, title: 'Coins purchased', coins: p.coins, at: p.resolved_at || p.created_at })),
+    ...pending.map((p) => ({ id: `pending_${p.id}`, title: 'Coins purchased', coins: p.coins, at: p.created_at, pending: true })),
     ...unlocks.map((u) => ({ id: `series_${u.playlist_id}_${u.created_at}`, title: u.playlists?.title || 'Series', coins: -u.price_coins, at: u.created_at, playlistId: u.playlist_id })),
     ...episodes.map((e) => ({
       id: `ep_${e.episode_id}`,
