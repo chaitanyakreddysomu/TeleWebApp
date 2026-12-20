@@ -9,9 +9,19 @@ function getApp() {
   if (app) return app;
   const b64 = process.env.FIREBASE_SERVICE_ACCOUNT_BASE64;
   if (!b64) return null;
-  const credentials = JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
-  app = admin.initializeApp({ credential: admin.credential.cert(credentials) });
-  return app;
+  try {
+    const credentials = JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
+    // admin.credential.cert (the nested form) doesn't exist on this installed
+    // firebase-admin version - it flattened cert() onto the top-level export.
+    // That mismatch used to throw here uncaught, crashing whatever caller
+    // awaited sendPush - including the coin-claim webhook handler, after it
+    // had already patched the claim to approved/rejected (see telegram-webhook.js).
+    app = admin.initializeApp({ credential: admin.cert(credentials) });
+    return app;
+  } catch (err) {
+    console.error('push getApp failed:', err.message);
+    return null;
+  }
 }
 
 /**

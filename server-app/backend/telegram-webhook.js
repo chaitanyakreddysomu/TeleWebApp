@@ -568,7 +568,10 @@ exports.handler = async (event) => {
           ].join('\n'),
           ...goToAppMarkup,
         }));
-        void sendPush(coinClaim.telegram_id, { title: 'Coins added', body: `+${coinClaim.coins} coins - new balance ${newBalance}` });
+        // Already best-effort internally, but still guarded like the calls above -
+        // any throw here must not stop answerCallbackQuery/editMessageText below
+        // from running once the claim is already patched to approved.
+        void sendPush(coinClaim.telegram_id, { title: 'Coins added', body: `+${coinClaim.coins} coins - new balance ${newBalance}` }).catch((err) => console.error('coin claim approved: push failed', err.message));
         await settleTelegram('coin claim approved: answer callback', () => callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Approved' }));
         await settleTelegram('coin claim approved: edit admin message', () => callBot('editMessageText', {
           chat_id: cb.message.chat.id,
