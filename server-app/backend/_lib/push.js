@@ -1,4 +1,5 @@
 const admin = require('firebase-admin');
+const { getMessaging } = require('firebase-admin/messaging');
 
 const { sbFetch } = require('./supabase');
 
@@ -36,7 +37,9 @@ async function sendPush(telegramId, { title, body }) {
   try {
     const [row] = await sbFetch(`push_tokens?select=token&telegram_id=eq.${encodeURIComponent(telegramId)}`);
     if (!row) return;
-    await admin.messaging(firebaseApp).send({ token: row.token, notification: { title, body } });
+    // admin.messaging(app) (the nested form) doesn't exist on this installed
+    // firebase-admin version either - messaging moved to its own modular subpackage.
+    await getMessaging(firebaseApp).send({ token: row.token, notification: { title, body } });
   } catch (err) {
     console.error('push send failed:', err.message);
   }
