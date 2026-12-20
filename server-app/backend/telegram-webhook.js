@@ -8,6 +8,7 @@ const { runBroadcast } = require('./remind-broadcast-background');
 const { keepAlive } = require('../server/keep-alive');
 const { handleMembership, handleDecision, fallbackUploadChat, getChannel, isBackupActive } = require('./_lib/backup');
 const { redis } = require('./_lib/redis');
+const { sendPush } = require('./_lib/push');
 
 // Shown on /start so opening the app is a single tap instead of typing
 // anything. This is the bot's Mini App *direct link* from BotFather
@@ -567,6 +568,7 @@ exports.handler = async (event) => {
           ].join('\n'),
           ...goToAppMarkup,
         }));
+        void sendPush(coinClaim.telegram_id, { title: 'Coins added', body: `+${coinClaim.coins} coins - new balance ${newBalance}` });
         await settleTelegram('coin claim approved: answer callback', () => callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Approved' }));
         await settleTelegram('coin claim approved: edit admin message', () => callBot('editMessageText', {
           chat_id: cb.message.chat.id,

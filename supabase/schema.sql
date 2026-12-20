@@ -273,3 +273,13 @@ create table if not exists favourites (
   primary key (telegram_id, playlist_id)
 );
 alter table favourites enable row level security;
+
+-- One device push token per user (the RN app, via Firebase Cloud Messaging) -
+-- lets the backend notify someone (e.g. a coin request getting approved)
+-- even while the app is backgrounded or fully closed.
+create table if not exists push_tokens (
+  telegram_id text primary key,
+  token text not null,
+  updated_at timestamptz not null default now()
+);
+alter table push_tokens enable row level security;
