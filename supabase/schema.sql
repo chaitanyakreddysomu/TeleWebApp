@@ -21,6 +21,10 @@ create table if not exists playlists (
 alter table playlists add column if not exists is_paid boolean not null default false;
 -- Coins needed to unlock a paid series.
 alter table playlists add column if not exists price_coins integer not null default 50;
+-- Per-episode pricing mode: no whole-series price, first 10 episodes free,
+-- every episode after that sold on its own (see applyPerEpisodePricing).
+alter table playlists add column if not exists per_episode_pricing boolean not null default false;
+alter table playlists alter column price_coins drop not null;
 -- true = ignore episode_count_override and show the highest episode number
 -- found in this series' file names instead, recomputed on every read - so
 -- it tracks new uploads automatically instead of freezing at a saved number.

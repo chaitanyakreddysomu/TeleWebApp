@@ -101,7 +101,10 @@ exports.handler = async (event) => {
     active: p.active !== false,
     isPaid: p.is_paid === true,
     isPurchased: purchasedIds.has(p.id),
-    priceCoins: p.price_coins ?? DEFAULT_PRICE,
+    perEpisodePricing: p.per_episode_pricing === true,
+    // Per-episode pricing has no whole-series price at all (null, not the
+    // default) - every episode past the free preview is sold on its own.
+    priceCoins: p.per_episode_pricing ? null : (p.price_coins ?? DEFAULT_PRICE),
     episodeCount: p.episode_count_use_last
       ? (lastCounts[p.id] ?? (p.episodes?.[0]?.count ?? 0))
       : (p.episode_count_override ?? (p.episodes?.[0]?.count ?? 0)),

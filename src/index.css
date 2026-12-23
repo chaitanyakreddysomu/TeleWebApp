@@ -1982,6 +1982,8 @@ input[type="text"]:focus, .admin input[type="number"]:focus, .modal-card input[t
 .edit-switch { display: flex; align-items: center; gap: 6px; font-size: 0.8em; font-weight: 600; color: var(--muted); }
 .edit-switch .selected { color: var(--text); }
 .edit-switch-divider { width: 1px; background: var(--border); }
+.edit-checkbox-field { flex-direction: row; align-items: center; gap: 8px; font-size: 0.85em; font-weight: 600; color: var(--text); }
+.edit-checkbox-field input { width: 16px; height: 16px; accent-color: var(--accent, #2563eb); flex: none; }
 
 .coin-history { display: flex; flex-direction: column; margin: -14px 0 26px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
 .coin-history-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; }

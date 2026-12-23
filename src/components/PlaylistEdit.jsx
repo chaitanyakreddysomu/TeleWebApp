@@ -50,6 +50,7 @@ export default function PlaylistEdit({ playlist, episodes, onSaved, onBack }) {
   const [description, setDescription] = useState(playlist.description || '');
   const [active, setActive] = useState(playlist.active !== false);
   const [isPaid, setIsPaid] = useState(playlist.isPaid === true);
+  const [perEpisodePricing, setPerEpisodePricing] = useState(playlist.perEpisodePricing === true);
   const [price, setPrice] = useState(String(playlist.priceCoins ?? 50));
   const [episodeCountMode, setEpisodeCountMode] = useState(
     playlist.episodeCountUseLast ? 'last' : playlist.episodeCountOverride == null ? 'auto' : 'manual'
@@ -82,7 +83,10 @@ export default function PlaylistEdit({ playlist, episodes, onSaved, onBack }) {
       form.append('description', description.trim());
       form.append('active', String(active));
       form.append('isPaid', String(isPaid));
-      if (isPaid) form.append('priceCoins', price.trim());
+      if (isPaid) {
+        form.append('perEpisodePricing', String(perEpisodePricing));
+        if (!perEpisodePricing) form.append('priceCoins', price.trim());
+      }
       form.append('episodeCountMode', episodeCountMode);
       form.append('episodeCountOverride', episodeCountMode === 'manual' ? episodeCountValue.trim() : '');
       if (file) form.append('image', file);
@@ -168,6 +172,17 @@ export default function PlaylistEdit({ playlist, episodes, onSaved, onBack }) {
         </div>
 
         {isPaid && (
+          <label className="edit-checkbox-field">
+            <input
+              type="checkbox"
+              checked={perEpisodePricing}
+              onChange={(e) => setPerEpisodePricing(e.target.checked)}
+            />
+            Charge per episode (first 10 free, then 1 coin each - no whole-series price)
+          </label>
+        )}
+
+        {isPaid && !perEpisodePricing && (
           <label>
             Price (coins to unlock the full series)
             <input type="number" min="1" step="1" value={price} onChange={(e) => setPrice(e.target.value)} required />

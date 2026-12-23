@@ -56,7 +56,7 @@ exports.handler = async (event) => {
             genre: p.genre || null,
             active: p.active !== false,
             isPaid: p.is_paid === true,
-            priceCoins: p.price_coins ?? DEFAULT_PRICE,
+            priceCoins: p.per_episode_pricing ? null : (p.price_coins ?? DEFAULT_PRICE),
           }
         : null,
     }),

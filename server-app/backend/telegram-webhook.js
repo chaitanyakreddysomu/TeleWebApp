@@ -9,6 +9,7 @@ const { keepAlive } = require('../server/keep-alive');
 const { handleMembership, handleDecision, fallbackUploadChat, getChannel, isBackupActive } = require('./_lib/backup');
 const { redis } = require('./_lib/redis');
 const { sendPush } = require('./_lib/push');
+const { applyPerEpisodePricing } = require('./_lib/series');
 
 // Shown on /start so opening the app is a single tap instead of typing
 // anything. This is the bot's Mini App *direct link* from BotFather
@@ -406,6 +407,9 @@ exports.handler = async (event) => {
             ...(backupChat && { backup_file_id: channelAudio.file_id, backup_chat_id: backupChat }),
           }),
         });
+        // No-op unless this playlist has per-episode pricing on - keeps a
+        // newly-uploaded episode past the free preview priced like the rest.
+        await applyPerEpisodePricing(activeSession.playlistId);
 
         // Self-counted, like the Python auto-forward bot's queue: no upfront
         // total to type in, just a running count of what's actually been added.
@@ -634,6 +638,9 @@ exports.handler = async (event) => {
       ...(fromBackup && { backup_file_id: audio.file_id, backup_chat_id: String(post.chat.id) }),
     }),
   });
+  // No-op unless this playlist has per-episode pricing on - keeps a
+  // newly-uploaded episode past the free preview priced like the rest.
+  await applyPerEpisodePricing(playlistId);
 
   // Cloud upload is manual for now (admin uses the "Upload to Cloud" action
   // in the UI, which calls admin-b2-test.js) - not triggered automatically

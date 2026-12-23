@@ -1,6 +1,7 @@
 const Busboy = require('busboy');
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
+const { applyPerEpisodePricing } = require('./_lib/series');
 
 const VALID_STATUSES = ['running', 'completed'];
 
@@ -34,7 +35,7 @@ exports.handler = async (event) => {
   }
 
   const { fields, fileBuffer, mimeType } = await parseMultipart(event);
-  const { playlistId, title, status, genre, description, episodeCountMode, episodeCountOverride, active, isPaid, priceCoins } = fields;
+  const { playlistId, title, status, genre, description, episodeCountMode, episodeCountOverride, active, isPaid, priceCoins, perEpisodePricing } = fields;
   if (!playlistId) {
     return { statusCode: 400, body: JSON.stringify({ error: 'playlistId is required' }) };
   }
@@ -59,7 +60,12 @@ exports.handler = async (event) => {
   }
   if (active !== undefined) patch.active = active === 'true';
   if (isPaid !== undefined) patch.is_paid = isPaid === 'true';
-  if (priceCoins !== undefined) {
+  if (perEpisodePricing !== undefined) patch.per_episode_pricing = perEpisodePricing === 'true';
+  if (perEpisodePricing === 'true') {
+    // No whole-series price in this mode - every episode past the free
+    // preview is sold on its own instead (see applyPerEpisodePricing below).
+    patch.price_coins = null;
+  } else if (priceCoins !== undefined) {
     const price = Number(priceCoins);
     if (!Number.isInteger(price) || price < 1) {
       return { statusCode: 400, body: JSON.stringify({ error: 'Price must be a whole number of coins, 1 or more' }) };
@@ -95,6 +101,7 @@ exports.handler = async (event) => {
       body: JSON.stringify(patch),
       prefer: 'return=minimal',
     });
+    if (patch.per_episode_pricing) await applyPerEpisodePricing(playlistId);
   } catch (err) {
     return { statusCode: 409, body: JSON.stringify({ error: err.message }) };
   }
