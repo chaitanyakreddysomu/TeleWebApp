@@ -287,7 +287,15 @@ async function playlistImageHandler(req, res) {
   res.setHeader('content-type', tgRes.headers.get('content-type') || 'image/jpeg');
   res.setHeader('cache-control', 'public, max-age=86400');
   if (tgRes.headers.get('content-length')) res.setHeader('content-length', tgRes.headers.get('content-length'));
-  Readable.fromWeb(tgRes.body).pipe(res);
+  // .pipe() alone leaves the source stream's 'error' event with no
+  // listener - a mid-transfer timeout/disconnect there crashed the whole
+  // Node process (taking down every other in-flight request, including
+  // unrelated purchases whose Supabase write had already gone through,
+  // which then looked like a failed purchase to that other user). pipeline()
+  // gives it a listener instead of letting it throw unhandled.
+  pipeline(Readable.fromWeb(tgRes.body), res, (err) => {
+    if (err && err.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('playlist-image stream failed', err.message);
+  });
 }
 
 module.exports = { streamHandler, playlistImageHandler };
