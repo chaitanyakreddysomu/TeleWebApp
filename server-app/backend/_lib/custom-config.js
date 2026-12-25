@@ -13,7 +13,12 @@ function defaultPlatformConfig() {
       title: '',
       message: '',
       buttonLabel: '',
+      // What tapping the popup (its button, or the image in image-only mode)
+      // does: 'none' just closes it, 'series' opens seriesId, 'link' opens
+      // link in a new tab/page.
+      action: 'none',
       seriesId: null,
+      link: '',
       milestoneIndex: null,
       imageOnly: false,
       imageUrl: '',

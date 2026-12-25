@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Plus, List, Coins, Gauge, Trash2, Image, Gift, Link2, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Plus, List, Coins, Gauge, Trash2, Image, Gift, Link2, ChevronRight, Download } from 'lucide-react';
 import { clearAudioCache, getAudioCacheSize } from '../audioCache.js';
 import { api } from '../api.js';
 import CoinHistory from './CoinHistory.jsx';
@@ -133,6 +133,17 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
           onClick={onOpenReferEarn}
         />
       )}
+
+      <a href="/api/download-apk" className="profile-menu-card">
+        <div className="profile-menu-icon"><Download size={22} /></div>
+        <div className="profile-menu-text">
+          <div className="profile-menu-title-row">
+            <span className="profile-menu-title">Download app</span>
+          </div>
+          <div className="profile-menu-desc">Get the latest Android app (.apk)</div>
+        </div>
+        <ChevronRight size={20} className="profile-menu-chevron" />
+      </a>
 
       {me?.canLinkAccounts && (
         <MenuCard

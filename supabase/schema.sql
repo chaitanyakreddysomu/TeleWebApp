@@ -228,6 +228,11 @@ create table if not exists popup_views (
   shown_on date not null,
   primary key (telegram_id, platform)
 );
+-- Which version of the popup (its content, as JSON) this user was shown -
+-- if the admin edits the popup again today, popup_version no longer matches
+-- the current config, so app-config.js shows it again even though shown_on
+-- is still today.
+alter table popup_views add column if not exists popup_version text;
 alter table popup_views enable row level security;
 
 -- Functions use the Supabase service role key and bypass RLS.

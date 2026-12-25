@@ -990,7 +990,7 @@ export default function App() {
   }
 
   return (
-    <div id="app" style={appConfig?.note?.enabled && appConfig.note.text ? { paddingTop: 34 } : undefined}>
+    <div id="app">
       <NoteBar note={appConfig?.note} />
       <TopPopup
         popup={appConfig?.popup}
@@ -999,7 +999,6 @@ export default function App() {
         dismissed={popupDismissed || appConfig?.popupSeenToday}
         onDismiss={() => setPopupDismissed(true)}
         onOpenSeries={openPlaylist}
-        noteBarActive={!!(appConfig?.note?.enabled && appConfig.note.text)}
       />
       {showHeader && (
         <header>

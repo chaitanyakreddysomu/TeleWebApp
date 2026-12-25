@@ -2877,7 +2877,10 @@ input.seek::-moz-range-thumb {
   background: #10131a;
   border-radius: 16px;
   min-height: 190px;
-  padding: 14px 10px;
+  padding: 24px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
 }
 .admin-dash-popup-preview-top {
@@ -2885,6 +2888,8 @@ input.seek::-moz-range-thumb {
   display: flex;
   gap: 10px;
   align-items: flex-start;
+  width: 100%;
+  max-width: 300px;
   background: var(--card);
   border-radius: 14px;
   padding: 12px;
@@ -2969,6 +2974,24 @@ input.seek::-moz-range-thumb {
 .admin-dash-check-row input {
   width: auto;
 }
+.admin-dash-popup-group {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  margin-top: 12px;
+}
+.admin-dash-popup-group:first-of-type {
+  border-top: none;
+  padding-top: 0;
+  margin-top: 0;
+}
+.admin-dash-popup-group-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  opacity: 0.55;
+  margin-bottom: 8px;
+}
 .admin-dash-save-btn {
   margin-top: 10px;
   background: var(--accent);
@@ -3032,11 +3055,6 @@ input.seek::-moz-range-thumb {
 
 /* ---------- Note bar (top banner, real app/web) ---------- */
 .note-bar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 100;
   background: var(--accent);
   color: #fff;
   overflow: hidden;
@@ -3066,20 +3084,28 @@ input.seek::-moz-range-thumb {
 }
 
 /* ---------- Top popup (real app/web) ---------- */
-.top-popup {
+.top-popup-overlay {
   position: fixed;
-  top: 10px;
-  left: 10px;
-  right: 10px;
+  inset: 0;
   z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.55);
+}
+.top-popup {
+  position: relative;
   display: flex;
   gap: 10px;
   align-items: flex-start;
+  width: 100%;
+  max-width: 360px;
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 14px;
-  padding: 12px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  padding: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 .top-popup-x {
   position: absolute;

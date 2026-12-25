@@ -31,9 +31,11 @@ exports.handler = async (event) => {
     const today = new Date().toISOString().slice(0, 10);
     try {
       const rows = await sbFetch(
-        `popup_views?select=shown_on&telegram_id=eq.${encodeURIComponent(telegramId)}&platform=eq.${platform}`
+        `popup_views?select=shown_on,popup_version&telegram_id=eq.${encodeURIComponent(telegramId)}&platform=eq.${platform}`
       );
-      popupSeenToday = rows[0]?.shown_on === today;
+      // Seen today AND it's the same popup the admin had saved back then -
+      // an edit since then (different popup_version) shows it again today.
+      popupSeenToday = rows[0]?.shown_on === today && rows[0]?.popup_version === JSON.stringify(config.popup);
     } catch {
       popupSeenToday = false; // table not migrated yet, or a transient error - just show the popup
     }

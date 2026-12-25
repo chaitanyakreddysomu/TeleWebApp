@@ -525,76 +525,102 @@ function HeroSection({ heroIds, heroSeries, toggleHero, playlists, openEdit }) {
 
 function PopupSection({ state, setPopup, savePopup, playlists, popupSeries, milestones }) {
   const milestone = state.popup.milestoneIndex !== '' && state.popup.milestoneIndex != null ? milestones[state.popup.milestoneIndex] : null;
+  const action = state.popup.action || (state.popup.seriesId ? 'series' : 'none');
+  const disabled = !state.popup.enabled;
+  const buttonText = state.popup.buttonLabel || (action === 'series' && popupSeries ? `Open ${popupSeries.title}` : action === 'none' ? 'OK' : 'Open');
+
   return (
     <section className="admin-dash-card">
       <div className="admin-dash-card-head">
-        <h3>Popup (floats at the top, with a close ✕)</h3>
+        <h3>Popup</h3>
         <Toggle on={state.popup.enabled} onToggle={() => setPopup({ enabled: !state.popup.enabled })} />
       </div>
+      <div className="admin-dash-empty" style={{ marginTop: -4, marginBottom: 14 }}>
+        Shows once a day per user, centered over a dim backdrop, with a close ✕.
+      </div>
 
-      <label className="admin-dash-check-row">
-        <input type="checkbox" checked={state.popup.imageOnly} onChange={(e) => setPopup({ imageOnly: e.target.checked })} disabled={!state.popup.enabled} />
-        <ImageIcon size={14} /> Image only (no title/message text - e.g. a "Happy New Year" banner)
-      </label>
+      <div className="admin-dash-popup-group">
+        <label className="admin-dash-check-row">
+          <input type="checkbox" checked={state.popup.imageOnly} onChange={(e) => setPopup({ imageOnly: e.target.checked })} disabled={disabled} />
+          <ImageIcon size={14} /> Image only (no title/message - e.g. a "Happy New Year" banner)
+        </label>
 
-      {state.popup.imageOnly ? (
-        <input
-          placeholder="Image URL"
-          disabled={!state.popup.enabled}
-          value={state.popup.imageUrl}
-          onChange={(e) => setPopup({ imageUrl: e.target.value })}
-        />
-      ) : (
-        <>
+        {state.popup.imageOnly ? (
           <input
-            placeholder="Popup title"
-            disabled={!state.popup.enabled}
-            value={state.popup.title}
-            onChange={(e) => setPopup({ title: e.target.value })}
+            placeholder="Image URL"
+            disabled={disabled}
+            value={state.popup.imageUrl}
+            onChange={(e) => setPopup({ imageUrl: e.target.value })}
           />
-          <textarea
-            rows={2}
-            disabled={!state.popup.enabled}
-            placeholder="Popup message"
-            value={state.popup.message}
-            onChange={(e) => setPopup({ message: e.target.value })}
-          />
-        </>
-      )}
+        ) : (
+          <>
+            <input
+              placeholder="Title"
+              disabled={disabled}
+              value={state.popup.title}
+              onChange={(e) => setPopup({ title: e.target.value })}
+            />
+            <textarea
+              rows={2}
+              disabled={disabled}
+              placeholder="Description"
+              value={state.popup.message}
+              onChange={(e) => setPopup({ message: e.target.value })}
+            />
+          </>
+        )}
+      </div>
 
-      <div className="admin-dash-row-2">
-        <input
-          placeholder="Button label (e.g. Open)"
-          disabled={!state.popup.enabled}
-          value={state.popup.buttonLabel}
-          onChange={(e) => setPopup({ buttonLabel: e.target.value })}
-        />
+      <div className="admin-dash-popup-group">
+        <div className="admin-dash-popup-group-label">On tap</div>
+        <select disabled={disabled} value={action} onChange={(e) => setPopup({ action: e.target.value })}>
+          <option value="none">Just close it</option>
+          <option value="series">Open a story</option>
+          <option value="link">Open a link</option>
+        </select>
+        {action === 'series' && (
+          <select disabled={disabled} value={state.popup.seriesId ?? ''} onChange={(e) => setPopup({ seriesId: e.target.value })}>
+            <option value="">Pick a story…</option>
+            {playlists.map((p) => (
+              <option key={p.id} value={p.id}>{p.title}</option>
+            ))}
+          </select>
+        )}
+        {action === 'link' && (
+          <input
+            placeholder="https://..."
+            disabled={disabled}
+            value={state.popup.link}
+            onChange={(e) => setPopup({ link: e.target.value })}
+          />
+        )}
+        {action !== 'none' && (
+          <input
+            placeholder={`Button label (default: "${buttonText}")`}
+            disabled={disabled}
+            value={state.popup.buttonLabel}
+            onChange={(e) => setPopup({ buttonLabel: e.target.value })}
+          />
+        )}
+      </div>
+
+      <div className="admin-dash-popup-group">
+        <div className="admin-dash-popup-group-label">Referral milestone (optional)</div>
         <select
-          disabled={!state.popup.enabled}
-          value={state.popup.seriesId ?? ''}
-          onChange={(e) => setPopup({ seriesId: e.target.value })}
+          disabled={disabled}
+          value={state.popup.milestoneIndex ?? ''}
+          onChange={(e) => setPopup({ milestoneIndex: e.target.value })}
         >
-          <option value="">Opens no story (just closes)</option>
-          {playlists.map((p) => (
-            <option key={p.id} value={p.id}>{p.title}</option>
+          <option value="">None</option>
+          {milestones.map((m, i) => (
+            <option key={m.id} value={i}>Refer {m.referrals}, earn {m.bonusCoins} bonus coins</option>
           ))}
         </select>
       </div>
 
-      <select
-        disabled={!state.popup.enabled}
-        value={state.popup.milestoneIndex ?? ''}
-        onChange={(e) => setPopup({ milestoneIndex: e.target.value })}
-      >
-        <option value="">No referral milestone attached</option>
-        {milestones.map((m, i) => (
-          <option key={m.id} value={i}>Refer {m.referrals}, earn {m.bonusCoins} bonus coins</option>
-        ))}
-      </select>
-
       {state.popup.enabled && (
         <>
-          <div className="admin-dash-popup-preview-label">Preview - floats at the top of the screen</div>
+          <div className="admin-dash-popup-preview-label">Preview - centered over a dim backdrop</div>
           <div className="admin-dash-popup-preview-screen">
             <div className="admin-dash-popup-preview-top">
               <button type="button" className="admin-dash-popup-preview-x"><X size={13} /></button>
@@ -606,14 +632,14 @@ function PopupSection({ state, setPopup, savePopup, playlists, popupSeries, mile
                 )
               ) : (
                 <>
-                  {popupSeries?.imageUrl && (
+                  {action === 'series' && popupSeries?.imageUrl && (
                     <div className="admin-dash-popup-preview-cover" style={{ backgroundImage: `url(${popupSeries.imageUrl})` }} />
                   )}
                   <div className="admin-dash-popup-preview-body">
                     <div className="admin-dash-popup-preview-title">{state.popup.title || 'Popup title'}</div>
                     <div className="admin-dash-popup-preview-msg">{state.popup.message || 'Popup message'}</div>
                     {milestone && <div className="admin-dash-popup-preview-milestone">🎁 Refer {milestone.referrals}, earn {milestone.bonusCoins} bonus coins</div>}
-                    <div className="admin-dash-popup-preview-btn">{state.popup.buttonLabel || (popupSeries ? `Open ${popupSeries.title}` : 'OK')}</div>
+                    <div className="admin-dash-popup-preview-btn">{buttonText}</div>
                   </div>
                 </>
               )}
