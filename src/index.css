@@ -2454,11 +2454,67 @@ input.seek::-moz-range-thumb {
 }
 
 /* ---------- Admin dashboard (/admin) ---------- */
-.admin-dash {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 20px 20px 60px;
+.admin-dash-shell {
+  display: flex;
+  align-items: flex-start;
+  min-height: 100vh;
+  background: var(--bg);
+}
+.admin-dash-sidebar {
+  position: sticky;
+  top: 0;
+  width: 220px;
+  flex-shrink: 0;
+  height: 100vh;
+  overflow-y: auto;
+  background: var(--card);
+  border-right: 1px solid var(--border);
+  padding: 18px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.admin-dash-sidebar-title {
+  font-size: 18px;
+  font-weight: 700;
+  padding: 6px 10px 16px;
   color: var(--text);
+}
+.admin-dash-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  color: var(--text);
+  opacity: 0.68;
+  border: none;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 14.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.admin-dash-nav-item.active {
+  background: var(--accent);
+  color: #fff;
+  opacity: 1;
+}
+.admin-dash-main {
+  flex: 1;
+  min-width: 0;
+  max-width: 1180px;
+  padding: 20px 24px 60px;
+  color: var(--text);
+}
+.admin-dash-banner-preview {
+  margin-top: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
 }
 .admin-dash-status {
   display: flex;
@@ -2479,6 +2535,19 @@ input.seek::-moz-range-thumb {
 .admin-dash-title {
   font-size: 22px;
   font-weight: 700;
+}
+.admin-dash-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  color: var(--accent);
+  border: none;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 14px;
+  cursor: pointer;
 }
 .admin-dash-tabs {
   display: flex;
@@ -2820,6 +2889,21 @@ input.seek::-moz-range-thumb {
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
+}
+.admin-dash-milestone-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+}
+.admin-dash-milestone-row input {
+  width: 64px;
+  margin-bottom: 0;
+  text-align: center;
+}
+.admin-dash-milestone-row .admin-dash-icon-btn {
+  margin-left: auto;
 }
 .admin-dash-footnote {
   text-align: center;
