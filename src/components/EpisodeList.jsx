@@ -312,7 +312,9 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
     return `${start + 1}-${end + 1} · ${dateLabel}`;
   };
   const visibleEpisodes = isMembership
-    ? Array.isArray(range)
+    ? onlyAdvanced
+      ? episodes.filter((ep) => ep.is_paid)
+      : Array.isArray(range)
       ? episodes.slice(range[0], range[1] + 1)
       : episodes
     : onlyAdvanced
@@ -921,19 +923,21 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
             Advanced episodes
           </label>
         )}
-        {(isMembership ? membershipRanges.length > 1 : !seriesLocked && (ranges.length > 1 || advancedCount > 0)) && (
+        {(isMembership ? membershipRanges.length > 1 || advancedCount > 0 : !seriesLocked && (ranges.length > 1 || advancedCount > 0)) && (
           <div className="range-dropdown-wrap">
             <button type="button" className="range-dropdown-btn" onClick={() => setShowRangeMenu((v) => !v)}>
-              {isMembership
+              {onlyAdvanced
+                ? 'Advanced episodes'
+                : isMembership
                 ? Array.isArray(range) ? membershipRangeLabel(range) : 'All episodes'
-                : onlyAdvanced ? 'Advanced episodes' : Array.isArray(range) ? `Episodes ${range[0]}-${range[1]}` : 'All episodes'}
+                : Array.isArray(range) ? `Episodes ${range[0]}-${range[1]}` : 'All episodes'}
               <ChevronDown size={16} />
             </button>
             {showRangeMenu && (
               <>
                 <div className="dropdown-backdrop" onClick={() => setShowRangeMenu(false)} />
                 <div className="dropdown-menu range-dropdown-menu">
-                  {!isMembership && advancedCount > 0 && (
+                  {advancedCount > 0 && (
                     <button
                       type="button"
                       className={`dropdown-item${onlyAdvanced ? ' active' : ''}`}
