@@ -114,7 +114,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
   // Default to the first 100 instead of rendering every episode at once -
   // large playlists (100s of episodes) were slow to mount otherwise. null means
   // "All", which the user can still pick via the range pills.
-  const [range, setRange] = useState([1, RANGE_SIZE]);
+  const [range, setRange] = useState(() => (playlist.kind === 'membership' ? [0, RANGE_SIZE - 1] : [1, RANGE_SIZE]));
   const [showMenu, setShowMenu] = useState(false);
   const [showMissing, setShowMissing] = useState(false);
   const [showDuplicates, setShowDuplicates] = useState(false);
@@ -293,8 +293,24 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
   // before it has any advanced episode.
   const onlyAdvanced = range === 'advanced' && (seriesLocked || advancedCount > 0);
   const isMembership = playlist.kind === 'membership';
+  // No episode numbering for a membership (it mixes several series) - chunked
+  // by position instead, labelled with the upload date range each chunk covers.
+  const membershipRanges = [];
+  for (let start = 0; start < episodes.length; start += RANGE_SIZE) {
+    membershipRanges.push([start, Math.min(start + RANGE_SIZE - 1, episodes.length - 1)]);
+  }
+  const membershipRangeLabel = ([start, end]) => {
+    const first = episodes[start];
+    const last = episodes[Math.min(end, episodes.length - 1)];
+    if (!first) return '';
+    const a = fmtEpisodeDate(first.created_at);
+    const b = fmtEpisodeDate(last.created_at);
+    return a === b ? a : `${a} - ${b}`;
+  };
   const visibleEpisodes = isMembership
-    ? episodes // no numbering/range chunking - a membership mixes several series, shown newest-first in full
+    ? Array.isArray(range)
+      ? episodes.slice(range[0], range[1] + 1)
+      : episodes
     : onlyAdvanced
     ? episodes.filter((ep) => ep.is_paid)
     : seriesLocked
@@ -901,17 +917,19 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
             Advanced episodes
           </label>
         )}
-        {!isMembership && !seriesLocked && (ranges.length > 1 || advancedCount > 0) && (
+        {(isMembership ? membershipRanges.length > 1 : !seriesLocked && (ranges.length > 1 || advancedCount > 0)) && (
           <div className="range-dropdown-wrap">
             <button type="button" className="range-dropdown-btn" onClick={() => setShowRangeMenu((v) => !v)}>
-              {onlyAdvanced ? 'Advanced episodes' : Array.isArray(range) ? `Episodes ${range[0]}-${range[1]}` : 'All episodes'}
+              {isMembership
+                ? Array.isArray(range) ? membershipRangeLabel(range) : 'All episodes'
+                : onlyAdvanced ? 'Advanced episodes' : Array.isArray(range) ? `Episodes ${range[0]}-${range[1]}` : 'All episodes'}
               <ChevronDown size={16} />
             </button>
             {showRangeMenu && (
               <>
                 <div className="dropdown-backdrop" onClick={() => setShowRangeMenu(false)} />
                 <div className="dropdown-menu range-dropdown-menu">
-                  {advancedCount > 0 && (
+                  {!isMembership && advancedCount > 0 && (
                     <button
                       type="button"
                       className={`dropdown-item${onlyAdvanced ? ' active' : ''}`}
@@ -927,14 +945,14 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                   >
                     All episodes
                   </button>
-                  {ranges.map(([start, end]) => (
+                  {(isMembership ? membershipRanges : ranges).map(([start, end]) => (
                     <button
                       type="button"
                       key={start}
                       className={`dropdown-item${range?.[0] === start ? ' active' : ''}`}
                       onClick={() => { setRange([start, end]); setShowRangeMenu(false); }}
                     >
-                      Episodes {start}-{end}
+                      {isMembership ? membershipRangeLabel([start, end]) : `Episodes ${start}-${end}`}
                     </button>
                   ))}
                 </div>
@@ -1079,7 +1097,9 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                     </div>
                   ) : ep.advanced ? (
                     <div className="pill-meta-row">
-                      <span className="pill-advanced-label">Advanced Episode</span>
+                      <span className="pill-advanced-label">
+                        {isMembership ? ep.seriesTitle || 'Unknown series' : 'Advanced Episode'}
+                      </span>
                       <span className="pill-meta-dot">●</span>
                       <span className="pill-meta-item"><Clock size={12} /> {fmtDuration(ep.duration_seconds) || '—'}</span>
                       <span className="pill-meta-dot">●</span>
