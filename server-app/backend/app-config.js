@@ -45,7 +45,10 @@ exports.handler = async (event) => {
     statusCode: 200,
     body: JSON.stringify({
       heroIds: platform === 'app' ? config.heroIds : [],
-      note: config.note,
+      // The app's note banner was pulled - it was causing serious lag there.
+      // Forced off here (rather than deleted) so old saved app note config
+      // can't leak back out if this ever changes.
+      note: platform === 'app' ? { enabled: false, text: '' } : config.note,
       popup: config.popup,
       popupSeenToday,
       milestone: config.popup?.milestoneIndex != null ? referral.milestones[config.popup.milestoneIndex] || null : null,

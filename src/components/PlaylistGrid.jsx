@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search, CheckCircle2, Plus, Settings, Ban, Crown, Coins, Eye } from 'lucide-react';
+import { Search, CheckCircle2, Plus, Settings, Ban, Crown, Coins, Eye, Sparkles, ChevronRight } from 'lucide-react';
 
 // A playlist counts as "updating" while a new episode is still landing live
 // from a channel post - treated as recent for a couple minutes after it shows up.
@@ -12,6 +12,23 @@ const NO_GENRE = '__no_genre__';
 function isUpdating(playlist) {
   if (!playlist.latestEpisodeAt) return false;
   return Date.now() - new Date(playlist.latestEpisodeAt).getTime() < UPDATING_WINDOW_MS;
+}
+
+// Mirrors isMembershipVisible in server-app/backend/_lib/membership.js - a
+// membership shows from the 24th of the month before its own through the end
+// of its own month. The backend already hides invisible ones from a regular
+// user's playlists response, but the admin's own home screen gets every
+// membership (same as inactive series), so this keeps the home-row itself
+// in sync with what a regular user would actually see, for everyone.
+function isMembershipVisible(p) {
+  if (!p.monthStart) return false;
+  const start = new Date(`${p.monthStart}T00:00:00Z`);
+  const visibleFrom = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() - 1, 24));
+  const end = p.monthEnd
+    ? new Date(`${p.monthEnd}T00:00:00Z`)
+    : new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1));
+  const now = new Date();
+  return now >= visibleFrom && now < end;
 }
 
 export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices, onCreatePlaylist, onOpenSettings }) {
@@ -37,10 +54,19 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
     return Array.from(set);
   }, [playlists]);
 
+  // Shown above the series grid, capped to the 2 currently relevant months
+  // (this month's, plus next month's once it opens for preview on the 24th) -
+  // not mixed into the grid itself below.
+  const memberships = useMemo(
+    () => playlists.filter((p) => p.kind === 'membership' && p.active !== false && isMembershipVisible(p)).slice(0, 2),
+    [playlists]
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return playlists
       .filter((p) => {
+        if (p.kind === 'membership') return false;
         if (selectedGenre === NO_GENRE) {
           if (p.genre) return false;
         } else if (selectedGenre && p.genre !== selectedGenre) {
@@ -174,6 +200,33 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
           </div>
         )}
       </div>
+
+      {memberships.length > 0 && (
+        <div className="membership-row">
+          {memberships.map((p) => (
+            <div
+              key={p.id}
+              className="profile-menu-card"
+              role="button"
+              tabIndex={0}
+              onClick={() => onSelect(p)}
+              onKeyDown={(e) => e.key === 'Enter' && onSelect(p)}
+            >
+              <div className="profile-menu-icon"><Sparkles size={22} /></div>
+              <div className="profile-menu-text">
+                <div className="profile-menu-title-row">
+                  <span className="profile-menu-title">{p.title}</span>
+                </div>
+                <div className="profile-menu-desc">
+                  {p.episodeCount} episode{p.episodeCount === 1 ? '' : 's'} this month
+                  {p.isPaid ? ` · ${p.priceCoins} coins` : ''}
+                </div>
+              </div>
+              <ChevronRight size={20} className="profile-menu-chevron" />
+            </div>
+          ))}
+        </div>
+      )}
 
       {filtered.length === 0 && <p className="empty">No series found.</p>}
       <div className="grid">

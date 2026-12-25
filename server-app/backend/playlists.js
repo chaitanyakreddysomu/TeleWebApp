@@ -3,6 +3,7 @@ const { sbFetch, sbFetchAll } = require('./_lib/supabase');
 const { DEFAULT_PRICE } = require('./_lib/series');
 const { getPlatformConfig } = require('./_lib/custom-config');
 const { isGatedUser } = require('./_lib/paid-mode');
+const { getMembershipEpisodeCount, getMembershipSources, isMembershipVisible } = require('./_lib/membership');
 
 // Same leading-number/range extraction EpisodeList.jsx uses on the client -
 // duplicated here since this runs server-side with no shared module between
@@ -85,7 +86,12 @@ exports.handler = async (event) => {
   // needs to see either; regular users get neither in their home grid.
   const visiblePlaylists = isAdmin
     ? playlists
-    : playlists.filter((p) => p.title !== 'Uncategorized' && p.active !== false);
+    : playlists.filter(
+        (p) =>
+          p.title !== 'Uncategorized' &&
+          p.active !== false &&
+          (p.kind !== 'membership' || isMembershipVisible(p))
+      );
 
   const lastCounts = await lastEpisodeNumbers(
     visiblePlaylists.filter((p) => p.episode_count_use_last).map((p) => p.id)
@@ -98,6 +104,19 @@ exports.handler = async (event) => {
   const notesUnlocked = isAdmin || (await isGatedUser(String(user.id)));
   const { seriesNotes } = notesUnlocked ? await getPlatformConfig('app') : { seriesNotes: {} };
 
+  // A membership playlist has no episodes of its own - episodes(count) via
+  // playlist_stats is always 0 for it, so its real count (what its source
+  // series uploaded in its month window) is computed separately here.
+  const membershipPlaylists = visiblePlaylists.filter((p) => p.kind === 'membership');
+  const membershipCounts = {};
+  const membershipSourceIds = {};
+  for (const p of membershipPlaylists) {
+    membershipCounts[p.id] = await getMembershipEpisodeCount(p);
+    // Only the admin needs to see/edit which series feed a membership
+    // playlist - skip the extra query for everyone else.
+    if (isAdmin) membershipSourceIds[p.id] = await getMembershipSources(p.id);
+  }
+
   const items = visiblePlaylists.map((p) => ({
     id: p.id,
     title: p.title,
@@ -108,13 +127,19 @@ exports.handler = async (event) => {
     status: p.status || 'running',
     genre: p.genre || null,
     active: p.active !== false,
+    kind: p.kind || 'normal',
+    monthStart: p.month_start || null,
+    monthEnd: p.month_end || null,
+    sourceSeriesIds: isAdmin && p.kind === 'membership' ? (membershipSourceIds[p.id] || []) : undefined,
     isPaid: p.is_paid === true,
     isPurchased: purchasedIds.has(p.id),
     perEpisodePricing: p.per_episode_pricing === true,
     // Per-episode pricing has no whole-series price at all (null, not the
     // default) - every episode past the free preview is sold on its own.
     priceCoins: p.per_episode_pricing ? null : (p.price_coins ?? DEFAULT_PRICE),
-    episodeCount: p.episode_count_use_last
+    episodeCount: p.kind === 'membership'
+      ? (membershipCounts[p.id] ?? 0)
+      : p.episode_count_use_last
       ? (lastCounts[p.id] ?? (p.episodes?.[0]?.count ?? 0))
       : (p.episode_count_override ?? (p.episodes?.[0]?.count ?? 0)),
     episodeCountOverride: p.episode_count_override,

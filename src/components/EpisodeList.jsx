@@ -71,6 +71,14 @@ function stripExtension(name) {
   return name.replace(/\.[^./\\]+$/, '');
 }
 
+// Membership episodes mix several series together, numbered independently of
+// each other - a cross-series episode number means nothing, so they're shown
+// newest-first with the actual upload date instead of a number/range.
+function fmtEpisodeDate(iso) {
+  if (!iso) return '';
+  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
 function fmtRelativeDate(iso) {
   if (!iso) return '';
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -284,7 +292,10 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
   // A locked series always offers the advanced view (as a checkbox), even
   // before it has any advanced episode.
   const onlyAdvanced = range === 'advanced' && (seriesLocked || advancedCount > 0);
-  const visibleEpisodes = onlyAdvanced
+  const isMembership = playlist.kind === 'membership';
+  const visibleEpisodes = isMembership
+    ? episodes // no numbering/range chunking - a membership mixes several series, shown newest-first in full
+    : onlyAdvanced
     ? episodes.filter((ep) => ep.is_paid)
     : seriesLocked
     ? episodes.filter((ep) => !ep.beyondPreview)
@@ -890,7 +901,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
             Advanced episodes
           </label>
         )}
-        {!seriesLocked && (ranges.length > 1 || advancedCount > 0) && (
+        {!isMembership && !seriesLocked && (ranges.length > 1 || advancedCount > 0) && (
           <div className="range-dropdown-wrap">
             <button type="button" className="range-dropdown-btn" onClick={() => setShowRangeMenu((v) => !v)}>
               {onlyAdvanced ? 'Advanced episodes' : Array.isArray(range) ? `Episodes ${range[0]}-${range[1]}` : 'All episodes'}
@@ -1079,7 +1090,17 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                       <div className="pill-performer">Locked</div>
                     ) : (
                       <div className="pill-meta-row">
-                        <span className="pill-meta-item"><Clock size={12} /> {fmtDuration(ep.duration_seconds) || '—'}</span>
+                        {ep.seriesTitle && (
+                          <>
+                            <span className="pill-meta-item">{ep.seriesTitle}</span>
+                            <span className="pill-meta-dot">●</span>
+                          </>
+                        )}
+                        {isMembership ? (
+                          <span className="pill-meta-item">{fmtEpisodeDate(ep.created_at)}</span>
+                        ) : (
+                          <span className="pill-meta-item"><Clock size={12} /> {fmtDuration(ep.duration_seconds) || '—'}</span>
+                        )}
                         {displaySize && (
                           <>
                             <span className="pill-meta-dot">●</span>
@@ -1093,8 +1114,16 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                     )
                   ) : (
                     <div className="pill-performer">
-                      {ep.locked ? 'Locked' : (ep.performer || playlist.title || 'Unknown Artist')}
-                      {!ep.locked && <span className="pill-performer-meta"> • {fmtDuration(ep.duration_seconds)}</span>}
+                      {/* A membership mixes several series together - show which one this
+                          episode is actually from, and its date instead of a meaningless
+                          cross-series episode number/duration. */}
+                      {ep.locked ? 'Locked' : isMembership ? (ep.seriesTitle || 'Unknown series') : (ep.performer || 'Unknown Artist')}
+                      {!ep.locked && (
+                        <span className="pill-performer-meta">
+                          {' • '}
+                          {isMembership ? fmtEpisodeDate(ep.created_at) : fmtDuration(ep.duration_seconds)}
+                        </span>
+                      )}
                     </div>
                   )}
                   {isAdmin && (ep.b2_status === 'uploading' || ep.r2_status === 'uploading') && (

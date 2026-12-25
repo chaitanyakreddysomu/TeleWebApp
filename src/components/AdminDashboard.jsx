@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Smartphone, Globe, Star, StickyNote, BellRing, Tag, Search, Plus, Trash2, X, ArrowLeft,
-  LayoutDashboard, ListMusic, Users as UsersIcon, MessageSquare, Bell, Gift, Coins, Check, ImageIcon,
+  LayoutDashboard, ListMusic, Users as UsersIcon, MessageSquare, Bell, Gift, Coins, Check, ImageIcon, CalendarDays,
 } from 'lucide-react';
 import { api } from '../api.js';
 import TelegramLogin from './TelegramLogin.jsx';
@@ -11,9 +11,10 @@ import AdminAllUsers from './AdminAllUsers.jsx';
 const SECTIONS = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'series', label: 'Series List', icon: ListMusic },
+  { key: 'memberships', label: 'Month Memberships', icon: CalendarDays },
   { key: 'users', label: 'Users', icon: UsersIcon },
   { key: 'hero', label: 'Hero Banner (App)', icon: Star },
-  { key: 'note', label: 'App Note', icon: BellRing },
+  { key: 'note', label: 'Note (Web)', icon: BellRing },
   { key: 'popup', label: 'Popup', icon: MessageSquare },
   { key: 'offers', label: 'Offers', icon: Tag },
   { key: 'referrals', label: 'Referrals', icon: Gift },
@@ -25,7 +26,10 @@ const SECTIONS = [
 // here any more - it's app-only now, the website doesn't have one. Referrals
 // isn't here either - coin rewards come from the same shared backend
 // regardless of which client the person used.
-const PER_PLATFORM_SECTIONS = new Set(['note', 'popup', 'offers', 'notifications']);
+// The app's note banner was pulled (it was causing serious lag in the app -
+// see persistPlatform/'note' below) - the note feature now only exists for
+// the website, so it no longer needs an App/Web switch of its own.
+const PER_PLATFORM_SECTIONS = new Set(['popup', 'offers', 'notifications']);
 
 const PLATFORMS = [
   { key: 'app', label: 'App', icon: Smartphone },
@@ -153,8 +157,9 @@ export default function AdminDashboard() {
     setSeriesNotes(next);
   };
   const saveSeriesNote = () => persistShared({ seriesNotes });
-  const setBanner = (patch) => setCustom((c) => ({ ...c, [platform]: { ...c[platform], note: { ...c[platform].note, ...patch } } }));
-  const saveBanner = () => persistPlatform(platform, { note: state.note });
+  // Web-only now - the app's note banner was pulled for causing serious lag there.
+  const setBanner = (patch) => setCustom((c) => ({ ...c, web: { ...c.web, note: { ...c.web.note, ...patch } } }));
+  const saveBanner = () => persistPlatform('web', { note: custom.web.note });
   const setPopup = (patch) => setCustom((c) => ({ ...c, [platform]: { ...c[platform], popup: { ...c[platform].popup, ...patch } } }));
   const savePopup = () => persistPlatform(platform, { popup: state.popup });
   const addOffer = () => setCustom((c) => ({ ...c, [platform]: { ...c[platform], offers: [...c[platform].offers, { id: Date.now(), title: '', detail: '', active: true, expiresAt: '' }] } }));
@@ -169,6 +174,22 @@ export default function AdminDashboard() {
   const updateMilestone = (id, patch) => setReferral((s) => ({ ...s, milestones: s.milestones.map((m) => (m.id === id ? { ...m, ...patch } : m)) }));
   const saveMilestones = () => persistReferral({ milestones: referral.milestones });
   const removeMilestone = (id) => persistReferral({ milestones: referral.milestones.filter((m) => m.id !== id) });
+
+  async function createMembership() {
+    const title = window.prompt('Membership name (e.g. "January Membership")');
+    if (!title || !title.trim()) return;
+    try {
+      const { playlist } = await api('/api/admin-create-playlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: title.trim(), kind: 'membership' }),
+      });
+      const items = await refreshPlaylists();
+      openEdit(items.find((p) => p.id === playlist.id) || playlist);
+    } catch (err) {
+      window.alert(`Could not create: ${err.message}`);
+    }
+  }
 
   async function openEdit(playlist) {
     setEditingPlaylist(playlist);
@@ -232,6 +253,7 @@ export default function AdminDashboard() {
             <PlaylistEdit
               playlist={editingPlaylist}
               episodes={editEpisodes}
+              allPlaylists={playlists}
               onSaved={async () => {
                 const items = await refreshPlaylists();
                 setEditingPlaylist(items.find((p) => p.id === editingPlaylist.id) || null);
@@ -292,6 +314,10 @@ export default function AdminDashboard() {
           />
         )}
 
+        {section === 'memberships' && (
+          <MembershipsSection playlists={playlists} openEdit={openEdit} onCreate={createMembership} />
+        )}
+
         {section === 'users' && (
           <AdminAllUsers onBack={() => setSection('dashboard')} onOpenSeries={() => setSection('series')} />
         )}
@@ -303,18 +329,21 @@ export default function AdminDashboard() {
         {section === 'note' && (
           <section className="admin-dash-card">
             <div className="admin-dash-card-head">
-              <h3><BellRing size={15} /> {platform === 'app' ? 'App' : 'Web'} note banner</h3>
-              <Toggle on={state.note.enabled} onToggle={() => setBanner({ enabled: !state.note.enabled })} />
+              <h3><BellRing size={15} /> Website note banner</h3>
+              <Toggle on={custom.web.note.enabled} onToggle={() => setBanner({ enabled: !custom.web.note.enabled })} />
+            </div>
+            <div className="admin-dash-empty" style={{ marginTop: -4, marginBottom: 14 }}>
+              Web-only for now - the app's note banner was pulled, it was causing serious lag there.
             </div>
             <textarea
               rows={2}
-              disabled={!state.note.enabled}
+              disabled={!custom.web.note.enabled}
               placeholder="One line shown at the top, centered - long text scrolls like a marquee, e.g. 'Maintenance tonight 1-2 AM'"
-              value={state.note.text}
+              value={custom.web.note.text}
               onChange={(e) => setBanner({ text: e.target.value })}
             />
-            {state.note.enabled && state.note.text && (
-              <div className="admin-dash-banner-preview">{state.note.text}</div>
+            {custom.web.note.enabled && custom.web.note.text && (
+              <div className="admin-dash-banner-preview">{custom.web.note.text}</div>
             )}
             <button type="button" className="admin-dash-save-btn" onClick={saveBanner}>Save changes</button>
           </section>
@@ -460,6 +489,55 @@ function SeriesSection({ playlists, search, setSearch, heroIds, seriesNotes, tog
             </div>
           );
         })}
+      </div>
+    </section>
+  );
+}
+
+function monthLabel(monthStart) {
+  if (!monthStart) return 'No month set';
+  return new Date(`${monthStart}T00:00:00Z`).toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
+function MembershipsSection({ playlists, openEdit, onCreate }) {
+  const memberships = playlists
+    .filter((p) => p.kind === 'membership')
+    .sort((a, b) => (a.monthStart || '').localeCompare(b.monthStart || ''));
+  return (
+    <section className="admin-dash-card admin-dash-stories">
+      <div className="admin-dash-card-head">
+        <h3><CalendarDays size={15} /> Month memberships</h3>
+        <button type="button" className="admin-dash-icon-btn" onClick={onCreate} title="New membership">
+          <Plus size={15} />
+        </button>
+      </div>
+      <div className="admin-dash-empty" style={{ marginTop: -4, marginBottom: 14 }}>
+        Each one pulls in whatever a picked set of series uploads during its month - nothing is moved, it's
+        computed live. A new one is auto-created on the 21st for the month after, shown to users from the 24th;
+        tap one to pick its series (only active series can be picked) and price.
+      </div>
+      <div className="admin-dash-story-list">
+        {memberships.length === 0 && <div className="admin-dash-empty">None yet - add one with the + above.</div>}
+        {memberships.map((p) => (
+          <div
+            key={p.id}
+            className="admin-dash-story-row"
+            role="button"
+            tabIndex={0}
+            onClick={() => openEdit(p)}
+            onKeyDown={(e) => e.key === 'Enter' && openEdit(p)}
+          >
+            <div className="admin-dash-story-cover" style={p.imageUrl ? { backgroundImage: `url(${p.imageUrl})` } : undefined} />
+            <div className="admin-dash-story-info">
+              <div className="admin-dash-story-title">{p.title}</div>
+              <div className="admin-dash-story-meta">
+                {monthLabel(p.monthStart)} · {p.episodeCount} episodes · {p.priceCoins ?? 50} coins ·{' '}
+                {(p.sourceSeriesIds || []).length} source {(p.sourceSeriesIds || []).length === 1 ? 'series' : 'series'}
+                {p.active === false && <span className="admin-dash-badge-muted">Inactive</span>}
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
     </section>
   );

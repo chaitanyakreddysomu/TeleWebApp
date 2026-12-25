@@ -1,10 +1,11 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch, sbFetchAll } = require('./_lib/supabase');
 const { getCoins } = require('./_lib/access');
-const { FREE_PREVIEW, sortEpisodes, getSeriesGate } = require('./_lib/series');
+const { sortEpisodes, getSeriesGate, freePreviewCount } = require('./_lib/series');
 const { lockAdvanced } = require('./_lib/episode-unlocks');
 const { isGatedUser } = require('./_lib/paid-mode');
 const { getPendingViewCounts } = require('./_lib/redis');
+const { getMembershipEpisodes } = require('./_lib/membership');
 
 // A series' episode rows are the same for every user, so they're kept for a
 // minute and shared. Only the rows: purchases, coins, the series' paid setting
@@ -33,12 +34,11 @@ exports.handler = async (event) => {
   if (!playlistId) return { statusCode: 400, body: JSON.stringify({ error: 'playlistId is required' }) };
 
   const isAdmin = String(user.id) === String(process.env.ADMIN_TELEGRAM_ID);
-  if (!isAdmin) {
-    const [playlistRow] = await sbFetch(`playlists?select=active&id=eq.${encodeURIComponent(playlistId)}`);
-    if (playlistRow && playlistRow.active === false) {
-      return { statusCode: 404, body: JSON.stringify({ error: 'Not found' }) };
-    }
+  const [playlistRow] = await sbFetch(`playlists?select=*&id=eq.${encodeURIComponent(playlistId)}`);
+  if (!isAdmin && playlistRow && playlistRow.active === false) {
+    return { statusCode: 404, body: JSON.stringify({ error: 'Not found' }) };
   }
+  const isMembership = playlistRow?.kind === 'membership';
 
   // Non-admins get the compressed b2_file_size/r2_file_size too (just the
   // size, not the key/status fields, which drive admin-only UI and reveal
@@ -48,11 +48,27 @@ exports.handler = async (event) => {
   const selectFields = isAdmin
     ? '*' // the admin sees every column, including ones added later
     : 'id,title,performer,file_name,file_size,duration_seconds,created_at,r2_file_size,b2_file_size'
-      + ((await isGatedUser(String(user.id))) ? ',is_paid,price_coins' : '');
-  const episodes = await episodeRows(
-    `episodes?select=${selectFields}&playlist_id=eq.${encodeURIComponent(playlistId)}&order=created_at.asc`,
-    isAdmin
-  );
+      + ((await isGatedUser(String(user.id))) ? ',is_paid,price_coins' : '')
+      // Needed to look up which source series each episode actually belongs
+      // to below - a membership mixes several series together, so showing
+      // the membership's own title instead would be useless/misleading.
+      + (isMembership ? ',playlist_id' : '');
+  const episodes = isMembership
+    ? await getMembershipEpisodes(playlistRow, selectFields)
+    : await episodeRows(
+        `episodes?select=${selectFields}&playlist_id=eq.${encodeURIComponent(playlistId)}&order=created_at.asc`,
+        isAdmin
+      );
+
+  if (isMembership && episodes.length) {
+    const seriesIds = [...new Set(episodes.map((ep) => ep.playlist_id))];
+    const seriesRows = await sbFetch(`playlists?select=id,title&id=in.(${seriesIds.join(',')})`);
+    const titleById = new Map(seriesRows.map((s) => [s.id, s.title]));
+    for (const ep of episodes) {
+      ep.seriesTitle = titleById.get(ep.playlist_id) || null;
+      if (!isAdmin) delete ep.playlist_id; // matches the normal (non-membership) non-admin shape
+    }
+  }
 
   // The admin's view-count column reads straight from Supabase, which only
   // gets a batched update once a minute (see view-count-flush.js) - add
@@ -64,13 +80,21 @@ exports.handler = async (event) => {
     }
   }
 
-  const items = sortEpisodes(episodes);
+  // A membership mixes several series together, each numbered on its own -
+  // an episode number extracted from the file name means nothing across
+  // series, so these are shown newest-upload-first instead of sorted/grouped
+  // by that number (see EpisodeList.jsx for the matching display change).
+  const items = isMembership
+    ? [...episodes].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    : sortEpisodes(episodes);
 
   const telegramId = String(user.id);
   // Paid series: a locked one sends the free preview, plus its paid episodes,
-  // which can each be bought without buying the series.
+  // which can each be bought without buying the series. Membership playlists
+  // get 0 free preview - fully paid, nothing to show before unlocking.
+  const freeCount = freePreviewCount(playlistRow);
   const gate = await getSeriesGate(telegramId, playlistId);
-  const seriesLocked = !!gate?.locked && items.length > FREE_PREVIEW;
+  const seriesLocked = !!gate?.locked && items.length > freeCount;
   const series = seriesLocked
     ? {
         locked: true,
@@ -78,7 +102,7 @@ exports.handler = async (event) => {
         total: items.length,
         advanced: items.filter((ep) => ep.is_paid).length,
         // What buying the series would add (paid episodes are sold apart).
-        remaining: items.slice(FREE_PREVIEW).filter((ep) => !ep.is_paid).length,
+        remaining: items.slice(freeCount).filter((ep) => !ep.is_paid).length,
         coins: await getCoins(telegramId),
       }
     : null;
@@ -86,8 +110,8 @@ exports.handler = async (event) => {
   // beyondPreview marks the ones the app lists only under "Advanced episodes".
   const visible = seriesLocked
     ? [
-        ...items.slice(0, FREE_PREVIEW),
-        ...items.slice(FREE_PREVIEW).filter((ep) => ep.is_paid).map((ep) => ({ ...ep, beyondPreview: true })),
+        ...items.slice(0, freeCount),
+        ...items.slice(freeCount).filter((ep) => ep.is_paid).map((ep) => ({ ...ep, beyondPreview: true })),
       ]
     : items;
   const annotated = visible.map((ep) => ({

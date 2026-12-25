@@ -6,6 +6,12 @@ const { isGatedUser } = require('./paid-mode');
 const FREE_PREVIEW = 10;
 const DEFAULT_PRICE = 50;
 
+// Membership playlists (kind='membership') are always fully paid, no free
+// preview at all, regardless of their is_paid/per_episode_pricing columns.
+function freePreviewCount(playlist) {
+  return playlist?.kind === 'membership' ? 0 : FREE_PREVIEW;
+}
+
 // Picks out a leading episode number from the file name (e.g. "Ep 152 - X.m4a" -> 152)
 // so episodes sort in numeric order instead of upload order.
 function episodeNumber(fileName) {
@@ -70,15 +76,25 @@ async function applyPerEpisodePricing(playlistId) {
 // Checked on every play of a locked series, so kept for a minute.
 const previewCache = new Map(); // playlistId -> { ids, expiresAt }
 
-async function getPreviewIds(playlistId) {
-  const hit = previewCache.get(playlistId);
+async function getPreviewIds(playlistId, freeCount = FREE_PREVIEW) {
+  if (freeCount <= 0) return new Set();
+  const cacheKey = `${playlistId}:${freeCount}`;
+  const hit = previewCache.get(cacheKey);
   if (hit && hit.expiresAt > Date.now()) return hit.ids;
   const episodes = await sbFetch(
     `episodes?select=id,file_name&playlist_id=eq.${encodeURIComponent(playlistId)}&order=created_at.asc`
   );
-  const ids = new Set(sortEpisodes(episodes).slice(0, FREE_PREVIEW).map((ep) => ep.id));
-  previewCache.set(playlistId, { ids, expiresAt: Date.now() + 60 * 1000 });
+  const ids = new Set(sortEpisodes(episodes).slice(0, freeCount).map((ep) => ep.id));
+  previewCache.set(cacheKey, { ids, expiresAt: Date.now() + 60 * 1000 });
   return ids;
 }
 
-module.exports = { FREE_PREVIEW, DEFAULT_PRICE, sortEpisodes, getSeriesGate, getPreviewIds, applyPerEpisodePricing };
+module.exports = {
+  FREE_PREVIEW,
+  DEFAULT_PRICE,
+  sortEpisodes,
+  getSeriesGate,
+  getPreviewIds,
+  freePreviewCount,
+  applyPerEpisodePricing,
+};

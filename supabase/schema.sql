@@ -303,3 +303,22 @@ create table if not exists push_tokens (
   updated_at timestamptz not null default now()
 );
 alter table push_tokens enable row level security;
+
+-- Membership playlists: a virtual monthly bundle. A playlists row with
+-- kind='membership' holds no episodes of its own - its episode list is
+-- computed live (see server-app/backend/_lib/membership.js) from whichever
+-- source series membership_sources points it at, filtered to
+-- [month_start, month_end) by episodes.created_at. Nothing is physically
+-- moved, so new uploads to a source series show up automatically if they
+-- land in that month. Always fully paid, no free preview (see series.js'
+-- freePreviewCount) regardless of the is_paid/per_episode_pricing columns.
+alter table playlists add column if not exists kind text not null default 'normal';
+alter table playlists add column if not exists month_start date;
+alter table playlists add column if not exists month_end date;
+
+create table if not exists membership_sources (
+  membership_playlist_id uuid not null references playlists(id) on delete cascade,
+  series_id uuid not null references playlists(id) on delete cascade,
+  primary key (membership_playlist_id, series_id)
+);
+alter table membership_sources enable row level security;

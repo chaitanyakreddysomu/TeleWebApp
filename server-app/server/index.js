@@ -5,10 +5,12 @@ const { app } = require('./app');
 const { startBackupCopier } = require('../backend/_lib/backup');
 const { startEdgeWarmer } = require('../backend/_lib/edge-warm');
 const { startViewCountFlusher } = require('../backend/_lib/view-count-flush');
+const { startMembershipAutoCreate } = require('../backend/_lib/membership-auto-create');
 
 startBackupCopier();
 startEdgeWarmer();
 startViewCountFlusher();
+startMembershipAutoCreate();
 
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log(`Backend listening on :${port}`));

@@ -1139,6 +1139,12 @@ h2.playlist-hero-title {
   margin-bottom: 26px;
 }
 
+/* Membership cards above the series grid (PlaylistGrid.jsx) - reuses the
+   Profile page's menu-card look (icon chip, title, subtitle, chevron) so a
+   membership reads like any other tappable row, not a grid tile. */
+.membership-row { margin-bottom: 4px; }
+.membership-row .profile-menu-card { cursor: pointer; }
+
 /* Shared menu-row card for every Profile page nav button (Link accounts,
    Refer & earn, All users, Dashboard, File Style) - icon chip, title +
    optional status badge, subtitle, chevron. Kept identical across all of
