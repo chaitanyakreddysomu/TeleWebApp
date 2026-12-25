@@ -7,6 +7,17 @@ import BackupCard from './BackupCard.jsx';
 import LinkedAccounts from './LinkedAccounts.jsx';
 import fileStyleReference from '../assets/file-style-reference.png';
 
+// Telegram's in-app WebView can't drive a file download - a plain <a href>
+// or window.open just navigates inside the WebView and nothing downloads.
+// openLink() hands off to the device's actual browser, where the redirect
+// to the .apk asset downloads normally.
+function downloadApk() {
+  const url = new URL('/api/download-apk', window.location.origin).href;
+  const tg = window.Telegram?.WebApp;
+  if (tg?.openLink) tg.openLink(url, { try_instant_view: false });
+  else window.open(url, '_blank');
+}
+
 function fmtCacheSize(bytes) {
   if (!bytes) return '0 MB';
   const mb = bytes / (1024 * 1024);
@@ -134,7 +145,7 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
         />
       )}
 
-      <a href="/api/download-apk" className="profile-menu-card">
+      <button type="button" className="profile-menu-card" onClick={downloadApk}>
         <div className="profile-menu-icon"><Download size={22} /></div>
         <div className="profile-menu-text">
           <div className="profile-menu-title-row">
@@ -143,7 +154,7 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
           <div className="profile-menu-desc">Get the latest Android app (.apk)</div>
         </div>
         <ChevronRight size={20} className="profile-menu-chevron" />
-      </a>
+      </button>
 
       {me?.canLinkAccounts && (
         <MenuCard

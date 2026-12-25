@@ -24,7 +24,13 @@ export default function TopPopup({ popup, milestone, playlists, dismissed, onDis
   function open() {
     close();
     if (action === 'series' && series) onOpenSeries(series);
-    else if (action === 'link' && popup.link) window.open(popup.link, '_blank', 'noopener,noreferrer');
+    else if (action === 'link' && popup.link) {
+      // window.open() just navigates inside Telegram's in-app WebView - openLink()
+      // hands off to the device's actual browser instead.
+      const tg = window.Telegram?.WebApp;
+      if (tg?.openLink) tg.openLink(popup.link, { try_instant_view: false });
+      else window.open(popup.link, '_blank', 'noopener,noreferrer');
+    }
   }
 
   if (popup.imageOnly) {

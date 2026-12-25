@@ -1154,6 +1154,12 @@ h2.playlist-hero-title {
   border: 1px solid var(--border);
   border-radius: 16px;
   text-align: left;
+  text-decoration: none;
+  color: inherit;
+}
+.profile-menu-card,
+.profile-menu-card * {
+  text-decoration: none;
 }
 .profile-menu-icon {
   width: 44px;
