@@ -20,3 +20,14 @@
   to = "https://telugupodcastapp.duckdns.org/api/:splat"
   status = 200
   force = true
+
+# /admin has no server-side page of its own (see src/main.jsx) - without this,
+# a direct visit/refresh at /admin 404s instead of loading the SPA shell.
+[[redirects]]
+  from = "/admin"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/admin/*"
+  to = "/index.html"
+  status = 200

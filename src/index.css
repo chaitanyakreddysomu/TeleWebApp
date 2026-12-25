@@ -2452,3 +2452,321 @@ input.seek::-moz-range-thumb {
 .backup-card .profile-admin-action {
   margin: 10px 0 0;
 }
+
+/* ---------- Admin dashboard (/admin) ---------- */
+.admin-dash {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 20px 20px 60px;
+  color: var(--text);
+}
+.admin-dash-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  color: var(--text);
+  font-size: 15px;
+}
+.admin-dash-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.admin-dash-title {
+  font-size: 22px;
+  font-weight: 700;
+}
+.admin-dash-tabs {
+  display: flex;
+  gap: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px;
+}
+.admin-dash-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  opacity: 0.6;
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+.admin-dash-tab.active {
+  background: var(--accent);
+  color: #fff;
+  opacity: 1;
+}
+.admin-dash-subhint {
+  color: var(--text);
+  opacity: 0.6;
+  font-size: 13px;
+  margin: 6px 0 18px;
+}
+.admin-dash-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.admin-dash-stat {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+.admin-dash-stat-value {
+  font-size: 22px;
+  font-weight: 700;
+}
+.admin-dash-stat-label {
+  font-size: 12.5px;
+  opacity: 0.65;
+  margin-top: 2px;
+}
+.admin-dash-layout {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .admin-dash-layout { grid-template-columns: 1fr; }
+}
+.admin-dash-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.admin-dash-side .admin-dash-card:last-child {
+  margin-bottom: 0;
+}
+.admin-dash-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.admin-dash-card-head h3 {
+  margin: 0;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.admin-dash-card textarea,
+.admin-dash-card input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 14px;
+  font-family: inherit;
+  margin-bottom: 8px;
+  resize: vertical;
+}
+.admin-dash-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.admin-dash-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 10px;
+  opacity: 0.9;
+}
+.admin-dash-search input {
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 14px;
+  color: var(--text);
+  margin: 0;
+}
+.admin-dash-story-list {
+  max-height: 560px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.admin-dash-story-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.admin-dash-story-cover {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background: var(--border) center/cover no-repeat;
+  flex-shrink: 0;
+}
+.admin-dash-story-info {
+  flex: 1;
+  min-width: 0;
+}
+.admin-dash-story-title {
+  font-weight: 600;
+  font-size: 14px;
+}
+.admin-dash-story-meta {
+  font-size: 12px;
+  opacity: 0.65;
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.admin-dash-badge-muted {
+  background: var(--border);
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11px;
+}
+.admin-dash-story-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.admin-dash-icon-btn {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.75;
+}
+.admin-dash-icon-btn.on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+  opacity: 1;
+}
+.admin-dash-icon-btn.danger {
+  color: #c0392b;
+}
+.admin-dash-icon-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+.admin-dash-note-editor {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin-top: 6px;
+}
+.admin-dash-note-editor textarea {
+  margin-bottom: 0;
+}
+.admin-dash-empty {
+  font-size: 13px;
+  opacity: 0.6;
+  padding: 6px 2px;
+}
+.admin-dash-hero-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.admin-dash-hero-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+.admin-dash-hero-order {
+  background: var(--accent);
+  color: #fff;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.admin-dash-hero-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-dash-popup-preview {
+  border: 1px dashed var(--accent);
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin-top: 4px;
+}
+.admin-dash-popup-preview-title {
+  font-weight: 700;
+  font-size: 14px;
+}
+.admin-dash-popup-preview-msg {
+  font-size: 13px;
+  opacity: 0.75;
+  margin-top: 2px;
+}
+.admin-dash-popup-preview-btn {
+  display: inline-block;
+  margin-top: 8px;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 999px;
+  padding: 5px 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.admin-dash-offer-row {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px;
+  margin-bottom: 8px;
+}
+.admin-dash-offer-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.admin-dash-footnote {
+  text-align: center;
+  font-size: 12px;
+  opacity: 0.5;
+  margin-top: 10px;
+}
