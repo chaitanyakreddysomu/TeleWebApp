@@ -305,7 +305,11 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
     if (!first) return '';
     const a = fmtEpisodeDate(first.created_at);
     const b = fmtEpisodeDate(last.created_at);
-    return a === b ? a : `${a} - ${b}`;
+    // A bulk upload can land 100+ episodes on the same calendar day, so the
+    // date alone isn't always unique across chunks (two different 100-item
+    // chunks could both read "13 Dec") - the position always is.
+    const dateLabel = a === b ? a : `${a} - ${b}`;
+    return `${start + 1}-${end + 1} · ${dateLabel}`;
   };
   const visibleEpisodes = isMembership
     ? Array.isArray(range)

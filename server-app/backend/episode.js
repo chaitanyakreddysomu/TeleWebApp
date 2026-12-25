@@ -3,6 +3,7 @@ const { sbFetch } = require('./_lib/supabase');
 const { getSeriesGate, getPreviewIds, DEFAULT_PRICE } = require('./_lib/series');
 const { lockAdvanced } = require('./_lib/episode-unlocks');
 const { isGatedUser } = require('./_lib/paid-mode');
+const { isEpisodeCoveredByPurchasedMembership } = require('./_lib/membership');
 
 // A single episode plus its owning playlist's basics - just enough to
 // restore the floating player and show its title/cover. Used on app
@@ -38,7 +39,14 @@ exports.handler = async (event) => {
   // series lock never applies to it.
   const locked = !episodeOut.is_paid && !!gate?.locked && !(await getPreviewIds(playlist_id)).has(episode.id);
 
-  const [episodeForUser] = await lockAdvanced(telegramId, [{ ...episodeOut, locked }]);
+  let [episodeForUser] = await lockAdvanced(telegramId, [{ ...episodeOut, locked }]);
+  // Still locked by the series gate - fine if a membership the user actually
+  // bought pulls this episode in for its month. Doesn't apply to an
+  // is_paid episode: a membership only waives buying the whole series, not
+  // an individually paid one, which still needs its own purchase.
+  if (episodeForUser.locked && !episodeOut.is_paid && (await isEpisodeCoveredByPurchasedMembership(telegramId, episode))) {
+    episodeForUser = { ...episodeForUser, locked: false };
+  }
 
   return {
     statusCode: 200,

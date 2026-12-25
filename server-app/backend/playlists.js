@@ -110,12 +110,15 @@ exports.handler = async (event) => {
   const membershipPlaylists = visiblePlaylists.filter((p) => p.kind === 'membership');
   const membershipCounts = {};
   const membershipSourceIds = {};
-  for (const p of membershipPlaylists) {
-    membershipCounts[p.id] = await getMembershipEpisodeCount(p);
-    // Only the admin needs to see/edit which series feed a membership
-    // playlist - skip the extra query for everyone else.
-    if (isAdmin) membershipSourceIds[p.id] = await getMembershipSources(p.id);
-  }
+  await Promise.all(
+    membershipPlaylists.map(async (p) => {
+      const sourceIds = await getMembershipSources(p.id, isAdmin);
+      membershipCounts[p.id] = await getMembershipEpisodeCount(p, sourceIds, isAdmin);
+      // Only the admin needs to see/edit which series feed a membership
+      // playlist - skip exposing it to everyone else.
+      if (isAdmin) membershipSourceIds[p.id] = sourceIds;
+    })
+  );
 
   const items = visiblePlaylists.map((p) => ({
     id: p.id,
