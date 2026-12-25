@@ -60,7 +60,20 @@ export default function AdminAllUsers({ onBack, onOpenSeries }) {
       <h2>All users{items ? ` (${items.length})` : ''}</h2>
 
       {items && items.length > 0 && (
-        <div className="search-row" style={{ marginBottom: 14 }}>
+        <div className="stat-accent-row">
+          <div className="stat-accent-card">
+            <div className="stat-accent-label">Total users</div>
+            <div className="stat-accent-value">{items.length}</div>
+          </div>
+          <div className="stat-accent-card" title="Needs a backend count across the referrals table - not wired up yet">
+            <div className="stat-accent-label">Referred users</div>
+            <div className="stat-accent-value">—</div>
+          </div>
+        </div>
+      )}
+
+      {items && items.length > 0 && (
+        <div className="search-row admin-users-toolbar" style={{ marginBottom: 14 }}>
           <Search size={16} className="search-icon" />
           <input
             type="search"
@@ -69,21 +82,10 @@ export default function AdminAllUsers({ onBack, onOpenSeries }) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-        </div>
-      )}
-
-      {items && items.length > 0 && (
-        <div className="genre-pills" style={{ marginBottom: 14 }}>
-          {[['newest', 'Newest'], ['coins', 'Most coins']].map(([key, label]) => (
-            <button
-              type="button"
-              key={key}
-              className={`genre-pill-btn${sortBy === key ? ' active' : ''}`}
-              onClick={() => setSortBy(key)}
-            >
-              {label}
-            </button>
-          ))}
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="admin-users-sort">
+            <option value="newest">Newest</option>
+            <option value="coins">Most coins</option>
+          </select>
         </div>
       )}
 

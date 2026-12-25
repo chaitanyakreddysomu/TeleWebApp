@@ -406,7 +406,10 @@ function SeriesSection({ playlists, search, setSearch, state, toggleHero, openEd
 }
 
 function HeroSection({ platform, state, heroSeries, toggleHero, playlists, openEdit }) {
-  const remaining = playlists.filter((p) => !state.heroIds.includes(p.id));
+  const [addSearch, setAddSearch] = useState('');
+  const remaining = playlists
+    .filter((p) => !state.heroIds.includes(p.id))
+    .filter((p) => p.title.toLowerCase().includes(addSearch.trim().toLowerCase()));
   return (
     <div className="admin-dash-layout">
       <section className="admin-dash-card">
@@ -435,6 +438,10 @@ function HeroSection({ platform, state, heroSeries, toggleHero, playlists, openE
       <section className="admin-dash-card">
         <div className="admin-dash-card-head">
           <h3>Add a story</h3>
+        </div>
+        <div className="admin-dash-search">
+          <Search size={14} />
+          <input type="search" placeholder="Search stories..." value={addSearch} onChange={(e) => setAddSearch(e.target.value)} />
         </div>
         <div className="admin-dash-story-list">
           {remaining.length === 0 && <div className="admin-dash-empty">Every story is already picked, or you've reached the hero.</div>}
