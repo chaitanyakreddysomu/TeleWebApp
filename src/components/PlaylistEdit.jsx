@@ -68,7 +68,7 @@ export default function PlaylistEdit({ playlist, episodes, allPlaylists, onSaved
   const [month, setMonth] = useState(monthInputValue(playlist.monthStart));
   const [sourceSeriesIds, setSourceSeriesIds] = useState(playlist.sourceSeriesIds || []);
   const sourceOptions = (allPlaylists || []).filter(
-    (p) => p.id !== playlist.id && p.kind !== 'membership' && p.active !== false
+    (p) => p.id !== playlist.id && p.kind !== 'membership' && p.active !== false && (p.status || 'running') === 'running'
   );
   const [isPaid, setIsPaid] = useState(playlist.isPaid === true);
   const [perEpisodePricing, setPerEpisodePricing] = useState(playlist.perEpisodePricing === true);
