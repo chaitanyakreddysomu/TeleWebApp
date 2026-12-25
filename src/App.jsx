@@ -19,6 +19,8 @@ import EpisodeBuyModal from './components/EpisodeBuyModal.jsx';
 import AdminAllUsers from './components/AdminAllUsers.jsx';
 import AdminUsage from './components/AdminUsage.jsx';
 import ReferEarn from './components/ReferEarn.jsx';
+import NoteBar from './components/NoteBar.jsx';
+import TopPopup from './components/TopPopup.jsx';
 
 const PLAYBACK_STORAGE_KEY = 'telemini_playback';
 
@@ -50,6 +52,8 @@ export default function App() {
   const [showNowPlaying, setShowNowPlaying] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [resumeInfo, setResumeInfo] = useState(null);
+  const [appConfig, setAppConfig] = useState(null);
+  const [popupDismissed, setPopupDismissed] = useState(false);
 
   async function refreshPlaylists() {
     const { items } = await api('/api/playlists');
@@ -526,6 +530,8 @@ export default function App() {
         await api('/api/referral-claim', { method: 'POST', body: JSON.stringify({ ref: referrerId }) }).catch(() => {});
       }
 
+      api('/api/app-config?platform=web').then(setAppConfig).catch(() => {});
+
       try {
         setMe(await api('/api/whoami'));
       } catch (err) {
@@ -985,6 +991,15 @@ export default function App() {
 
   return (
     <div id="app">
+      <NoteBar note={appConfig?.note} />
+      <TopPopup
+        popup={appConfig?.popup}
+        milestone={appConfig?.milestone}
+        playlists={playlists}
+        dismissed={popupDismissed || appConfig?.popupSeenToday}
+        onDismiss={() => setPopupDismissed(true)}
+        onOpenSeries={openPlaylist}
+      />
       {showHeader && (
         <header>
           {playlistsLoading ? (

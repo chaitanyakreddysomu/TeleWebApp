@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Smartphone, Globe, Star, StickyNote, BellRing, Tag, Search, Plus, Trash2, X, ArrowLeft,
-  LayoutDashboard, ListMusic, Users as UsersIcon, MessageSquare, Bell, Gift, Coins,
+  LayoutDashboard, ListMusic, Users as UsersIcon, MessageSquare, Bell, Gift, Coins, Check, ImageIcon,
 } from 'lucide-react';
 import { api } from '../api.js';
 import TelegramLogin from './TelegramLogin.jsx';
@@ -12,7 +12,7 @@ const SECTIONS = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { key: 'series', label: 'Series List', icon: ListMusic },
   { key: 'users', label: 'Users', icon: UsersIcon },
-  { key: 'hero', label: 'Hero Banner', icon: Star },
+  { key: 'hero', label: 'Hero Banner (App)', icon: Star },
   { key: 'note', label: 'App Note', icon: BellRing },
   { key: 'popup', label: 'Popup', icon: MessageSquare },
   { key: 'offers', label: 'Offers', icon: Tag },
@@ -21,11 +21,11 @@ const SECTIONS = [
 ];
 
 // Sections below whose controls differ between the app and the website -
-// each gets its own App/Web switch at the top of the page. Referrals isn't
-// here - coin rewards come from the same shared backend regardless of which
-// client the person used (see referral-info.js/referral-claim.js), so it's
-// one setting, not one per platform.
-const PER_PLATFORM_SECTIONS = new Set(['hero', 'note', 'popup', 'offers', 'notifications']);
+// each gets its own App/Web switch at the top of the page. Hero banner isn't
+// here any more - it's app-only now, the website doesn't have one. Referrals
+// isn't here either - coin rewards come from the same shared backend
+// regardless of which client the person used.
+const PER_PLATFORM_SECTIONS = new Set(['note', 'popup', 'offers', 'notifications']);
 
 const PLATFORMS = [
   { key: 'app', label: 'App', icon: Smartphone },
@@ -34,19 +34,11 @@ const PLATFORMS = [
 
 const MAX_HERO = 5;
 
-// Everything below is local-only state, UI-first per the admin's request - no
-// settings here are saved anywhere yet (except the story edit panel, which
-// reuses the real, already-working PlaylistEdit admin form, and the Users
-// page, which reuses the real AdminAllUsers list). Once the rest of this UI
-// is approved, each panel's state shape here is exactly what its future
-// save-to-backend call would send.
 const emptyPlatformState = () => ({
-  heroIds: [],
-  notes: {}, // playlistId -> per-series note text
-  banner: { enabled: false, text: '' },
-  popup: { enabled: false, title: '', message: '', buttonLabel: '', seriesId: '' },
+  note: { enabled: false, text: '' },
+  popup: { enabled: false, title: '', message: '', buttonLabel: '', seriesId: '', milestoneIndex: '', imageOnly: false, imageUrl: '' },
   offers: [],
-  notification: { title: '', message: '' },
+  notification: { title: '', message: '' }, // local only - sending one needs a new backend endpoint
 });
 
 export default function AdminDashboard() {
@@ -61,7 +53,12 @@ export default function AdminDashboard() {
   const [platform, setPlatform] = useState('app');
   const [search, setSearch] = useState('');
   const [custom, setCustom] = useState({ app: emptyPlatformState(), web: emptyPlatformState() });
+  // Hero picks and per-series notes are app-only / shared, not per-platform -
+  // kept separate from `custom` above.
+  const [heroIds, setHeroIds] = useState([]);
+  const [seriesNotes, setSeriesNotes] = useState({});
   const [referral, setReferral] = useState({ coinsPerReferral: 5, milestones: [] });
+  const [saveMsg, setSaveMsg] = useState('');
 
   const [editingPlaylist, setEditingPlaylist] = useState(null);
   const [editEpisodes, setEditEpisodes] = useState([]);
@@ -73,6 +70,45 @@ export default function AdminDashboard() {
     return items;
   };
 
+  const flashSaved = (ok = true) => {
+    setSaveMsg(ok ? 'Saved' : 'Save failed - check your connection');
+    setTimeout(() => setSaveMsg(''), 2000);
+  };
+
+  // Writes `patch` into the given platform's real config (admin-app-config.js)
+  // and merges it into local state either way, so the UI reflects what was
+  // actually typed even if the save call hasn't landed yet.
+  async function persistPlatform(platformKey, patch) {
+    setCustom((c) => ({ ...c, [platformKey]: { ...c[platformKey], ...patch } }));
+    try {
+      await api(`/api/admin-app-config?platform=${platformKey}`, { method: 'POST', body: JSON.stringify(patch) });
+      flashSaved(true);
+    } catch {
+      flashSaved(false);
+    }
+  }
+
+  // Hero picks and series notes always live on the "app" platform's config
+  // (see playlists.js/app-config.js), regardless of which tab is selected.
+  async function persistShared(patch) {
+    try {
+      await api('/api/admin-app-config?platform=app', { method: 'POST', body: JSON.stringify(patch) });
+      flashSaved(true);
+    } catch {
+      flashSaved(false);
+    }
+  }
+
+  async function persistReferral(patch) {
+    setReferral((r) => ({ ...r, ...patch }));
+    try {
+      await api('/api/admin-referral-config', { method: 'POST', body: JSON.stringify(patch) });
+      flashSaved(true);
+    } catch {
+      flashSaved(false);
+    }
+  }
+
   useEffect(() => {
     (async () => {
       try {
@@ -81,11 +117,18 @@ export default function AdminDashboard() {
         if (whoami?.isAdmin) {
           await refreshPlaylists();
           api('/api/admin-all-users').then(({ items }) => setUserCount(items.length)).catch(() => {});
-          // Seeds the real coinsPerReferral the backend currently pays out
-          // (referral-info.js's REFER_COINS) - the admin's own account always
-          // has access to Refer & Earn, so this call works the same as it
-          // would for any tester/paid user.
-          api('/api/referral-info').then((r) => setReferral((s) => ({ ...s, coinsPerReferral: r.coinsPerReferral ?? s.coinsPerReferral }))).catch(() => {});
+          api('/api/admin-referral-config').then(setReferral).catch(() => {});
+          Promise.all([
+            api('/api/admin-app-config?platform=app'),
+            api('/api/admin-app-config?platform=web'),
+          ]).then(([appCfg, webCfg]) => {
+            setHeroIds(appCfg.heroIds || []);
+            setSeriesNotes(appCfg.seriesNotes || {});
+            setCustom({
+              app: { note: appCfg.note, popup: appCfg.popup, offers: appCfg.offers, notification: { title: '', message: '' } },
+              web: { note: webCfg.note, popup: webCfg.popup, offers: webCfg.offers, notification: { title: '', message: '' } },
+            });
+          }).catch(() => {});
         }
       } catch (err) {
         if (err.status === 401) setNeedsLogin(true);
@@ -97,25 +140,35 @@ export default function AdminDashboard() {
   }, []);
 
   const state = custom[platform];
-  const patchState = (patch) => setCustom((c) => ({ ...c, [platform]: { ...c[platform], ...patch } }));
 
   const toggleHero = (id) => {
-    const on = state.heroIds.includes(id);
-    if (!on && state.heroIds.length >= MAX_HERO) return;
-    patchState({ heroIds: on ? state.heroIds.filter((x) => x !== id) : [...state.heroIds, id] });
+    const on = heroIds.includes(id);
+    if (!on && heroIds.length >= MAX_HERO) return;
+    const next = on ? heroIds.filter((x) => x !== id) : [...heroIds, id];
+    setHeroIds(next);
+    persistShared({ heroIds: next });
   };
-  const setNote = (id, text) => patchState({ notes: { ...state.notes, [id]: text } });
-  const setBanner = (patch) => patchState({ banner: { ...state.banner, ...patch } });
-  const setPopup = (patch) => patchState({ popup: { ...state.popup, ...patch } });
-  const addOffer = () => patchState({ offers: [...state.offers, { id: Date.now(), title: '', detail: '', active: true, expiresAt: '' }] });
-  const updateOffer = (id, patch) => patchState({ offers: state.offers.map((o) => (o.id === id ? { ...o, ...patch } : o)) });
-  const removeOffer = (id) => patchState({ offers: state.offers.filter((o) => o.id !== id) });
-  const setNotification = (patch) => patchState({ notification: { ...state.notification, ...patch } });
+  const setNote = (id, text) => {
+    const next = { ...seriesNotes, [id]: text };
+    setSeriesNotes(next);
+  };
+  const saveSeriesNote = () => persistShared({ seriesNotes });
+  const setBanner = (patch) => setCustom((c) => ({ ...c, [platform]: { ...c[platform], note: { ...c[platform].note, ...patch } } }));
+  const saveBanner = () => persistPlatform(platform, { note: state.note });
+  const setPopup = (patch) => setCustom((c) => ({ ...c, [platform]: { ...c[platform], popup: { ...c[platform].popup, ...patch } } }));
+  const savePopup = () => persistPlatform(platform, { popup: state.popup });
+  const addOffer = () => setCustom((c) => ({ ...c, [platform]: { ...c[platform], offers: [...c[platform].offers, { id: Date.now(), title: '', detail: '', active: true, expiresAt: '' }] } }));
+  const updateOffer = (id, patch) => setCustom((c) => ({ ...c, [platform]: { ...c[platform], offers: c[platform].offers.map((o) => (o.id === id ? { ...o, ...patch } : o)) } }));
+  const removeOffer = (id) => setCustom((c) => ({ ...c, [platform]: { ...c[platform], offers: c[platform].offers.filter((o) => o.id !== id) } }));
+  const saveOffers = () => persistPlatform(platform, { offers: state.offers });
+  const setNotification = (patch) => setCustom((c) => ({ ...c, [platform]: { ...c[platform], notification: { ...c[platform].notification, ...patch } } }));
 
   const setCoinsPerReferral = (value) => setReferral((s) => ({ ...s, coinsPerReferral: value }));
-  const addMilestone = () => setReferral((s) => ({ ...s, milestones: [...s.milestones, { id: Date.now(), referrals: 10, bonusCoins: 50 }] }));
+  const saveCoinsPerReferral = () => persistReferral({ coinsPerReferral: referral.coinsPerReferral });
+  const addMilestone = () => persistReferral({ milestones: [...referral.milestones, { id: Date.now(), referrals: 10, bonusCoins: 50 }] });
   const updateMilestone = (id, patch) => setReferral((s) => ({ ...s, milestones: s.milestones.map((m) => (m.id === id ? { ...m, ...patch } : m)) }));
-  const removeMilestone = (id) => setReferral((s) => ({ ...s, milestones: s.milestones.filter((m) => m.id !== id) }));
+  const saveMilestones = () => persistReferral({ milestones: referral.milestones });
+  const removeMilestone = (id) => persistReferral({ milestones: referral.milestones.filter((m) => m.id !== id) });
 
   async function openEdit(playlist) {
     setEditingPlaylist(playlist);
@@ -138,7 +191,7 @@ export default function AdminDashboard() {
   );
   const totalEpisodes = useMemo(() => playlists.reduce((sum, p) => sum + (p.episodeCount || 0), 0), [playlists]);
   const paidCount = useMemo(() => playlists.filter((p) => p.isPaid).length, [playlists]);
-  const heroSeries = useMemo(() => state.heroIds.map((id) => playlists.find((p) => p.id === id)).filter(Boolean), [state.heroIds, playlists]);
+  const heroSeries = useMemo(() => heroIds.map((id) => playlists.find((p) => p.id === id)).filter(Boolean), [heroIds, playlists]);
   const popupSeries = useMemo(() => playlists.find((p) => p.id === state.popup.seriesId) || null, [state.popup.seriesId, playlists]);
 
   if (needsLogin) return <TelegramLogin onLoggedIn={() => window.location.reload()} />;
@@ -147,8 +200,8 @@ export default function AdminDashboard() {
   if (!me?.isAdmin) return <div className="admin-dash-status">This page is for the admin account only.</div>;
 
   if (editingPlaylist) {
-    const note = state.notes[editingPlaylist.id] || '';
-    const inHero = state.heroIds.includes(editingPlaylist.id);
+    const note = seriesNotes[editingPlaylist.id] || '';
+    const inHero = heroIds.includes(editingPlaylist.id);
     return (
       <div className="admin-dash-shell">
         <Sidebar section={section} setSection={setSection} />
@@ -158,7 +211,7 @@ export default function AdminDashboard() {
           </button>
           <section className="admin-dash-card">
             <div className="admin-dash-card-head">
-              <h3><Star size={15} /> Show in {platform === 'app' ? 'app' : 'web'} hero banner</h3>
+              <h3><Star size={15} /> Show in app's hero banner</h3>
               <Toggle on={inHero} onToggle={() => toggleHero(editingPlaylist.id)} />
             </div>
             <div className="admin-dash-card-head">
@@ -169,6 +222,7 @@ export default function AdminDashboard() {
               placeholder="A note shown with this story (e.g. 'New episode every Friday')"
               value={note}
               onChange={(e) => setNote(editingPlaylist.id, e.target.value)}
+              onBlur={saveSeriesNote}
             />
           </section>
 
@@ -194,6 +248,8 @@ export default function AdminDashboard() {
     <div className="admin-dash-shell">
       <Sidebar section={section} setSection={setSection} />
       <div className="admin-dash-main">
+        {saveMsg && <div className={`admin-dash-save-toast${saveMsg === 'Saved' ? '' : ' error'}`}><Check size={13} /> {saveMsg}</div>}
+
         {PER_PLATFORM_SECTIONS.has(section) && (
           <div className="admin-dash-tabs">
             {PLATFORMS.map((p) => {
@@ -220,6 +276,7 @@ export default function AdminDashboard() {
             paidCount={paidCount}
             userCount={userCount}
             custom={custom}
+            heroIds={heroIds}
           />
         )}
 
@@ -228,7 +285,8 @@ export default function AdminDashboard() {
             playlists={filtered}
             search={search}
             setSearch={setSearch}
-            state={state}
+            heroIds={heroIds}
+            seriesNotes={seriesNotes}
             toggleHero={toggleHero}
             openEdit={openEdit}
           />
@@ -239,42 +297,45 @@ export default function AdminDashboard() {
         )}
 
         {section === 'hero' && (
-          <HeroSection platform={platform} state={state} heroSeries={heroSeries} toggleHero={toggleHero} playlists={playlists} openEdit={openEdit} />
+          <HeroSection heroIds={heroIds} heroSeries={heroSeries} toggleHero={toggleHero} playlists={playlists} openEdit={openEdit} />
         )}
 
         {section === 'note' && (
           <section className="admin-dash-card">
             <div className="admin-dash-card-head">
               <h3><BellRing size={15} /> {platform === 'app' ? 'App' : 'Web'} note banner</h3>
-              <Toggle on={state.banner.enabled} onToggle={() => setBanner({ enabled: !state.banner.enabled })} />
+              <Toggle on={state.note.enabled} onToggle={() => setBanner({ enabled: !state.note.enabled })} />
             </div>
             <textarea
-              rows={3}
-              disabled={!state.banner.enabled}
-              placeholder="Shown as a small banner across the top, e.g. 'Maintenance tonight 1-2 AM'"
-              value={state.banner.text}
+              rows={2}
+              disabled={!state.note.enabled}
+              placeholder="One line shown at the top, centered - long text scrolls like a marquee, e.g. 'Maintenance tonight 1-2 AM'"
+              value={state.note.text}
               onChange={(e) => setBanner({ text: e.target.value })}
             />
-            {state.banner.enabled && state.banner.text && (
-              <div className="admin-dash-banner-preview">{state.banner.text}</div>
+            {state.note.enabled && state.note.text && (
+              <div className="admin-dash-banner-preview">{state.note.text}</div>
             )}
+            <button type="button" className="admin-dash-save-btn" onClick={saveBanner}>Save changes</button>
           </section>
         )}
 
         {section === 'popup' && (
-          <PopupSection state={state} setPopup={setPopup} playlists={playlists} popupSeries={popupSeries} />
+          <PopupSection state={state} setPopup={setPopup} savePopup={savePopup} playlists={playlists} popupSeries={popupSeries} milestones={referral.milestones} />
         )}
 
         {section === 'offers' && (
-          <OffersSection state={state} addOffer={addOffer} updateOffer={updateOffer} removeOffer={removeOffer} />
+          <OffersSection state={state} addOffer={addOffer} updateOffer={updateOffer} removeOffer={removeOffer} saveOffers={saveOffers} />
         )}
 
         {section === 'referrals' && (
           <ReferralsSection
             referral={referral}
             setCoinsPerReferral={setCoinsPerReferral}
+            saveCoinsPerReferral={saveCoinsPerReferral}
             addMilestone={addMilestone}
             updateMilestone={updateMilestone}
+            saveMilestones={saveMilestones}
             removeMilestone={removeMilestone}
           />
         )}
@@ -300,7 +361,7 @@ export default function AdminDashboard() {
           </section>
         )}
 
-        <div className="admin-dash-footnote">Hero picks, notes, banner, popup, offers and notifications are UI only for now - nothing there is saved to the server yet. Series editing and the Users list are the real, working admin features.</div>
+        <div className="admin-dash-footnote">Hero picks, series notes, the note banner, popup and referrals are saved to the server. Offers and notifications are still UI only - notifications need a new backend endpoint to actually send.</div>
       </div>
     </div>
   );
@@ -328,8 +389,7 @@ function Sidebar({ section, setSection }) {
   );
 }
 
-function DashboardSection({ playlists, totalEpisodes, paidCount, userCount, custom }) {
-  const heroTotal = custom.app.heroIds.length + custom.web.heroIds.length;
+function DashboardSection({ playlists, totalEpisodes, paidCount, userCount, custom, heroIds }) {
   const offersTotal = custom.app.offers.length + custom.web.offers.length;
   return (
     <>
@@ -340,10 +400,10 @@ function DashboardSection({ playlists, totalEpisodes, paidCount, userCount, cust
         <StatCard label="Total users" value={userCount ?? '…'} />
       </div>
       <div className="admin-dash-stats">
-        <StatCard label="Hero picks (app + web)" value={heroTotal} />
+        <StatCard label="Hero picks (app)" value={heroIds.length} />
         <StatCard label="Offers (app + web)" value={offersTotal} />
-        <StatCard label="App note" value={custom.app.banner.enabled ? 'On' : 'Off'} />
-        <StatCard label="Web note" value={custom.web.banner.enabled ? 'On' : 'Off'} />
+        <StatCard label="App note" value={custom.app.note.enabled ? 'On' : 'Off'} />
+        <StatCard label="Web note" value={custom.web.note.enabled ? 'On' : 'Off'} />
       </div>
       <div className="admin-dash-empty" style={{ marginTop: 4 }}>
         Use the sidebar to manage series, users, the hero banner, notes, popups, offers and notifications.
@@ -352,7 +412,7 @@ function DashboardSection({ playlists, totalEpisodes, paidCount, userCount, cust
   );
 }
 
-function SeriesSection({ playlists, search, setSearch, state, toggleHero, openEdit }) {
+function SeriesSection({ playlists, search, setSearch, heroIds, seriesNotes, toggleHero, openEdit }) {
   return (
     <section className="admin-dash-card admin-dash-stories">
       <div className="admin-dash-card-head">
@@ -365,8 +425,8 @@ function SeriesSection({ playlists, search, setSearch, state, toggleHero, openEd
       <div className="admin-dash-story-list">
         {playlists.length === 0 && <div className="admin-dash-empty">No stories match.</div>}
         {playlists.map((p) => {
-          const inHero = state.heroIds.includes(p.id);
-          const hasNote = !!state.notes[p.id];
+          const inHero = heroIds.includes(p.id);
+          const hasNote = !!seriesNotes[p.id];
           return (
             <div
               key={p.id}
@@ -393,7 +453,7 @@ function SeriesSection({ playlists, search, setSearch, state, toggleHero, openEd
                   e.stopPropagation();
                   toggleHero(p.id);
                 }}
-                disabled={!inHero && !state.heroIds.includes(p.id) && state.heroIds.length >= MAX_HERO}
+                disabled={!inHero && heroIds.length >= MAX_HERO}
               >
                 <Star size={15} fill={inHero ? 'currentColor' : 'none'} />
               </button>
@@ -405,19 +465,19 @@ function SeriesSection({ playlists, search, setSearch, state, toggleHero, openEd
   );
 }
 
-function HeroSection({ platform, state, heroSeries, toggleHero, playlists, openEdit }) {
+function HeroSection({ heroIds, heroSeries, toggleHero, playlists, openEdit }) {
   const [addSearch, setAddSearch] = useState('');
   const remaining = playlists
-    .filter((p) => !state.heroIds.includes(p.id))
+    .filter((p) => !heroIds.includes(p.id))
     .filter((p) => p.title.toLowerCase().includes(addSearch.trim().toLowerCase()));
   return (
     <div className="admin-dash-layout">
       <section className="admin-dash-card">
         <div className="admin-dash-card-head">
-          <h3><Star size={15} /> {platform === 'app' ? "App's" : "Website's"} hero banner ({heroSeries.length}/{MAX_HERO})</h3>
+          <h3><Star size={15} /> App's hero banner ({heroSeries.length}/{MAX_HERO})</h3>
         </div>
         {heroSeries.length === 0 ? (
-          <div className="admin-dash-empty">No stories picked yet - add up to {MAX_HERO} from the list on the right.</div>
+          <div className="admin-dash-empty">No stories picked yet - add up to {MAX_HERO} from the list on the right. The app falls back to its first {MAX_HERO} series until you do.</div>
         ) : (
           <div className="admin-dash-hero-list">
             {heroSeries.map((p, i) => (
@@ -452,7 +512,7 @@ function HeroSection({ platform, state, heroSeries, toggleHero, playlists, openE
                 <div className="admin-dash-story-title">{p.title}</div>
                 <div className="admin-dash-story-meta">{p.episodeCount} episodes · {p.genre || 'No genre'}</div>
               </div>
-              <button type="button" className="admin-dash-icon-btn" disabled={state.heroIds.length >= MAX_HERO} onClick={(e) => { e.stopPropagation(); toggleHero(p.id); }}>
+              <button type="button" className="admin-dash-icon-btn" disabled={heroIds.length >= MAX_HERO} onClick={(e) => { e.stopPropagation(); toggleHero(p.id); }}>
                 <Plus size={15} />
               </button>
             </div>
@@ -463,26 +523,45 @@ function HeroSection({ platform, state, heroSeries, toggleHero, playlists, openE
   );
 }
 
-function PopupSection({ state, setPopup, playlists, popupSeries }) {
+function PopupSection({ state, setPopup, savePopup, playlists, popupSeries, milestones }) {
+  const milestone = state.popup.milestoneIndex !== '' && state.popup.milestoneIndex != null ? milestones[state.popup.milestoneIndex] : null;
   return (
     <section className="admin-dash-card">
       <div className="admin-dash-card-head">
-        <h3>Popup</h3>
+        <h3>Popup (floats at the top, with a close ✕)</h3>
         <Toggle on={state.popup.enabled} onToggle={() => setPopup({ enabled: !state.popup.enabled })} />
       </div>
-      <input
-        placeholder="Popup title"
-        disabled={!state.popup.enabled}
-        value={state.popup.title}
-        onChange={(e) => setPopup({ title: e.target.value })}
-      />
-      <textarea
-        rows={2}
-        disabled={!state.popup.enabled}
-        placeholder="Popup message"
-        value={state.popup.message}
-        onChange={(e) => setPopup({ message: e.target.value })}
-      />
+
+      <label className="admin-dash-check-row">
+        <input type="checkbox" checked={state.popup.imageOnly} onChange={(e) => setPopup({ imageOnly: e.target.checked })} disabled={!state.popup.enabled} />
+        <ImageIcon size={14} /> Image only (no title/message text - e.g. a "Happy New Year" banner)
+      </label>
+
+      {state.popup.imageOnly ? (
+        <input
+          placeholder="Image URL"
+          disabled={!state.popup.enabled}
+          value={state.popup.imageUrl}
+          onChange={(e) => setPopup({ imageUrl: e.target.value })}
+        />
+      ) : (
+        <>
+          <input
+            placeholder="Popup title"
+            disabled={!state.popup.enabled}
+            value={state.popup.title}
+            onChange={(e) => setPopup({ title: e.target.value })}
+          />
+          <textarea
+            rows={2}
+            disabled={!state.popup.enabled}
+            placeholder="Popup message"
+            value={state.popup.message}
+            onChange={(e) => setPopup({ message: e.target.value })}
+          />
+        </>
+      )}
+
       <div className="admin-dash-row-2">
         <input
           placeholder="Button label (e.g. Open)"
@@ -492,7 +571,7 @@ function PopupSection({ state, setPopup, playlists, popupSeries }) {
         />
         <select
           disabled={!state.popup.enabled}
-          value={state.popup.seriesId}
+          value={state.popup.seriesId ?? ''}
           onChange={(e) => setPopup({ seriesId: e.target.value })}
         >
           <option value="">Opens no story (just closes)</option>
@@ -502,27 +581,52 @@ function PopupSection({ state, setPopup, playlists, popupSeries }) {
         </select>
       </div>
 
+      <select
+        disabled={!state.popup.enabled}
+        value={state.popup.milestoneIndex ?? ''}
+        onChange={(e) => setPopup({ milestoneIndex: e.target.value })}
+      >
+        <option value="">No referral milestone attached</option>
+        {milestones.map((m, i) => (
+          <option key={m.id} value={i}>Refer {m.referrals}, earn {m.bonusCoins} bonus coins</option>
+        ))}
+      </select>
+
       {state.popup.enabled && (
         <>
-          <div className="admin-dash-popup-preview-label">Preview - how it will look to a user</div>
+          <div className="admin-dash-popup-preview-label">Preview - floats at the top of the screen</div>
           <div className="admin-dash-popup-preview-screen">
-            <div className="admin-dash-popup-preview-dim" />
-            <div className="admin-dash-popup-preview">
-              {popupSeries?.imageUrl && (
-                <div className="admin-dash-popup-preview-cover" style={{ backgroundImage: `url(${popupSeries.imageUrl})` }} />
+            <div className="admin-dash-popup-preview-top">
+              <button type="button" className="admin-dash-popup-preview-x"><X size={13} /></button>
+              {state.popup.imageOnly ? (
+                state.popup.imageUrl ? (
+                  <img className="admin-dash-popup-preview-img" src={state.popup.imageUrl} alt="" />
+                ) : (
+                  <div className="admin-dash-popup-preview-img-placeholder">Paste an image URL above</div>
+                )
+              ) : (
+                <>
+                  {popupSeries?.imageUrl && (
+                    <div className="admin-dash-popup-preview-cover" style={{ backgroundImage: `url(${popupSeries.imageUrl})` }} />
+                  )}
+                  <div className="admin-dash-popup-preview-body">
+                    <div className="admin-dash-popup-preview-title">{state.popup.title || 'Popup title'}</div>
+                    <div className="admin-dash-popup-preview-msg">{state.popup.message || 'Popup message'}</div>
+                    {milestone && <div className="admin-dash-popup-preview-milestone">🎁 Refer {milestone.referrals}, earn {milestone.bonusCoins} bonus coins</div>}
+                    <div className="admin-dash-popup-preview-btn">{state.popup.buttonLabel || (popupSeries ? `Open ${popupSeries.title}` : 'OK')}</div>
+                  </div>
+                </>
               )}
-              <div className="admin-dash-popup-preview-title">{state.popup.title || 'Popup title'}</div>
-              <div className="admin-dash-popup-preview-msg">{state.popup.message || 'Popup message'}</div>
-              <div className="admin-dash-popup-preview-btn">{state.popup.buttonLabel || (popupSeries ? `Open ${popupSeries.title}` : 'OK')}</div>
             </div>
           </div>
         </>
       )}
+      <button type="button" className="admin-dash-save-btn" onClick={savePopup}>Save changes</button>
     </section>
   );
 }
 
-function OffersSection({ state, addOffer, updateOffer, removeOffer }) {
+function OffersSection({ state, addOffer, updateOffer, removeOffer, saveOffers }) {
   return (
     <section className="admin-dash-card">
       <div className="admin-dash-card-head">
@@ -549,11 +653,12 @@ function OffersSection({ state, addOffer, updateOffer, removeOffer }) {
           </div>
         </div>
       ))}
+      <button type="button" className="admin-dash-save-btn" onClick={saveOffers}>Save changes</button>
     </section>
   );
 }
 
-function ReferralsSection({ referral, setCoinsPerReferral, addMilestone, updateMilestone, removeMilestone }) {
+function ReferralsSection({ referral, setCoinsPerReferral, saveCoinsPerReferral, addMilestone, updateMilestone, saveMilestones, removeMilestone }) {
   return (
     <div className="admin-dash-layout">
       <section className="admin-dash-card">
@@ -561,7 +666,7 @@ function ReferralsSection({ referral, setCoinsPerReferral, addMilestone, updateM
           <h3><Coins size={15} /> Coins per referral</h3>
         </div>
         <div className="admin-dash-empty" style={{ marginTop: 0, marginBottom: 10 }}>
-          Paid out once, the first time someone new opens the app from a person's referral link (see referral-claim.js). Currently {referral.coinsPerReferral} coins.
+          Paid out once, the first time someone new opens the app from a person's referral link.
         </div>
         <input
           type="number"
@@ -571,6 +676,7 @@ function ReferralsSection({ referral, setCoinsPerReferral, addMilestone, updateM
           value={referral.coinsPerReferral}
           onChange={(e) => setCoinsPerReferral(Number(e.target.value) || 0)}
         />
+        <button type="button" className="admin-dash-save-btn" onClick={saveCoinsPerReferral}>Save changes</button>
       </section>
 
       <section className="admin-dash-card">
@@ -607,6 +713,9 @@ function ReferralsSection({ referral, setCoinsPerReferral, addMilestone, updateM
             </div>
           </div>
         ))}
+        {referral.milestones.length > 0 && (
+          <button type="button" className="admin-dash-save-btn" onClick={saveMilestones}>Save changes</button>
+        )}
       </section>
     </div>
   );

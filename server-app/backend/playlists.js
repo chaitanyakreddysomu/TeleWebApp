@@ -1,6 +1,8 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch, sbFetchAll } = require('./_lib/supabase');
 const { DEFAULT_PRICE } = require('./_lib/series');
+const { getPlatformConfig } = require('./_lib/custom-config');
+const { isGatedUser } = require('./_lib/paid-mode');
 
 // Same leading-number/range extraction EpisodeList.jsx uses on the client -
 // duplicated here since this runs server-side with no shared module between
@@ -88,6 +90,13 @@ exports.handler = async (event) => {
   const lastCounts = await lastEpisodeNumbers(
     visiblePlaylists.filter((p) => p.episode_count_use_last).map((p) => p.id)
   );
+  // Series notes are shared between app and web (always kept on the app
+  // platform's config, since the hero/notes editor in the admin only edits
+  // them from there) - not the per-platform note banner or popup. Same
+  // rollout as the rest of the customisation: admin/testers always see them,
+  // everyone else only once Paid mode is on.
+  const notesUnlocked = isAdmin || (await isGatedUser(String(user.id)));
+  const { seriesNotes } = notesUnlocked ? await getPlatformConfig('app') : { seriesNotes: {} };
 
   const items = visiblePlaylists.map((p) => ({
     id: p.id,
@@ -113,6 +122,7 @@ exports.handler = async (event) => {
     latestEpisodeAt: p.latest?.[0]?.created_at || null,
     // Was admin-only - now every client gets it too, to rank "Most played".
     views: p.views ?? 0,
+    note: seriesNotes[p.id] || null,
   }));
   return { statusCode: 200, body: JSON.stringify({ items }) };
 };

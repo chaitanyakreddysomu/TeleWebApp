@@ -813,6 +813,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
             playlist.genre && <div className="playlist-hero-tag">{playlist.genre}</div>
           )}
           <h2 className="playlist-hero-title" ref={titleRef}>{playlist.title}</h2>
+          {playlist.note && <div className="playlist-hero-note">{playlist.note}</div>}
           <div className="playlist-hero-actions">
             {listLoading ? (
               <div className="playlist-hero-play-btn skel-shimmer" style={{ width: 120, height: 40 }} />

@@ -1,13 +1,12 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { isGatedUser } = require('./_lib/paid-mode');
 const { getReferralStats, getReferralItems } = require('./_lib/referrals');
+const { getReferralConfig } = require('./_lib/custom-config');
 
 // The signed-in user's own Refer & Earn stats: their personal share link, how
 // many people it has signed up, coins earned from it, and the list of who
 // they referred (paginated 100 at a time - pass ?offset=100 etc. for "load
-// more"). REFER_COINS mirrors the amount referral-claim.js actually awards -
-// this is display only, never used to grant coins itself.
-const REFER_COINS = 5;
+// more").
 
 exports.handler = async (event) => {
   const user = verifyInitData(getInitData(event), process.env.TELEGRAM_BOT_TOKEN);
@@ -22,7 +21,11 @@ exports.handler = async (event) => {
   }
 
   const offset = parseInt(event.queryStringParameters?.offset, 10) || 0;
-  const [stats, page] = await Promise.all([getReferralStats(telegramId), getReferralItems(telegramId, offset)]);
+  const [stats, page, referralConfig] = await Promise.all([
+    getReferralStats(telegramId),
+    getReferralItems(telegramId, offset),
+    getReferralConfig(),
+  ]);
 
   return {
     statusCode: 200,
@@ -30,7 +33,8 @@ exports.handler = async (event) => {
       referralLink: process.env.MINI_APP_URL ? `${process.env.MINI_APP_URL}?startapp=ref_${telegramId}` : null,
       referralCount: stats.count,
       earnedCoins: stats.earnedCoins,
-      coinsPerReferral: REFER_COINS,
+      coinsPerReferral: referralConfig.coinsPerReferral,
+      milestones: referralConfig.milestones,
       items: page.items,
       hasMore: page.hasMore,
     }),

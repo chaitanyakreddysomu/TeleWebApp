@@ -1,0 +1,52 @@
+const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
+const { getPlatformConfig, getReferralConfig } = require('./_lib/custom-config');
+const { sbFetch } = require('./_lib/supabase');
+const { isGatedUser, isPaidModeOn } = require('./_lib/paid-mode');
+
+// Public: the app/web client's own customisation (hero picks, note banner,
+// top popup) - no login required to call it, but what's actually sent back
+// follows the same rollout as the rest of the paid features: the admin and
+// testers always see it; everyone else only once the admin turns Paid mode
+// on (see _lib/paid-mode.js). A signed-out/guest caller (no Telegram
+// session at all) goes by the global Paid mode switch alone, since there's
+// no identity to check against the tester list.
+exports.handler = async (event) => {
+  const platform = event.queryStringParameters?.platform === 'web' ? 'web' : 'app';
+  const user = verifyInitData(getInitData(event), process.env.TELEGRAM_BOT_TOKEN);
+  const telegramId = user ? String(user.id) : null;
+  const isAdmin = telegramId === String(process.env.ADMIN_TELEGRAM_ID);
+  const unlocked = isAdmin || (telegramId ? await isGatedUser(telegramId) : await isPaidModeOn());
+
+  if (!unlocked) {
+    return {
+      statusCode: 200,
+      body: JSON.stringify({ heroIds: [], note: { enabled: false, text: '' }, popup: { enabled: false }, popupSeenToday: false, milestone: null }),
+    };
+  }
+
+  const [config, referral] = await Promise.all([getPlatformConfig(platform), getReferralConfig()]);
+
+  let popupSeenToday = false;
+  if (telegramId && config.popup?.enabled) {
+    const today = new Date().toISOString().slice(0, 10);
+    try {
+      const rows = await sbFetch(
+        `popup_views?select=shown_on&telegram_id=eq.${encodeURIComponent(telegramId)}&platform=eq.${platform}`
+      );
+      popupSeenToday = rows[0]?.shown_on === today;
+    } catch {
+      popupSeenToday = false; // table not migrated yet, or a transient error - just show the popup
+    }
+  }
+
+  return {
+    statusCode: 200,
+    body: JSON.stringify({
+      heroIds: platform === 'app' ? config.heroIds : [],
+      note: config.note,
+      popup: config.popup,
+      popupSeenToday,
+      milestone: config.popup?.milestoneIndex != null ? referral.milestones[config.popup.milestoneIndex] || null : null,
+    }),
+  };
+};

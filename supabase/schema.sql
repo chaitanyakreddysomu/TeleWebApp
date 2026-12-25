@@ -219,6 +219,17 @@ insert into app_settings (key, value)
 values ('premium_only_mode', 'false'::jsonb)
 on conflict (key) do nothing;
 
+-- Tracks that the admin's top popup (see AdminDashboard's Popup section) was
+-- already shown to a given user today, so app-config.js can skip it until
+-- the date rolls over - at most once a day per user per platform.
+create table if not exists popup_views (
+  telegram_id text not null,
+  platform text not null,
+  shown_on date not null,
+  primary key (telegram_id, platform)
+);
+alter table popup_views enable row level security;
+
 -- Functions use the Supabase service role key and bypass RLS.
 -- Leave RLS enabled with no public policies so the anon key (never used here) grants no access.
 alter table playlists enable row level security;

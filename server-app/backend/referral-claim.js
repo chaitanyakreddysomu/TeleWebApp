@@ -2,9 +2,7 @@ const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
 const { isGatedUser } = require('./_lib/paid-mode');
 const { addCoins } = require('./_lib/access');
-
-// Keep in sync with referral-info.js's REFER_COINS (display only there).
-const REFER_COINS = 5;
+const { getReferralConfig } = require('./_lib/custom-config');
 
 // Called once by the app itself right after it opens via a referral link
 // (?startapp=ref_<telegramId> - see getReferralStartParam in src/api.js).
@@ -42,6 +40,8 @@ exports.handler = async (event) => {
     return { statusCode: 200, body: JSON.stringify({ ok: false, reason: 'not a new user' }) };
   }
 
+  const { coinsPerReferral } = await getReferralConfig();
+
   // on_conflict + ignore-duplicates on the primary key (referred_telegram_id)
   // is what makes this safe to call every time this session opens via the
   // link: the first insert returns the new row, every later one returns
@@ -51,12 +51,12 @@ exports.handler = async (event) => {
     body: JSON.stringify({
       referred_telegram_id: referredTelegramId,
       referrer_telegram_id: referrerTelegramId,
-      coins_awarded: REFER_COINS,
+      coins_awarded: coinsPerReferral,
     }),
     prefer: 'resolution=ignore-duplicates,return=representation',
   });
 
-  if (created) await addCoins(referrerTelegramId, REFER_COINS);
+  if (created) await addCoins(referrerTelegramId, coinsPerReferral);
 
   return { statusCode: 200, body: JSON.stringify({ ok: true, awarded: !!created }) };
 };
