@@ -3032,6 +3032,11 @@ input.seek::-moz-range-thumb {
 
 /* ---------- Note bar (top banner, real app/web) ---------- */
 .note-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
   background: var(--accent);
   color: #fff;
   overflow: hidden;
@@ -3049,6 +3054,8 @@ input.seek::-moz-range-thumb {
   width: max-content;
 }
 .note-bar-text {
+  display: inline-block;
+  flex-shrink: 0;
   font-size: 13px;
   font-weight: 600;
   padding: 0 16px;

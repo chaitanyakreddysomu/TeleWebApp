@@ -11,7 +11,7 @@ export default function NoteBar({ note }) {
 
   useLayoutEffect(() => {
     if (!note?.enabled || !note.text) return;
-    const overflow = (textRef.current?.scrollWidth || 0) > (trackRef.current?.clientWidth || 0);
+    const overflow = (textRef.current?.offsetWidth || 0) > (trackRef.current?.offsetWidth || 0);
     setScrolling(overflow);
   }, [note?.enabled, note?.text]);
 
