@@ -223,8 +223,21 @@ export default function PlaylistEdit({ playlist, episodes, allPlaylists, onSaved
               <input type="number" min="1" step="1" value={price} onChange={(e) => setPrice(e.target.value)} required />
             </label>
 
-            <div className="edit-switch-field">
-              <span className="edit-switch-title">Source series</span>
+            <div className="edit-switch-field edit-source-field">
+              <div className="edit-source-header">
+                <span className="edit-switch-title">Source series</span>
+                <button
+                  type="button"
+                  className="edit-source-selectall"
+                  onClick={() =>
+                    setSourceSeriesIds((ids) =>
+                      ids.length === sourceOptions.length ? [] : sourceOptions.map((p) => p.id)
+                    )
+                  }
+                >
+                  {sourceSeriesIds.length === sourceOptions.length ? 'Clear all' : 'Select all'}
+                </button>
+              </div>
               {sourceOptions.map((p) => (
                 <label key={p.id} className="edit-checkbox-field">
                   <input
