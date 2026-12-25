@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Smartphone, Globe, Star, StickyNote, BellRing, Tag, Search, Plus, Trash2, X, Check } from 'lucide-react';
+import { Smartphone, Globe, Star, StickyNote, BellRing, Tag, Search, Plus, Trash2, X } from 'lucide-react';
 import { api } from '../api.js';
 import TelegramLogin from './TelegramLogin.jsx';
+import PlaylistEdit from './PlaylistEdit.jsx';
 
 const PLATFORMS = [
   { key: 'app', label: 'App', icon: Smartphone, hint: 'Controls for the Telugu Podcast Android app' },
@@ -11,13 +12,15 @@ const PLATFORMS = [
 const MAX_HERO = 5;
 
 // Everything below is local-only state, UI-first per the admin's request - no
-// settings here are saved anywhere yet. Once the UI is approved, each panel's
-// state shape here is exactly what its future save-to-backend call would send.
+// settings here are saved anywhere yet (except the story edit panel, which
+// reuses the real, already-working PlaylistEdit admin form). Once the rest of
+// this UI is approved, each panel's state shape here is exactly what its
+// future save-to-backend call would send.
 const emptyPlatformState = () => ({
   heroIds: [],
   notes: {}, // playlistId -> per-series note text
   banner: { enabled: false, text: '' },
-  popup: { enabled: false, title: '', message: '', buttonLabel: '', buttonLink: '' },
+  popup: { enabled: false, title: '', message: '', buttonLabel: '', seriesId: '' },
   offers: [],
 });
 
@@ -30,18 +33,24 @@ export default function AdminDashboard() {
 
   const [platform, setPlatform] = useState('app');
   const [search, setSearch] = useState('');
-  const [editingNoteId, setEditingNoteId] = useState(null);
   const [custom, setCustom] = useState({ app: emptyPlatformState(), web: emptyPlatformState() });
+
+  const [editingPlaylist, setEditingPlaylist] = useState(null);
+  const [editEpisodes, setEditEpisodes] = useState([]);
+  const [editLoading, setEditLoading] = useState(false);
+
+  const refreshPlaylists = async () => {
+    const { items } = await api('/api/playlists');
+    setPlaylists(items);
+    return items;
+  };
 
   useEffect(() => {
     (async () => {
       try {
         const whoami = await api('/api/whoami');
         setMe(whoami);
-        if (whoami?.isAdmin) {
-          const { items } = await api('/api/playlists');
-          setPlaylists(items);
-        }
+        if (whoami?.isAdmin) await refreshPlaylists();
       } catch (err) {
         if (err.status === 401) setNeedsLogin(true);
         else setLoadError(err.message);
@@ -66,6 +75,21 @@ export default function AdminDashboard() {
   const updateOffer = (id, patch) => patchState({ offers: state.offers.map((o) => (o.id === id ? { ...o, ...patch } : o)) });
   const removeOffer = (id) => patchState({ offers: state.offers.filter((o) => o.id !== id) });
 
+  async function openEdit(playlist) {
+    setEditingPlaylist(playlist);
+    setEditEpisodes([]);
+    setEditLoading(true);
+    try {
+      const { items } = await api(`/api/episodes?playlistId=${encodeURIComponent(playlist.id)}&limit=1000&offset=0`);
+      setEditEpisodes(items || []);
+    } catch {
+      // Non-fatal: PlaylistEdit only uses this for the optional "last episode
+      // number" hint text - the form still works fine without it.
+    } finally {
+      setEditLoading(false);
+    }
+  }
+
   const filtered = useMemo(
     () => playlists.filter((p) => p.title.toLowerCase().includes(search.trim().toLowerCase())),
     [playlists, search],
@@ -73,11 +97,50 @@ export default function AdminDashboard() {
   const totalEpisodes = useMemo(() => playlists.reduce((sum, p) => sum + (p.episodeCount || 0), 0), [playlists]);
   const paidCount = useMemo(() => playlists.filter((p) => p.isPaid).length, [playlists]);
   const heroSeries = useMemo(() => state.heroIds.map((id) => playlists.find((p) => p.id === id)).filter(Boolean), [state.heroIds, playlists]);
+  const popupSeries = useMemo(() => playlists.find((p) => p.id === state.popup.seriesId) || null, [state.popup.seriesId, playlists]);
 
   if (needsLogin) return <TelegramLogin onLoggedIn={() => window.location.reload()} />;
   if (loading) return <div className="admin-dash-status">Loading admin dashboard…</div>;
   if (loadError) return <div className="admin-dash-status">{loadError}</div>;
   if (!me?.isAdmin) return <div className="admin-dash-status">This page is for the admin account only.</div>;
+
+  if (editingPlaylist) {
+    const note = state.notes[editingPlaylist.id] || '';
+    const inHero = state.heroIds.includes(editingPlaylist.id);
+    return (
+      <div className="admin-dash">
+        <section className="admin-dash-card">
+          <div className="admin-dash-card-head">
+            <h3><Star size={15} /> Show in {platform === 'app' ? 'app' : 'web'} hero banner</h3>
+            <Toggle on={inHero} onToggle={() => toggleHero(editingPlaylist.id)} />
+          </div>
+          <div className="admin-dash-card-head">
+            <h3><StickyNote size={15} /> Series note</h3>
+          </div>
+          <textarea
+            rows={2}
+            placeholder="A note shown with this story (e.g. 'New episode every Friday')"
+            value={note}
+            onChange={(e) => setNote(editingPlaylist.id, e.target.value)}
+          />
+        </section>
+
+        {editLoading ? (
+          <div className="admin-dash-status">Loading episodes…</div>
+        ) : (
+          <PlaylistEdit
+            playlist={editingPlaylist}
+            episodes={editEpisodes}
+            onSaved={async () => {
+              const items = await refreshPlaylists();
+              setEditingPlaylist(items.find((p) => p.id === editingPlaylist.id) || null);
+            }}
+            onBack={() => setEditingPlaylist(null)}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="admin-dash">
@@ -122,52 +185,20 @@ export default function AdminDashboard() {
             {filtered.length === 0 && <div className="admin-dash-empty">No stories match.</div>}
             {filtered.map((p) => {
               const inHero = state.heroIds.includes(p.id);
-              const editing = editingNoteId === p.id;
-              const note = state.notes[p.id] || '';
+              const hasNote = !!state.notes[p.id];
               return (
-                <div key={p.id} className="admin-dash-story-row">
+                <button key={p.id} type="button" className="admin-dash-story-row" onClick={() => openEdit(p)}>
                   <div className="admin-dash-story-cover" style={p.imageUrl ? { backgroundImage: `url(${p.imageUrl})` } : undefined} />
                   <div className="admin-dash-story-info">
                     <div className="admin-dash-story-title">{p.title}</div>
                     <div className="admin-dash-story-meta">
                       {p.episodeCount} episodes · {p.genre || 'No genre'} · {p.isPaid ? 'Paid' : 'Free'} · {p.views ?? 0} views
                       {p.active === false && <span className="admin-dash-badge-muted">Inactive</span>}
+                      {inHero && <span className="admin-dash-badge"><Star size={10} style={{ verticalAlign: -1 }} /> Hero</span>}
+                      {hasNote && <span className="admin-dash-badge-muted"><StickyNote size={10} style={{ verticalAlign: -1 }} /> Note</span>}
                     </div>
-                    {editing && (
-                      <div className="admin-dash-note-editor">
-                        <textarea
-                          autoFocus
-                          rows={2}
-                          placeholder="A note shown with this story (e.g. 'New episode every Friday')"
-                          value={note}
-                          onChange={(e) => setNote(p.id, e.target.value)}
-                        />
-                        <button type="button" className="admin-dash-icon-btn" onClick={() => setEditingNoteId(null)}>
-                          <Check size={15} />
-                        </button>
-                      </div>
-                    )}
                   </div>
-                  <div className="admin-dash-story-actions">
-                    <button
-                      type="button"
-                      className={`admin-dash-icon-btn${inHero ? ' on' : ''}`}
-                      title={inHero ? 'Remove from hero' : 'Show in hero banner'}
-                      onClick={() => toggleHero(p.id)}
-                      disabled={!inHero && state.heroIds.length >= MAX_HERO}
-                    >
-                      <Star size={15} fill={inHero ? 'currentColor' : 'none'} />
-                    </button>
-                    <button
-                      type="button"
-                      className={`admin-dash-icon-btn${note ? ' on' : ''}`}
-                      title="Series note"
-                      onClick={() => setEditingNoteId(editing ? null : p.id)}
-                    >
-                      <StickyNote size={15} />
-                    </button>
-                  </div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -179,7 +210,7 @@ export default function AdminDashboard() {
               <h3><Star size={15} /> Hero banner picks</h3>
             </div>
             {heroSeries.length === 0 ? (
-              <div className="admin-dash-empty">Star up to {MAX_HERO} stories on the left to feature them in the {platform === 'app' ? "app's" : "website's"} hero banner.</div>
+              <div className="admin-dash-empty">Open a story on the left and turn on "Show in hero banner" to feature up to {MAX_HERO} stories in the {platform === 'app' ? "app's" : "website's"} hero banner.</div>
             ) : (
               <div className="admin-dash-hero-list">
                 {heroSeries.map((p, i) => (
@@ -234,19 +265,33 @@ export default function AdminDashboard() {
                 value={state.popup.buttonLabel}
                 onChange={(e) => setPopup({ buttonLabel: e.target.value })}
               />
-              <input
-                placeholder="Button link / series id"
+              <select
                 disabled={!state.popup.enabled}
-                value={state.popup.buttonLink}
-                onChange={(e) => setPopup({ buttonLink: e.target.value })}
-              />
+                value={state.popup.seriesId}
+                onChange={(e) => setPopup({ seriesId: e.target.value })}
+              >
+                <option value="">Opens no story (just closes)</option>
+                {playlists.map((p) => (
+                  <option key={p.id} value={p.id}>{p.title}</option>
+                ))}
+              </select>
             </div>
-            {state.popup.enabled && (state.popup.title || state.popup.message) && (
-              <div className="admin-dash-popup-preview">
-                <div className="admin-dash-popup-preview-title">{state.popup.title || 'Popup title'}</div>
-                <div className="admin-dash-popup-preview-msg">{state.popup.message || 'Popup message'}</div>
-                {state.popup.buttonLabel && <div className="admin-dash-popup-preview-btn">{state.popup.buttonLabel}</div>}
-              </div>
+
+            {state.popup.enabled && (
+              <>
+                <div className="admin-dash-popup-preview-label">Preview - how it will look to a user</div>
+                <div className="admin-dash-popup-preview-screen">
+                  <div className="admin-dash-popup-preview-dim" />
+                  <div className="admin-dash-popup-preview">
+                    {popupSeries?.imageUrl && (
+                      <div className="admin-dash-popup-preview-cover" style={{ backgroundImage: `url(${popupSeries.imageUrl})` }} />
+                    )}
+                    <div className="admin-dash-popup-preview-title">{state.popup.title || 'Popup title'}</div>
+                    <div className="admin-dash-popup-preview-msg">{state.popup.message || 'Popup message'}</div>
+                    <div className="admin-dash-popup-preview-btn">{state.popup.buttonLabel || (popupSeries ? `Open ${popupSeries.title}` : 'OK')}</div>
+                  </div>
+                </div>
+              </>
             )}
           </section>
 
@@ -279,7 +324,7 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      <div className="admin-dash-footnote">UI only for now - nothing here is saved to the server yet.</div>
+      <div className="admin-dash-footnote">Hero picks, notes, banner, popup and offers are UI only for now - nothing there is saved to the server yet. Editing a story itself is the real, working admin edit.</div>
     </div>
   );
 }
