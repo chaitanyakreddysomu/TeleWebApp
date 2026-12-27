@@ -36,9 +36,11 @@ function sortEpisodes(episodes) {
 
 // null = paid-series rules don't apply to this user/playlist. Otherwise
 // { locked, price }, where locked: false means they have the full series.
-async function getSeriesGate(telegramId, playlistId) {
+// `knownPlaylist` lets a caller that already fetched this row (episodes.js)
+// skip re-fetching the same playlist a second time on every call.
+async function getSeriesGate(telegramId, playlistId, knownPlaylist) {
   if (!(await isGatedUser(telegramId))) return null;
-  const [playlist] = await sbFetch(`playlists?select=*&id=eq.${encodeURIComponent(playlistId)}`);
+  const playlist = knownPlaylist || (await sbFetch(`playlists?select=*&id=eq.${encodeURIComponent(playlistId)}`))[0];
   if (!playlist?.is_paid) return null;
   // Per-episode pricing has no whole-series purchase at all - every episode
   // past the free preview is bought on its own (see applyPerEpisodePricing),

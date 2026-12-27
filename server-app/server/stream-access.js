@@ -7,7 +7,35 @@ const { isGatedUser } = require('../backend/_lib/paid-mode');
 const { getBoughtEpisodeIds } = require('../backend/_lib/episode-unlocks');
 const { isEpisodeCoveredByPurchasedMembership } = require('../backend/_lib/membership');
 
+// A single playback session can fire many Range sub-requests as the <audio>
+// element buffers/seeks, each re-running this whole check from scratch. Once
+// Paid mode is on that's several Supabase round trips repeated back-to-back
+// for the same user+episode within the same few seconds - cached briefly so
+// only the first one actually hits the DB.
+const CACHE_MS = 60 * 1000;
+const cache = new Map(); // `${telegramId}:${episodeId}` -> { allowed, expiresAt }
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, v] of cache) {
+    if (v.expiresAt <= now) cache.delete(key);
+  }
+}, 5 * 60 * 1000).unref();
+
 async function checkEpisodeAccess({ telegramId, episodeId }) {
+  const key = `${telegramId}:${episodeId}`;
+  const hit = cache.get(key);
+  if (hit && hit.expiresAt > Date.now()) return true;
+
+  const allowed = await checkEpisodeAccessUncached({ telegramId, episodeId });
+  // Only cache a grant, never a denial - a denial can flip to allowed the
+  // instant the user finishes a purchase, and that has to show up on the
+  // very next request, not up to a minute later.
+  if (allowed) cache.set(key, { expiresAt: Date.now() + CACHE_MS });
+  return allowed;
+}
+
+async function checkEpisodeAccessUncached({ telegramId, episodeId }) {
   try {
     // While Paid mode is off this costs ordinary users no Supabase calls.
     if (!(await isGatedUser(telegramId))) return true;

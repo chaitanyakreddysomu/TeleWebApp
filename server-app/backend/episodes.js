@@ -54,7 +54,7 @@ exports.handler = async (event) => {
       // the membership's own title instead would be useless/misleading.
       + (isMembership ? ',playlist_id' : '');
   const episodes = isMembership
-    ? await getMembershipEpisodes(playlistRow, selectFields)
+    ? await getMembershipEpisodes(playlistRow, selectFields, isAdmin)
     : await episodeRows(
         `episodes?select=${selectFields}&playlist_id=eq.${encodeURIComponent(playlistId)}&order=created_at.asc`,
         isAdmin
@@ -100,7 +100,7 @@ exports.handler = async (event) => {
   // which can each be bought without buying the series. Membership playlists
   // get 0 free preview - fully paid, nothing to show before unlocking.
   const freeCount = freePreviewCount(playlistRow);
-  const gate = await getSeriesGate(telegramId, playlistId);
+  const gate = await getSeriesGate(telegramId, playlistId, playlistRow);
   const seriesLocked = !!gate?.locked && items.length > freeCount;
   const series = seriesLocked
     ? {

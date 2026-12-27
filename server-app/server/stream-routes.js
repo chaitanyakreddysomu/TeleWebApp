@@ -271,16 +271,16 @@ async function playlistImageHandler(req, res) {
   const fileId = rows[0]?.image_file_id;
   if (!fileId) return res.status(404).send('No image set for this playlist');
 
-  const fileInfoRes = await fetchWithRetry(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${fileId}`, {
-    signal: AbortSignal.timeout(15000),
-  });
-  const fileInfo = await fileInfoRes.json();
-  if (!fileInfo.ok) {
-    console.error(`playlist-image: getFile failed for playlist ${playlistId}, file_id ${fileId}:`, fileInfo.description);
-    return res.status(502).send(`Could not resolve file from Telegram: ${fileInfo.description || 'unknown error'}`);
+  // Same cache resolveFileUrl already gives audio file_ids (see above) -
+  // without it, every user's first load re-resolved every playlist cover
+  // from Telegram from scratch, one getFile call per image per user.
+  let fileUrl;
+  try {
+    fileUrl = await resolveFileUrl(fileId);
+  } catch (err) {
+    console.error(`playlist-image: getFile failed for playlist ${playlistId}, file_id ${fileId}:`, err.message);
+    return res.status(502).send(`Could not resolve file from Telegram: ${err.message}`);
   }
-
-  const fileUrl = `https://api.telegram.org/file/bot${process.env.TELEGRAM_BOT_TOKEN}/${fileInfo.result.file_path}`;
   const tgRes = await fetchWithRetry(fileUrl, { signal: AbortSignal.timeout(15000) }, 1);
 
   res.status(tgRes.status);

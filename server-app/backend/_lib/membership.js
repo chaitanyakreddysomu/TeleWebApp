@@ -37,6 +37,9 @@ async function setMembershipSources(playlistId, seriesIds) {
   }
   sourcesCache.delete(playlistId);
   countCache.delete(playlistId);
+  for (const key of episodesCache.keys()) {
+    if (key.startsWith(`${playlistId}::`)) episodesCache.delete(key);
+  }
 }
 
 function nextMonth(dateStr) {
@@ -46,16 +49,27 @@ function nextMonth(dateStr) {
 }
 
 // Episodes auto-included in a membership playlist: everything uploaded
-// within [month_start, month_end) to one of its source series. Computed
-// fresh every call - nothing is cached, nothing is physically moved.
-async function getMembershipEpisodes(playlist, selectFields = '*') {
-  const seriesIds = await getMembershipSources(playlist.id);
-  if (!seriesIds.length || !playlist.month_start) return [];
-  const end = playlist.month_end || nextMonth(playlist.month_start);
-  return sbFetchAll(
-    `episodes?select=${selectFields}&playlist_id=in.(${seriesIds.join(',')})` +
-      `&created_at=gte.${playlist.month_start}&created_at=lt.${end}&order=created_at.asc`
-  );
+// within [month_start, month_end) to one of its source series. Nothing is
+// physically moved - cached briefly like sourcesCache/countCache above, since
+// this ran a fresh multi-series episode fetch on every /api/episodes call.
+const episodesCache = new Map(); // `${playlistId}::${selectFields}` -> { rows: Promise, expiresAt }
+
+async function getMembershipEpisodes(playlist, selectFields = '*', fresh = false) {
+  const key = `${playlist.id}::${selectFields}`;
+  const hit = episodesCache.get(key);
+  if (!fresh && hit && hit.expiresAt > Date.now()) return hit.rows;
+
+  const seriesIds = await getMembershipSources(playlist.id, fresh);
+  const rowsPromise =
+    !seriesIds.length || !playlist.month_start
+      ? Promise.resolve([])
+      : sbFetchAll(
+          `episodes?select=${selectFields}&playlist_id=in.(${seriesIds.join(',')})` +
+            `&created_at=gte.${playlist.month_start}&created_at=lt.${playlist.month_end || nextMonth(playlist.month_start)}&order=created_at.asc`
+        );
+  episodesCache.set(key, { rows: rowsPromise, expiresAt: Date.now() + CACHE_MS });
+  rowsPromise.catch(() => episodesCache.delete(key));
+  return rowsPromise;
 }
 
 async function getMembershipEpisodeCount(playlist, knownSeriesIds, fresh = false) {

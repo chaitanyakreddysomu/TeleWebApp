@@ -20,10 +20,18 @@ function lastNumberFromFileName(fileName) {
 }
 
 // For playlists in "last episode number" mode, the displayed count is the
-// highest episode number among uploaded files - recomputed here on every
-// (cache-window) read so it tracks new uploads instead of a saved snapshot.
-async function lastEpisodeNumbers(playlistIds) {
+// highest episode number among uploaded files - recomputed on a short cache
+// window (like listPlaylists below) so it tracks new uploads without pulling
+// every file_name (one of these playlists has 1600+ episodes) on every call.
+const LAST_EPISODE_CACHE_MS = 60 * 1000;
+let lastEpisodeCache = null; // { key, max, expiresAt }
+
+async function lastEpisodeNumbers(playlistIds, fresh) {
   if (!playlistIds.length) return {};
+  const key = playlistIds.slice().sort().join(',');
+  if (!fresh && lastEpisodeCache && lastEpisodeCache.key === key && lastEpisodeCache.expiresAt > Date.now()) {
+    return lastEpisodeCache.max;
+  }
   const rows = await sbFetchAll(
     `episodes?select=playlist_id,file_name&playlist_id=in.(${playlistIds.join(',')})`
   );
@@ -32,6 +40,7 @@ async function lastEpisodeNumbers(playlistIds) {
     const n = lastNumberFromFileName(r.file_name);
     if (n != null) max[r.playlist_id] = Math.max(max[r.playlist_id] || 0, n);
   }
+  lastEpisodeCache = { key, max, expiresAt: Date.now() + LAST_EPISODE_CACHE_MS };
   return max;
 }
 
@@ -94,7 +103,8 @@ exports.handler = async (event) => {
       );
 
   const lastCounts = await lastEpisodeNumbers(
-    visiblePlaylists.filter((p) => p.episode_count_use_last).map((p) => p.id)
+    visiblePlaylists.filter((p) => p.episode_count_use_last).map((p) => p.id),
+    isAdmin
   );
   // Series notes are shared between app and web (always kept on the app
   // platform's config, since the hero/notes editor in the admin only edits
