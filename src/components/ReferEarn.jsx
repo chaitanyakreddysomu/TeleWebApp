@@ -114,8 +114,9 @@ export default function ReferEarn({ onBack }) {
             <div className="refer-milestones">
               {info.milestones.map((m) => {
                 const claimed = claimedIds.has(m.id);
-                const reached = info.referralCount >= m.referrals;
-                const pct = Math.min(100, (info.referralCount / m.referrals) * 100);
+                const progress = m.progress || 0;
+                const reached = progress >= m.referrals;
+                const pct = Math.min(100, (progress / m.referrals) * 100);
                 return (
                   <div className="usage-card refer-milestone-card" key={m.id}>
                     <div className="usage-card-title">🎁 Refer {m.referrals}, earn {m.bonusCoins} bonus coins</div>
@@ -127,7 +128,7 @@ export default function ReferEarn({ onBack }) {
                         />
                       </div>
                       <div className="usage-bar-label">
-                        {Math.min(info.referralCount, m.referrals)} / {m.referrals}
+                        {Math.min(progress, m.referrals)} / {m.referrals}
                       </div>
                     </div>
                     <button

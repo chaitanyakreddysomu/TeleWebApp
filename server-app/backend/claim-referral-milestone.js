@@ -3,7 +3,7 @@ const { sbFetch } = require('./_lib/supabase');
 const { addCoins } = require('./_lib/access');
 const { sendPush } = require('./_lib/push');
 const { getReferralConfig } = require('./_lib/custom-config');
-const { getReferralStats } = require('./_lib/referrals');
+const { milestoneSinceIso, getReferralCountSince } = require('./_lib/referrals');
 
 // Called when the user taps "Claim" on a reached referral milestone (Refer &
 // Earn page, web and app). The client's own progress bar is just a preview -
@@ -22,8 +22,11 @@ exports.handler = async (event) => {
   const milestone = milestones.find((m) => String(m.id) === String(milestoneId));
   if (!milestone) return { statusCode: 400, body: JSON.stringify({ error: 'Unknown milestone' }) };
 
-  const { count } = await getReferralStats(telegramId);
-  if (count < milestone.referrals) {
+  // Only referrals made after this milestone was actually added count -
+  // someone who already had referrals sitting on their account before the
+  // admin created it doesn't get to claim it for free.
+  const progress = await getReferralCountSince(telegramId, milestoneSinceIso(milestone));
+  if (progress < milestone.referrals) {
     return { statusCode: 200, body: JSON.stringify({ ok: false, reason: 'not reached' }) };
   }
 

@@ -1,6 +1,6 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { isGatedUser } = require('./_lib/paid-mode');
-const { getReferralStats, getReferralItems, getClaimedMilestoneIds } = require('./_lib/referrals');
+const { getReferralStats, getReferralItems, getClaimedMilestoneIds, milestoneSinceIso, getReferralCountSince } = require('./_lib/referrals');
 const { getReferralConfig } = require('./_lib/custom-config');
 
 // The signed-in user's own Refer & Earn stats: their personal share link, how
@@ -28,6 +28,17 @@ exports.handler = async (event) => {
     getClaimedMilestoneIds(telegramId),
   ]);
 
+  // Each milestone only counts referrals made after the admin actually added
+  // it - someone who already had 10 referrals before a "refer 5" milestone
+  // existed doesn't get to claim it instantly, they start from 0 like anyone
+  // new (see milestoneSinceIso).
+  const milestones = await Promise.all(
+    referralConfig.milestones.map(async (m) => ({
+      ...m,
+      progress: await getReferralCountSince(telegramId, milestoneSinceIso(m)),
+    }))
+  );
+
   return {
     statusCode: 200,
     body: JSON.stringify({
@@ -35,7 +46,7 @@ exports.handler = async (event) => {
       referralCount: stats.count,
       earnedCoins: stats.earnedCoins,
       coinsPerReferral: referralConfig.coinsPerReferral,
-      milestones: referralConfig.milestones,
+      milestones,
       claimedMilestoneIds,
       items: page.items,
       hasMore: page.hasMore,

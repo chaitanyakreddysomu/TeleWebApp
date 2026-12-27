@@ -61,4 +61,27 @@ async function getClaimedMilestoneIds(telegramId) {
   }
 }
 
-module.exports = { PAGE_SIZE, getReferralStats, getReferralItems, getClaimedMilestoneIds };
+// A milestone's id is its creation timestamp (see AdminDashboard.jsx's
+// addMilestone: `id: Date.now()`) - reused here as the cutoff so a milestone
+// only ever counts referrals made after the admin actually added it, never
+// referrals someone already had sitting on their account beforehand.
+function milestoneSinceIso(milestone) {
+  const since = new Date(Number(milestone.id));
+  return isNaN(since.getTime()) ? new Date(0).toISOString() : since.toISOString();
+}
+
+async function getReferralCountSince(telegramId, sinceIso) {
+  const rows = await sbFetch(
+    `referrals?select=referred_telegram_id&referrer_telegram_id=eq.${encodeURIComponent(telegramId)}&created_at=gte.${encodeURIComponent(sinceIso)}`
+  );
+  return rows.length;
+}
+
+module.exports = {
+  PAGE_SIZE,
+  getReferralStats,
+  getReferralItems,
+  getClaimedMilestoneIds,
+  milestoneSinceIso,
+  getReferralCountSince,
+};
