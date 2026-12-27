@@ -162,7 +162,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
     setEditError('');
     try {
       await onEditEpisode(editing.id, {
-        title: editing.title.trim(),
+        fileName: editing.title.trim(),
         isPaid: editing.isPaid,
         ...(editing.isPaid ? { priceCoins: Number(editing.price) } : {}),
       });
@@ -768,7 +768,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
             <h3>Edit episode</h3>
             <form onSubmit={saveEdit}>
               <label>
-                Episode title
+                Episode name
                 <input
                   type="text"
                   value={editing.title}
@@ -1082,7 +1082,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                   <button
                     type="button"
                     className="episode-edit-btn"
-                    aria-label="Edit episode title"
+                    aria-label="Edit episode name"
                     onClick={(e) => {
                       e.stopPropagation();
                       setEditError('');

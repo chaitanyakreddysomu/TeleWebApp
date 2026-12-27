@@ -53,7 +53,7 @@ async function handleSeriesCommand(chatId) {
   if (!list.length) return sendMessage(chatId, 'No series found.');
 
   const lines = list.map(
-    (p, i) => `${i + 1}. ${escapeHtml(p.title)} - <a href="${MINI_APP_URL}?startapp=pl_${p.id}">click here</a>`
+    (p, i) => `${i + 1}. <b>${escapeHtml(p.title)}</b> - <a href="${MINI_APP_URL}?startapp=pl_${p.id}">click here</a>`
   );
   const parts = chunkLines(lines);
   for (let i = 0; i < parts.length; i++) {

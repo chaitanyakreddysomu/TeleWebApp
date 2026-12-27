@@ -9,20 +9,29 @@ exports.handler = async (event) => {
     return { statusCode: 403, body: JSON.stringify({ error: 'Admin only' }) };
   }
 
-  let episodeId, title, isPaid, priceCoins;
+  let episodeId, fileName, isPaid, priceCoins;
   try {
     const body = JSON.parse(event.body || '{}');
     episodeId = body.episodeId;
-    title = body.title;
+    fileName = body.fileName;
     isPaid = body.isPaid;
     priceCoins = body.priceCoins;
   } catch {
     return { statusCode: 400, body: JSON.stringify({ error: 'Invalid JSON body' }) };
   }
   if (!episodeId) return { statusCode: 400, body: JSON.stringify({ error: 'episodeId is required' }) };
-  if (!title || !title.trim()) return { statusCode: 400, body: JSON.stringify({ error: 'title is required' }) };
+  if (!fileName || !fileName.trim()) return { statusCode: 400, body: JSON.stringify({ error: 'fileName is required' }) };
 
-  const patch = { title: title.trim() };
+  // The displayed "title" is file_name itself (episodes.title is always kept
+  // null - see episode-cleanup.js) - this used to patch title instead, which
+  // nothing reads any more and the nightly cleanup job nulls straight back
+  // out, so the edit silently had no visible effect.
+  const [existing] = await sbFetch(`episodes?select=file_name&id=eq.${encodeURIComponent(episodeId)}`);
+  if (!existing) return { statusCode: 404, body: JSON.stringify({ error: 'Episode not found' }) };
+  const extMatch = existing.file_name?.match(/\.[a-zA-Z0-9]{2,5}$/);
+  const ext = extMatch ? extMatch[0] : '';
+
+  const patch = { file_name: `${fileName.trim()}${ext}` };
   if (typeof isPaid === 'boolean') patch.is_paid = isPaid;
   if (priceCoins !== undefined) {
     if (!Number.isInteger(priceCoins) || priceCoins < 1) {
