@@ -976,7 +976,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
             {countLabel} episode{episodeCount === 1 ? '' : 's'}
           </div>
         )}
-        {seriesLocked && !listLoading && (
+        {seriesLocked && !listLoading && advancedCount === 0 && (
           <label className="advanced-toggle">
             <input
               type="checkbox"
@@ -986,7 +986,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
             Advanced episodes
           </label>
         )}
-        {(isMembership ? membershipRanges.length > 1 || advancedCount > 0 : !seriesLocked && (ranges.length > 1 || advancedCount > 0)) && (
+        {(isMembership ? membershipRanges.length > 1 || advancedCount > 0 : ranges.length > 1 || advancedCount > 0) && (
           <div className="range-dropdown-wrap">
             <button type="button" className="range-dropdown-btn" onClick={() => setShowRangeMenu((v) => !v)}>
               {onlyAdvanced
