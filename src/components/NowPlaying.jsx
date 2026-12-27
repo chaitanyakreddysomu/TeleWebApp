@@ -41,6 +41,8 @@ export default function NowPlaying({
   const pct = duration ? (progress / duration) * 100 : 0;
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
   const [closing, setClosing] = useState(false);
+  const art = episode.seriesImageUrl || playlist?.imageUrl;
+  const subtitle = episode.seriesTitle || episode.performer || playlist?.title || '';
 
   function selectSpeed(rate) {
     setSpeed(rate);
@@ -61,8 +63,8 @@ export default function NowPlaying({
       </button>
 
       <div className="now-playing-art">
-        {playlist?.imageUrl ? (
-          <img src={playlist.imageUrl} alt="" draggable={false} onContextMenu={(e) => e.preventDefault()} />
+        {art ? (
+          <img src={art} alt="" draggable={false} onContextMenu={(e) => e.preventDefault()} />
         ) : (
           <div className="now-playing-art-fallback">🎧</div>
         )}
@@ -70,7 +72,7 @@ export default function NowPlaying({
 
       <div className="now-playing-info">
         <div className="now-playing-title">{stripExtension(episode.file_name) || episode.title || 'Untitled'}</div>
-        <div className="now-playing-subtitle">{episode.performer || playlist?.title || ''}</div>
+        <div className="now-playing-subtitle">{subtitle}</div>
       </div>
 
       <div className="now-playing-seek-row">
