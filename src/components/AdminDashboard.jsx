@@ -42,7 +42,7 @@ const emptyPlatformState = () => ({
   note: { enabled: false, text: '' },
   popup: { enabled: false, title: '', message: '', buttonLabel: '', seriesId: '', milestoneIndex: '', imageOnly: false, imageUrl: '' },
   offers: [],
-  notification: { title: '', message: '' }, // local only - sending one needs a new backend endpoint
+  notification: { title: '', message: '' },
 });
 
 export default function AdminDashboard() {
@@ -63,6 +63,8 @@ export default function AdminDashboard() {
   const [seriesNotes, setSeriesNotes] = useState({});
   const [referral, setReferral] = useState({ coinsPerReferral: 5, milestones: [] });
   const [saveMsg, setSaveMsg] = useState('');
+  const [sendingNotification, setSendingNotification] = useState(false);
+  const [notificationResult, setNotificationResult] = useState('');
 
   const [editingPlaylist, setEditingPlaylist] = useState(null);
   const [editEpisodes, setEditEpisodes] = useState([]);
@@ -128,10 +130,10 @@ export default function AdminDashboard() {
           ]).then(([appCfg, webCfg]) => {
             setHeroIds(appCfg.heroIds || []);
             setSeriesNotes(appCfg.seriesNotes || {});
-            setCustom({
-              app: { note: appCfg.note, popup: appCfg.popup, offers: appCfg.offers, notification: { title: '', message: '' } },
-              web: { note: webCfg.note, popup: webCfg.popup, offers: webCfg.offers, notification: { title: '', message: '' } },
-            });
+            setCustom((c) => ({
+              app: { note: appCfg.note, popup: appCfg.popup, offers: appCfg.offers, notification: c.app.notification },
+              web: { note: webCfg.note, popup: webCfg.popup, offers: webCfg.offers, notification: c.web.notification },
+            }));
           }).catch(() => {});
         }
       } catch (err) {
@@ -167,6 +169,23 @@ export default function AdminDashboard() {
   const removeOffer = (id) => setCustom((c) => ({ ...c, [platform]: { ...c[platform], offers: c[platform].offers.filter((o) => o.id !== id) } }));
   const saveOffers = () => persistPlatform(platform, { offers: state.offers });
   const setNotification = (patch) => setCustom((c) => ({ ...c, [platform]: { ...c[platform], notification: { ...c[platform].notification, ...patch } } }));
+  async function sendNotification() {
+    const { title, message } = state.notification;
+    setSendingNotification(true);
+    setNotificationResult('');
+    try {
+      const res = await api('/api/admin-send-notification', {
+        method: 'POST',
+        body: JSON.stringify({ title, message, platform }),
+      });
+      setNotificationResult(`Sent to ${res.sent} of ${res.total} ${platform} users${res.failed ? ` (${res.failed} failed)` : ''}.`);
+      setNotification({ title: '', message: '' });
+    } catch (err) {
+      setNotificationResult(`Failed: ${err.message}`);
+    } finally {
+      setSendingNotification(false);
+    }
+  }
 
   const setCoinsPerReferral = (value) => setReferral((s) => ({ ...s, coinsPerReferral: value }));
   const saveCoinsPerReferral = () => persistReferral({ coinsPerReferral: referral.coinsPerReferral });
@@ -385,12 +404,18 @@ export default function AdminDashboard() {
               value={state.notification.message}
               onChange={(e) => setNotification({ message: e.target.value })}
             />
-            <button type="button" disabled={!state.notification.title && !state.notification.message}>Send to all {platform === 'app' ? 'app' : 'web'} users</button>
-            <div className="admin-dash-empty" style={{ marginTop: 10 }}>Idea for later: a real send needs a new backend endpoint - this is UI only for now.</div>
+            <button
+              type="button"
+              disabled={sendingNotification || (!state.notification.title && !state.notification.message)}
+              onClick={sendNotification}
+            >
+              {sendingNotification ? 'Sending…' : `Send to all ${platform === 'app' ? 'app' : 'web'} users`}
+            </button>
+            {notificationResult && <div className="admin-dash-empty" style={{ marginTop: 10 }}>{notificationResult}</div>}
           </section>
         )}
 
-        <div className="admin-dash-footnote">Hero picks, series notes, the note banner, popup and referrals are saved to the server. Offers and notifications are still UI only - notifications need a new backend endpoint to actually send.</div>
+        <div className="admin-dash-footnote">Hero picks, series notes, the note banner, popup, referrals and offers are saved to the server. Notifications send immediately - app users get a push notification, web users get a Telegram message.</div>
       </div>
     </div>
   );

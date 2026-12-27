@@ -1,7 +1,7 @@
 const admin = require('firebase-admin');
 const { getMessaging } = require('firebase-admin/messaging');
 
-const { sbFetch } = require('./supabase');
+const { sbFetch, sbFetchAll } = require('./supabase');
 
 // The service account key can't live in a plain env var as-is (its
 // private_key has embedded newlines) - stored base64-encoded instead.
@@ -45,4 +45,27 @@ async function sendPush(telegramId, { title, body }) {
   }
 }
 
-module.exports = { sendPush };
+// Sends to every registered device (admin's "Send to all app users" broadcast).
+// FCM's multicast call caps at 500 tokens per request, hence the chunking.
+async function sendPushToAll({ title, body }) {
+  const firebaseApp = getApp();
+  if (!firebaseApp) throw new Error('Push isn\'t configured (missing FIREBASE_SERVICE_ACCOUNT_BASE64)');
+
+  const rows = await sbFetchAll('push_tokens?select=token');
+  const tokens = [...new Set(rows.map((r) => r.token).filter(Boolean))];
+  const total = tokens.length;
+
+  let sent = 0;
+  let failed = 0;
+  const CHUNK = 500;
+  for (let i = 0; i < tokens.length; i += CHUNK) {
+    const chunk = tokens.slice(i, i + CHUNK);
+    const res = await getMessaging(firebaseApp).sendEachForMulticast({ tokens: chunk, notification: { title, body } });
+    sent += res.successCount;
+    failed += res.failureCount;
+  }
+
+  return { total, sent, failed };
+}
+
+module.exports = { sendPush, sendPushToAll };
