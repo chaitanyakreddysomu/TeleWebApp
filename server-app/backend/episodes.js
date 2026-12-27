@@ -62,10 +62,17 @@ exports.handler = async (event) => {
 
   if (isMembership && episodes.length) {
     const seriesIds = [...new Set(episodes.map((ep) => ep.playlist_id))];
-    const seriesRows = await sbFetch(`playlists?select=id,title&id=in.(${seriesIds.join(',')})`);
-    const titleById = new Map(seriesRows.map((s) => [s.id, s.title]));
+    const seriesRows = await sbFetch(`playlists?select=id,title,image_file_id&id=in.(${seriesIds.join(',')})`);
+    const infoById = new Map(seriesRows.map((s) => [s.id, s]));
     for (const ep of episodes) {
-      ep.seriesTitle = titleById.get(ep.playlist_id) || null;
+      const info = infoById.get(ep.playlist_id);
+      ep.seriesTitle = info?.title || null;
+      // A membership mixes several series together - each episode should show
+      // its own source series' cover, not the membership playlist's own (which
+      // would be the same image for every row/mini player/full player).
+      ep.seriesImageUrl = info?.image_file_id
+        ? `/api/playlist-image?playlistId=${ep.playlist_id}&v=${encodeURIComponent(info.image_file_id)}`
+        : null;
       if (!isAdmin) delete ep.playlist_id; // matches the normal (non-membership) non-admin shape
     }
   }

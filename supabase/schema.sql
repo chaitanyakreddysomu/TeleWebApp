@@ -207,6 +207,24 @@ create table if not exists referrals (
 create index if not exists referrals_referrer_idx on referrals (referrer_telegram_id);
 alter table referrals enable row level security;
 
+-- One row per (user, milestone) a referral-count bonus has actually been paid
+-- for - see claim-referral-milestone.js. The unique pair is what makes a
+-- repeat claim (double-tap, retried request) a silent no-op instead of a
+-- second coin award; referrals_required/coins_awarded are copied in at claim
+-- time so this row's history stays meaningful even if the admin edits or
+-- removes that milestone later.
+create table if not exists referral_milestone_claims (
+  id bigserial primary key,
+  telegram_id text not null,
+  milestone_id bigint not null,
+  referrals_required integer not null,
+  coins_awarded integer not null,
+  created_at timestamptz not null default now(),
+  unique (telegram_id, milestone_id)
+);
+create index if not exists referral_milestone_claims_telegram_idx on referral_milestone_claims (telegram_id);
+alter table referral_milestone_claims enable row level security;
+
 -- Single-row key/value table for app-wide toggles the admin can flip from the
 -- app itself (no code push needed) - e.g. premium_only_mode. One row per key,
 -- value is jsonb so booleans/numbers/strings all fit without separate columns.

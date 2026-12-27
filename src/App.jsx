@@ -999,6 +999,7 @@ export default function App() {
         dismissed={popupDismissed || appConfig?.popupSeenToday}
         onDismiss={() => setPopupDismissed(true)}
         onOpenSeries={openPlaylist}
+        onOpenReferrals={openReferEarn}
       />
       {showHeader && (
         <header>

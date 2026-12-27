@@ -7,14 +7,14 @@ import { api } from '../api.js';
 // Supports a plain image-only variant (no title/message), for things like a
 // New Year banner. Tapping it either opens a series, opens an external link
 // in a new tab, or just closes - whatever the admin picked (see popup.action).
-export default function TopPopup({ popup, milestone, playlists, dismissed, onDismiss, onOpenSeries }) {
+export default function TopPopup({ popup, milestone, playlists, dismissed, onDismiss, onOpenSeries, onOpenReferrals }) {
   if (!popup?.enabled || dismissed) return null;
 
   // Falls back to the old shape (no "action" field, just a seriesId) for a
   // popup saved before this option existed.
   const action = popup.action || (popup.seriesId ? 'series' : 'none');
   const series = action === 'series' && popup.seriesId ? playlists.find((p) => p.id === popup.seriesId) : null;
-  const canTap = action === 'series' ? !!series : action === 'link' ? !!popup.link : false;
+  const canTap = action === 'series' ? !!series : action === 'link' ? !!popup.link : action === 'referrals';
 
   function close() {
     onDismiss();
@@ -30,6 +30,8 @@ export default function TopPopup({ popup, milestone, playlists, dismissed, onDis
       const tg = window.Telegram?.WebApp;
       if (tg?.openLink) tg.openLink(popup.link, { try_instant_view: false });
       else window.open(popup.link, '_blank', 'noopener,noreferrer');
+    } else if (action === 'referrals') {
+      onOpenReferrals?.();
     }
   }
 
@@ -55,7 +57,7 @@ export default function TopPopup({ popup, milestone, playlists, dismissed, onDis
           {popup.message && <div className="top-popup-msg">{popup.message}</div>}
           {milestone && <div className="top-popup-milestone">🎁 Refer {milestone.referrals}, earn {milestone.bonusCoins} bonus coins</div>}
           <button type="button" className="top-popup-btn" onClick={canTap ? open : close}>
-            {popup.buttonLabel || (series ? `Open ${series.title}` : canTap ? 'Open' : 'OK')}
+            {popup.buttonLabel || (series ? `Open ${series.title}` : action === 'referrals' ? 'View referrals' : canTap ? 'Open' : 'OK')}
           </button>
         </div>
       </div>

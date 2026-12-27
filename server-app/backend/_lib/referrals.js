@@ -42,4 +42,23 @@ async function getReferralItems(telegramId, offset = 0) {
   return { items, hasMore };
 }
 
-module.exports = { PAGE_SIZE, getReferralStats, getReferralItems };
+// Which of this user's configured milestones they've already been paid for -
+// see claim-referral-milestone.js, which is the only place that writes rows
+// here. Used so a claimed milestone shows "Claimed" instead of a repeatable
+// "Claim" button.
+async function getClaimedMilestoneIds(telegramId) {
+  // Falls back to "nothing claimed yet" instead of throwing if the SQL for
+  // referral_milestone_claims hasn't been run yet - otherwise a backend
+  // deployed slightly ahead of that migration would 500 referral-info.js for
+  // every user, not just hide the claim buttons.
+  try {
+    const rows = await sbFetch(
+      `referral_milestone_claims?select=milestone_id&telegram_id=eq.${encodeURIComponent(telegramId)}`
+    );
+    return rows.map((r) => r.milestone_id);
+  } catch {
+    return [];
+  }
+}
+
+module.exports = { PAGE_SIZE, getReferralStats, getReferralItems, getClaimedMilestoneIds };

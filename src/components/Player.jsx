@@ -53,6 +53,11 @@ export default function Player({ episode, playlist, playing, loading, progress, 
   }
 
   const pct = duration ? Math.min(100, (progress / duration) * 100) : 0;
+  // A membership mixes several series together - the playing episode's own
+  // source series (episodes.js) should show here, not the membership
+  // playlist's own cover/title, which would be the same for every episode.
+  const art = episode.seriesImageUrl || playlist?.imageUrl;
+  const subtitle = episode.seriesTitle || playlist?.title;
 
   return (
     <div
@@ -68,15 +73,15 @@ export default function Player({ episode, playlist, playing, loading, progress, 
     >
       <div className="player-progress" style={{ width: `${pct}%` }} />
       <div className="player-art" onClick={onOpenFull}>
-        {playlist?.imageUrl ? (
-          <img src={playlist.imageUrl} alt="" draggable={false} onContextMenu={(e) => e.preventDefault()} />
+        {art ? (
+          <img src={art} alt="" draggable={false} onContextMenu={(e) => e.preventDefault()} />
         ) : (
           <div className="player-art-fallback">🎧</div>
         )}
       </div>
       <div className="player-body" onClick={onOpenFull}>
         <div className="player-title">{stripExtension(episode.file_name) || episode.title || 'Untitled'}</div>
-        {playlist?.title && <div className="player-performer">{playlist.title}</div>}
+        {subtitle && <div className="player-performer">{subtitle}</div>}
       </div>
       <div className="player-controls">
         <button

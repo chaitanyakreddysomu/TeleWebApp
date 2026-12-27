@@ -605,7 +605,7 @@ function PopupSection({ state, setPopup, savePopup, playlists, popupSeries, mile
   const milestone = state.popup.milestoneIndex !== '' && state.popup.milestoneIndex != null ? milestones[state.popup.milestoneIndex] : null;
   const action = state.popup.action || (state.popup.seriesId ? 'series' : 'none');
   const disabled = !state.popup.enabled;
-  const buttonText = state.popup.buttonLabel || (action === 'series' && popupSeries ? `Open ${popupSeries.title}` : action === 'none' ? 'OK' : 'Open');
+  const buttonText = state.popup.buttonLabel || (action === 'series' && popupSeries ? `Open ${popupSeries.title}` : action === 'none' ? 'OK' : action === 'referrals' ? 'View referrals' : 'Open');
 
   return (
     <section className="admin-dash-card">
@@ -655,6 +655,7 @@ function PopupSection({ state, setPopup, savePopup, playlists, popupSeries, mile
           <option value="none">Just close it</option>
           <option value="series">Open a story</option>
           <option value="link">Open a link</option>
+          <option value="referrals">Open Refer & Earn</option>
         </select>
         {action === 'series' && (
           <select disabled={disabled} value={state.popup.seriesId ?? ''} onChange={(e) => setPopup({ seriesId: e.target.value })}>

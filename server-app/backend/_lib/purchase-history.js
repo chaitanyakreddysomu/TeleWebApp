@@ -6,10 +6,11 @@ const PAGE_SIZE = 100;
 // every request's Supabase calls bounded even if they tried.
 const MAX_FETCH = 2000;
 
-// One page of a user's purchase/spend timeline: coin top-ups and referral
-// earnings (+) and series/episode unlocks (-), merged from 4 separate tables
-// and re-sorted by date. True offset/limit pagination across heterogeneous
-// unioned sources isn't something a single REST query can do, so this
+// One page of a user's purchase/spend timeline: coin top-ups, referral
+// earnings and referral milestone bonuses (+), and series/episode unlocks
+// (-), merged from 5 separate tables and re-sorted by date. True offset/limit
+// pagination across heterogeneous unioned sources isn't something a single
+// REST query can do, so this
 // re-fetches a growing window from each source (capped at MAX_FETCH) and
 // slices it - simple, and fine at the volumes one person's own history
 // realistically reaches.
@@ -17,7 +18,7 @@ async function getPurchaseHistory(telegramId, offset = 0) {
   const fetchLimit = Math.min(offset + PAGE_SIZE + 1, MAX_FETCH);
   const id = encodeURIComponent(telegramId);
 
-  const [purchases, pending, unlocks, episodes, referrals] = await Promise.all([
+  const [purchases, pending, unlocks, episodes, referrals, milestoneClaims] = await Promise.all([
     sbFetch(`coin_claims?select=id,coins,created_at,resolved_at&telegram_id=eq.${id}&status=eq.approved&order=created_at.desc&limit=${fetchLimit}`),
     // Shown at the top of the timeline too, not just the wallet's "in review"
     // summary - same row the admin is deciding on, so it's here until they do.
@@ -28,6 +29,8 @@ async function getPurchaseHistory(telegramId, offset = 0) {
     sbFetch(`episode_unlocks?select=episode_id,price_coins,created_at,episodes(title,file_name,playlist_id)&telegram_id=eq.${id}&order=created_at.desc&limit=${fetchLimit}`)
       .catch(() => []),
     sbFetch(`referrals?select=referred_telegram_id,coins_awarded,created_at&referrer_telegram_id=eq.${id}&order=created_at.desc&limit=${fetchLimit}`),
+    sbFetch(`referral_milestone_claims?select=milestone_id,referrals_required,coins_awarded,created_at&telegram_id=eq.${id}&order=created_at.desc&limit=${fetchLimit}`)
+      .catch(() => []),
   ]);
 
   const referredIds = referrals.map((r) => r.referred_telegram_id);
@@ -56,9 +59,15 @@ async function getPurchaseHistory(telegramId, offset = 0) {
         at: r.created_at,
       };
     }),
+    ...milestoneClaims.map((m) => ({
+      id: `milestone_${m.milestone_id}`,
+      title: `Referral bonus: refer ${m.referrals_required}`,
+      coins: m.coins_awarded,
+      at: m.created_at,
+    })),
   ].sort((a, b) => new Date(b.at) - new Date(a.at));
 
-  const hitFetchCap = [purchases, unlocks, episodes, referrals].some((rows) => rows.length >= fetchLimit);
+  const hitFetchCap = [purchases, unlocks, episodes, referrals, milestoneClaims].some((rows) => rows.length >= fetchLimit);
   const hasMore = combined.length > offset + PAGE_SIZE || hitFetchCap;
   const items = combined.slice(offset, offset + PAGE_SIZE);
 

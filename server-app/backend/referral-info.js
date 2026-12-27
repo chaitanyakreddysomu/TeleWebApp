@@ -1,6 +1,6 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { isGatedUser } = require('./_lib/paid-mode');
-const { getReferralStats, getReferralItems } = require('./_lib/referrals');
+const { getReferralStats, getReferralItems, getClaimedMilestoneIds } = require('./_lib/referrals');
 const { getReferralConfig } = require('./_lib/custom-config');
 
 // The signed-in user's own Refer & Earn stats: their personal share link, how
@@ -21,10 +21,11 @@ exports.handler = async (event) => {
   }
 
   const offset = parseInt(event.queryStringParameters?.offset, 10) || 0;
-  const [stats, page, referralConfig] = await Promise.all([
+  const [stats, page, referralConfig, claimedMilestoneIds] = await Promise.all([
     getReferralStats(telegramId),
     getReferralItems(telegramId, offset),
     getReferralConfig(),
+    getClaimedMilestoneIds(telegramId),
   ]);
 
   return {
@@ -35,6 +36,7 @@ exports.handler = async (event) => {
       earnedCoins: stats.earnedCoins,
       coinsPerReferral: referralConfig.coinsPerReferral,
       milestones: referralConfig.milestones,
+      claimedMilestoneIds,
       items: page.items,
       hasMore: page.hasMore,
     }),

@@ -118,6 +118,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
   const [showMenu, setShowMenu] = useState(false);
   const [showMissing, setShowMissing] = useState(false);
   const [showDuplicates, setShowDuplicates] = useState(false);
+  const [showAdvanceDuplicates, setShowAdvanceDuplicates] = useState(false);
   const [showOversized, setShowOversized] = useState(false);
   const [movingEpisode, setMovingEpisode] = useState(null);
   const [editing, setEditing] = useState(null); // { id, title, isPaid, price } while the edit popup is open
@@ -268,6 +269,25 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
   });
   const duplicateEpisodeIds = [...duplicateBestByNumber.values()].map((ep) => ep.id);
 
+  // An advance (paid) episode that later got its normal, free release under
+  // the same number is now a duplicate too - but unlike the generic duplicate
+  // case above, which copy to drop isn't ambiguous: always the paid one, since
+  // the free one is the real release and the paid one was just the early-access
+  // copy of it.
+  const numberGroups = new Map();
+  episodes.forEach((ep, i) => {
+    const n = effectiveNumbers[i];
+    if (!numberGroups.has(n)) numberGroups.set(n, []);
+    numberGroups.get(n).push(ep);
+  });
+  const advanceDuplicateNumbers = [...numberGroups.entries()]
+    .filter(([, group]) => group.some((ep) => ep.is_paid) && group.some((ep) => !ep.is_paid))
+    .map(([n]) => n)
+    .sort((a, b) => a - b);
+  const advanceDuplicateEpisodeIds = advanceDuplicateNumbers.flatMap((n) =>
+    numberGroups.get(n).filter((ep) => ep.is_paid).map((ep) => ep.id)
+  );
+
   // Telegram's cloud Bot API refuses to download (and therefore stream) any
   // file over 20MB - these episodes are stuck/unplayable until re-uploaded
   // smaller or a self-hosted Bot API server is in place.
@@ -408,6 +428,18 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                       }}
                     >
                       Duplicate episodes ({duplicateNumbers.length})
+                    </button>
+                  )}
+                  {advanceDuplicateNumbers.length > 0 && (
+                    <button
+                      type="button"
+                      className="dropdown-item"
+                      onClick={() => {
+                        setShowMenu(false);
+                        setShowAdvanceDuplicates(true);
+                      }}
+                    >
+                      Duplicate advance episodes ({advanceDuplicateNumbers.length})
                     </button>
                   )}
                   {oversizedEpisodes.length > 0 && (
@@ -564,6 +596,37 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                 </button>
               )}
               <button type="button" className="modal-close-btn" onClick={() => setShowDuplicates(false)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showAdvanceDuplicates && (
+        <div className="modal-overlay" onClick={() => setShowAdvanceDuplicates(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3>Duplicate advance episodes</h3>
+            <p className="modal-summary">
+              {advanceDuplicateNumbers.length} episode{advanceDuplicateNumbers.length === 1 ? '' : 's'} already released
+              normally still have a paid advance copy
+            </p>
+            <div className="modal-missing-list">{advanceDuplicateNumbers.join(', ')}</div>
+            <div className="modal-btn-row">
+              {onBulkDelete && advanceDuplicateEpisodeIds.length > 0 && (
+                <button
+                  type="button"
+                  className="modal-close-btn modal-select-btn"
+                  onClick={() => {
+                    setSelectedIds(new Set(advanceDuplicateEpisodeIds));
+                    setSelectMode(true);
+                    setShowAdvanceDuplicates(false);
+                  }}
+                >
+                  Select paid copies ({advanceDuplicateEpisodeIds.length})
+                </button>
+              )}
+              <button type="button" className="modal-close-btn" onClick={() => setShowAdvanceDuplicates(false)}>
                 Close
               </button>
             </div>

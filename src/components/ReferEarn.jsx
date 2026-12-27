@@ -13,14 +13,39 @@ export default function ReferEarn({ onBack }) {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [claimedIds, setClaimedIds] = useState(() => new Set());
+  const [claimingId, setClaimingId] = useState(null);
 
   useEffect(() => {
     api('/api/referral-info').then((data) => {
       setInfo(data);
       setItems(data.items || []);
       setHasMore(data.hasMore || false);
+      setClaimedIds(new Set(data.claimedMilestoneIds || []));
     }).catch((err) => setError(err.message));
   }, []);
+
+  async function claimMilestone(milestone) {
+    setClaimingId(milestone.id);
+    try {
+      const res = await api('/api/claim-referral-milestone', {
+        method: 'POST',
+        body: JSON.stringify({ milestoneId: milestone.id }),
+      });
+      if (res.ok && res.awarded) {
+        setClaimedIds((prev) => new Set(prev).add(milestone.id));
+        alert(`Your coins claim for referral is successful - you got ${res.coins} coins.`);
+        const refreshed = await api('/api/referral-info');
+        setInfo(refreshed);
+      } else if (!res.ok) {
+        alert('Not reached yet - keep sharing your link.');
+      }
+    } catch (err) {
+      alert(`Could not claim: ${err.message}`);
+    } finally {
+      setClaimingId(null);
+    }
+  }
 
   async function loadMore() {
     setLoadingMore(true);
@@ -84,6 +109,40 @@ export default function ReferEarn({ onBack }) {
               <div className="refer-stat-label">Coins earned</div>
             </div>
           </div>
+
+          {info.milestones?.length > 0 && (
+            <div className="refer-milestones">
+              {info.milestones.map((m) => {
+                const claimed = claimedIds.has(m.id);
+                const reached = info.referralCount >= m.referrals;
+                const pct = Math.min(100, (info.referralCount / m.referrals) * 100);
+                return (
+                  <div className="usage-card refer-milestone-card" key={m.id}>
+                    <div className="usage-card-title">🎁 Refer {m.referrals}, earn {m.bonusCoins} bonus coins</div>
+                    <div className="usage-bar-row">
+                      <div className="usage-bar-track">
+                        <div
+                          className={`usage-bar-fill ${claimed ? 'usage-bar-ok' : reached ? 'usage-bar-ok' : 'usage-bar-none'}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <div className="usage-bar-label">
+                        {Math.min(info.referralCount, m.referrals)} / {m.referrals}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="profile-admin-action"
+                      disabled={claimed || !reached || claimingId === m.id}
+                      onClick={() => claimMilestone(m)}
+                    >
+                      {claimed ? 'Claimed' : claimingId === m.id ? 'Claiming…' : `Claim ${m.bonusCoins} coins`}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {items.length > 0 && (
             <div className="coin-history" style={{ marginTop: 16 }}>
