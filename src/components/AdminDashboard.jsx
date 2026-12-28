@@ -42,7 +42,7 @@ const emptyPlatformState = () => ({
   note: { enabled: false, text: '' },
   popup: { enabled: false, title: '', message: '', buttonLabel: '', seriesId: '', milestoneIndex: '', imageOnly: false, imageUrl: '' },
   offers: [],
-  notification: { title: '', message: '' },
+  notification: { title: '', message: '', imageUrl: '', action: 'none', seriesId: '' },
 });
 
 export default function AdminDashboard() {
@@ -170,16 +170,23 @@ export default function AdminDashboard() {
   const saveOffers = () => persistPlatform(platform, { offers: state.offers });
   const setNotification = (patch) => setCustom((c) => ({ ...c, [platform]: { ...c[platform], notification: { ...c[platform].notification, ...patch } } }));
   async function sendNotification() {
-    const { title, message } = state.notification;
+    const { title, message, imageUrl, action, seriesId } = state.notification;
     setSendingNotification(true);
     setNotificationResult('');
     try {
       const res = await api('/api/admin-send-notification', {
         method: 'POST',
-        body: JSON.stringify({ title, message, platform }),
+        body: JSON.stringify({
+          title,
+          message,
+          platform,
+          imageUrl: imageUrl || undefined,
+          action,
+          seriesId: action === 'series' ? seriesId || undefined : undefined,
+        }),
       });
       setNotificationResult(`Sent to ${res.sent} of ${res.total} ${platform} users${res.failed ? ` (${res.failed} failed)` : ''}.`);
-      setNotification({ title: '', message: '' });
+      setNotification({ title: '', message: '', imageUrl: '', action: 'none', seriesId: '' });
     } catch (err) {
       setNotificationResult(`Failed: ${err.message}`);
     } finally {
@@ -404,9 +411,35 @@ export default function AdminDashboard() {
               value={state.notification.message}
               onChange={(e) => setNotification({ message: e.target.value })}
             />
+            <input
+              placeholder="Image URL (optional)"
+              value={state.notification.imageUrl}
+              onChange={(e) => setNotification({ imageUrl: e.target.value })}
+            />
+            <select value={state.notification.action} onChange={(e) => setNotification({ action: e.target.value })}>
+              <option value="none">No link - just show the text</option>
+              <option value="series">Open a series</option>
+              <option value="refer">Open Refer &amp; Earn page</option>
+              <option value="coins">Open Buy Coins page</option>
+              <option value="linked">Open Linked Accounts page</option>
+              <option value="profile">Open Profile page</option>
+              {platform === 'app' && <option value="update">Check for updates</option>}
+            </select>
+            {state.notification.action === 'series' && (
+              <select value={state.notification.seriesId} onChange={(e) => setNotification({ seriesId: e.target.value })}>
+                <option value="">Pick a series…</option>
+                {playlists.map((p) => (
+                  <option key={p.id} value={p.id}>{p.title}</option>
+                ))}
+              </select>
+            )}
             <button
               type="button"
-              disabled={sendingNotification || (!state.notification.title && !state.notification.message)}
+              disabled={
+                sendingNotification ||
+                (!state.notification.title && !state.notification.message) ||
+                (state.notification.action === 'series' && !state.notification.seriesId)
+              }
               onClick={sendNotification}
             >
               {sendingNotification ? 'Sending…' : `Send to all ${platform === 'app' ? 'app' : 'web'} users`}

@@ -160,3 +160,16 @@ export function getReferralStartParam() {
   const match = /^ref_(\d+)$/.exec(raw);
   return match ? match[1] : null;
 }
+
+// A notification "open X on tap" link for one of the app's own pages (not a
+// series) - "page_<name>" mirrors the "pl_"/"ref_" prefixes above.
+export function buildPageLink(page) {
+  return `${MINI_APP_LINK}?startapp=page_${page}`;
+}
+
+export function getPageStartParam() {
+  const raw = tg?.initDataUnsafe?.start_param;
+  if (!raw) return null;
+  const match = /^page_(coins|refer|linked|profile)$/.exec(raw);
+  return match ? match[1] : null;
+}

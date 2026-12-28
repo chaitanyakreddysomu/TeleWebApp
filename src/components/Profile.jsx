@@ -42,7 +42,7 @@ function MenuCard({ icon, title, desc, badge, onClick }) {
   );
 }
 
-export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpenBuyCoins, onOpenReferEarn, onOpenSeries }) {
+export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpenBuyCoins, onOpenReferEarn, onOpenSeries, initialLinked }) {
   const fullName = [me?.firstName, me?.lastName].filter(Boolean).join(' ') || 'Guest';
   // Telegram's photo_url sometimes 404s/expires by the time the browser
   // actually fetches it - fall back to the initial letter instead of a
@@ -88,7 +88,7 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
 
   const [googleLinked, setGoogleLinked] = useState(me?.googleLinked || null);
   const [phoneLinked, setPhoneLinked] = useState(me?.phoneLinked || null);
-  const [showLinkedAccounts, setShowLinkedAccounts] = useState(false);
+  const [showLinkedAccounts, setShowLinkedAccounts] = useState(!!initialLinked);
   const accountsFullyLinked = !!googleLinked && !!phoneLinked;
 
   async function handleClearCache() {

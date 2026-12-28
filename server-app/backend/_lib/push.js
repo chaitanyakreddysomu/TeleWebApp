@@ -47,7 +47,10 @@ async function sendPush(telegramId, { title, body }) {
 
 // Sends to every registered device (admin's "Send to all app users" broadcast).
 // FCM's multicast call caps at 500 tokens per request, hence the chunking.
-async function sendPushToAll({ title, body }) {
+// `imageUrl` shows a picture in the notification itself; `data` is read by
+// the RN app's own notification-tap handler to navigate on tap (FCM data
+// payload values must all be strings, hence the conversion below).
+async function sendPushToAll({ title, body, imageUrl, data }) {
   const firebaseApp = getApp();
   if (!firebaseApp) throw new Error('Push isn\'t configured (missing FIREBASE_SERVICE_ACCOUNT_BASE64)');
 
@@ -55,12 +58,20 @@ async function sendPushToAll({ title, body }) {
   const tokens = [...new Set(rows.map((r) => r.token).filter(Boolean))];
   const total = tokens.length;
 
+  const stringData = data
+    ? Object.fromEntries(Object.entries(data).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)]))
+    : undefined;
+
   let sent = 0;
   let failed = 0;
   const CHUNK = 500;
   for (let i = 0; i < tokens.length; i += CHUNK) {
     const chunk = tokens.slice(i, i + CHUNK);
-    const res = await getMessaging(firebaseApp).sendEachForMulticast({ tokens: chunk, notification: { title, body } });
+    const res = await getMessaging(firebaseApp).sendEachForMulticast({
+      tokens: chunk,
+      notification: { title, body, ...(imageUrl ? { image: imageUrl } : {}) },
+      ...(stringData ? { data: stringData } : {}),
+    });
     sent += res.successCount;
     failed += res.failureCount;
   }

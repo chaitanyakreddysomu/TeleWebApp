@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { User } from 'lucide-react';
-import { api, streamUrl, isInTelegram, clearWebInitData, buildPlaylistShareLink, getStartParam, getReferralStartParam, adaptivePartialRatio, isGoodConnectionForDeepPrefetch } from './api.js';
+import { api, streamUrl, isInTelegram, clearWebInitData, buildPlaylistShareLink, getStartParam, getReferralStartParam, getPageStartParam, adaptivePartialRatio, isGoodConnectionForDeepPrefetch } from './api.js';
 import { getCachedAudioUrl, saveAudioToCache, isCached } from './audioCache.js';
 import { fetchPartial, fetchFull } from './progressiveAudio.js';
 import TelegramLogin from './components/TelegramLogin.jsx';
@@ -45,6 +45,7 @@ export default function App() {
   const [playingEpisodes, setPlayingEpisodes] = useState([]);
   const [showAdmin, setShowAdmin] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  const [profileInitialLinked, setProfileInitialLinked] = useState(false);
   const [showAllUsers, setShowAllUsers] = useState(false);
   const [showUsage, setShowUsage] = useState(false);
   const [editingPlaylist, setEditingPlaylist] = useState(null);
@@ -567,6 +568,31 @@ export default function App() {
         }
       }
 
+      // A notification "open X on tap" link for one of the app's own pages
+      // (?startapp=page_<name>) - same idea as the pl_<id> case above.
+      const startedPage = getPageStartParam();
+      if (startedPage === 'coins') {
+        openBuyCoins();
+        setHydrated(true);
+        return;
+      }
+      if (startedPage === 'refer') {
+        openReferEarn();
+        setHydrated(true);
+        return;
+      }
+      if (startedPage === 'linked') {
+        setProfileInitialLinked(true);
+        setShowProfile(true);
+        setHydrated(true);
+        return;
+      }
+      if (startedPage === 'profile') {
+        setShowProfile(true);
+        setHydrated(true);
+        return;
+      }
+
       try {
         const saved = JSON.parse(localStorage.getItem(PLAYBACK_STORAGE_KEY) || 'null');
         if (saved?.episodeId) {
@@ -1049,7 +1075,8 @@ export default function App() {
         ) : showProfile ? (
           <Profile
             me={me}
-            onBack={() => setShowProfile(false)}
+            initialLinked={profileInitialLinked}
+            onBack={() => { setShowProfile(false); setProfileInitialLinked(false); }}
             onOpenBuyCoins={openBuyCoins}
             onOpenReferEarn={() => { setShowProfile(false); openReferEarn(); }}
             onOpenSeries={(playlistId) => {
