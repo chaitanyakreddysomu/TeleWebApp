@@ -69,7 +69,7 @@ async function sendPushToAll({ title, body, imageUrl, data }) {
     const chunk = tokens.slice(i, i + CHUNK);
     const res = await getMessaging(firebaseApp).sendEachForMulticast({
       tokens: chunk,
-      notification: { title, body, ...(imageUrl ? { image: imageUrl } : {}) },
+      notification: { title, body, ...(imageUrl ? { imageUrl } : {}) },
       ...(stringData ? { data: stringData } : {}),
     });
     sent += res.successCount;
