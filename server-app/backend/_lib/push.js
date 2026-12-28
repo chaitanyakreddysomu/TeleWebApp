@@ -39,7 +39,14 @@ async function sendPush(telegramId, { title, body }) {
     if (!row) return;
     // admin.messaging(app) (the nested form) doesn't exist on this installed
     // firebase-admin version either - messaging moved to its own modular subpackage.
-    await getMessaging(firebaseApp).send({ token: row.token, notification: { title, body } });
+    await getMessaging(firebaseApp).send({
+      token: row.token,
+      notification: { title, body },
+      // Without this, a background/killed-app push lands in Android's own
+      // fallback channel instead of the "default" one notifications.ts
+      // creates (with sound) - which on some devices ends up silent.
+      android: { notification: { channelId: 'default', sound: 'default' } },
+    });
   } catch (err) {
     console.error('push send failed:', err.message);
   }
@@ -70,6 +77,9 @@ async function sendPushToAll({ title, body, imageUrl, data }) {
     const res = await getMessaging(firebaseApp).sendEachForMulticast({
       tokens: chunk,
       notification: { title, body, ...(imageUrl ? { imageUrl } : {}) },
+      // Same "default" channel pin as sendPush above, so a broadcast push
+      // isn't left to Android's silent-by-default fallback channel.
+      android: { notification: { channelId: 'default', sound: 'default' } },
       ...(stringData ? { data: stringData } : {}),
     });
     sent += res.successCount;
