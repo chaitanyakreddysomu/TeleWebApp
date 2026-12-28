@@ -90,9 +90,15 @@ function isFuzzyMatch(candidateName, candidateWords, otherName, otherWords) {
   const [shorter, longer] = meaningfulCandidate.length <= meaningfulOther.length
     ? [meaningfulCandidate, meaningfulOther]
     : [meaningfulOther, meaningfulCandidate];
-  // A single surviving word is still risky on its own unless it's a decently
-  // specific one (short words like "ok"/"ep2" are too ambiguous to trust alone).
-  if (shorter.length === 1 && shorter[0].length < 4) return false;
+  // A single surviving word is too weak to prove two titles are the same
+  // series on its own - e.g. "King" is a real subset of "Flame King", but
+  // they're different shows that just happen to share one word. Only count
+  // it when both sides reduce to that exact same single word, not when the
+  // longer side has extra meaningful words of its own.
+  if (shorter.length === 1) {
+    if (shorter[0].length < 4) return false;
+    return longer.length === 1 && longer[0] === shorter[0];
+  }
 
   return isSubset(shorter, new Set(longer));
 }
