@@ -5,6 +5,7 @@ const { resolvePlaylistId } = require('./_lib/resolve-playlist');
 const { keepAlive } = require('../server/keep-alive');
 const { migrateEpisodeToB2Safe } = require('./_lib/migrate-episode');
 const { fallbackUploadChat } = require('./_lib/backup');
+const { dedupeAfterInsert } = require('./_lib/dedupe-episode');
 
 // NOTE: the server caps request bodies at 25MB (see server/index.js's express.raw
 // limit), so this path still only suits short clips. For longer episodes, post the
@@ -88,6 +89,7 @@ exports.handler = async (event) => {
       ...(backupChat && { backup_file_id: audio.file_id, backup_chat_id: backupChat }),
     }),
   });
+  await dedupeAfterInsert(episode?.id).catch((err) => console.error('dedupeAfterInsert failed', err.message));
   keepAlive(migrateEpisodeToB2Safe(episode));
 
   return { statusCode: 201, body: JSON.stringify(episode) };
