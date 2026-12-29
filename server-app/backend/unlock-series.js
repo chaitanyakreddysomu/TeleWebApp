@@ -13,7 +13,9 @@ exports.handler = async (event) => {
   if (!playlistId) return { statusCode: 400, body: JSON.stringify({ error: 'playlistId is required' }) };
 
   const telegramId = String(user.id);
-  const gate = await getSeriesGate(telegramId, playlistId);
+  const [playlist] = await sbFetch(`playlists?select=*&id=eq.${encodeURIComponent(playlistId)}`);
+  if (!playlist) return { statusCode: 404, body: JSON.stringify({ error: 'Series not found' }) };
+  const gate = await getSeriesGate(telegramId, playlistId, playlist);
   if (!gate) return { statusCode: 400, body: JSON.stringify({ error: 'This series does not need unlocking' }) };
   // Already bought (e.g. a second tap) - never charge twice.
   if (!gate.locked) return { statusCode: 200, body: JSON.stringify({ ok: true, coins: await getCoins(telegramId) }) };
@@ -22,9 +24,13 @@ exports.handler = async (event) => {
   if (coins === null) return { statusCode: 402, body: JSON.stringify({ error: 'Not enough coins' }) };
 
   try {
+    // series_title is snapshotted here (not read live from playlists later)
+    // so the purchase history can still show what this was after the
+    // playlist is deleted - series_unlocks.playlist_id no longer cascades on
+    // playlist delete, but a live join would just go null.
     await sbFetch('series_unlocks?on_conflict=telegram_id,playlist_id', {
       method: 'POST',
-      body: JSON.stringify({ telegram_id: telegramId, playlist_id: playlistId, price_coins: gate.price }),
+      body: JSON.stringify({ telegram_id: telegramId, playlist_id: playlistId, price_coins: gate.price, series_title: playlist.title }),
       prefer: 'return=minimal,resolution=ignore-duplicates',
     });
   } catch (err) {

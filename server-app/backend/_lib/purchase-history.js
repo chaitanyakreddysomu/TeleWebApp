@@ -25,8 +25,15 @@ async function getPurchaseHistory(telegramId, offset = 0) {
     offset === 0
       ? sbFetch(`coin_claims?select=id,coins,created_at&telegram_id=eq.${id}&status=eq.pending&order=created_at.desc`)
       : [],
-    sbFetch(`series_unlocks?select=playlist_id,price_coins,created_at,playlists(title)&telegram_id=eq.${id}&order=created_at.desc&limit=${fetchLimit}`),
-    sbFetch(`episode_unlocks?select=episode_id,price_coins,created_at,episodes(title,file_name,playlist_id)&telegram_id=eq.${id}&order=created_at.desc&limit=${fetchLimit}`)
+    // series_title is a snapshot taken at purchase time (unlock-series.js) -
+    // deliberately not a live join to playlists, since that row may be
+    // deleted later and a purchase should still show what it was.
+    sbFetch(`series_unlocks?select=playlist_id,price_coins,created_at,series_title&telegram_id=eq.${id}&order=created_at.desc&limit=${fetchLimit}`),
+    // episode_label/series_title/series_playlist_id are a snapshot taken at
+    // purchase time (unlock-episode.js) - this deliberately doesn't join the
+    // live episodes table, since that row (or the whole series) may be
+    // deleted later and a purchase should still show what it was.
+    sbFetch(`episode_unlocks?select=episode_id,price_coins,created_at,episode_label,series_title,series_playlist_id&telegram_id=eq.${id}&order=created_at.desc&limit=${fetchLimit}`)
       .catch(() => []),
     sbFetch(`referrals?select=referred_telegram_id,coins_awarded,created_at&referrer_telegram_id=eq.${id}&order=created_at.desc&limit=${fetchLimit}`),
     sbFetch(`referral_milestone_claims?select=milestone_id,referrals_required,coins_awarded,created_at&telegram_id=eq.${id}&order=created_at.desc&limit=${fetchLimit}`)
@@ -42,13 +49,13 @@ async function getPurchaseHistory(telegramId, offset = 0) {
   const combined = [
     ...purchases.map((p) => ({ id: `claim_${p.id}`, title: 'Coins purchased', coins: p.coins, at: p.resolved_at || p.created_at })),
     ...pending.map((p) => ({ id: `pending_${p.id}`, title: 'Coins purchased', coins: p.coins, at: p.created_at, pending: true })),
-    ...unlocks.map((u) => ({ id: `series_${u.playlist_id}_${u.created_at}`, title: u.playlists?.title || 'Series', coins: -u.price_coins, at: u.created_at, playlistId: u.playlist_id })),
+    ...unlocks.map((u) => ({ id: `series_${u.playlist_id}_${u.created_at}`, title: u.series_title || 'Series', coins: -u.price_coins, at: u.created_at, playlistId: u.playlist_id })),
     ...episodes.map((e) => ({
       id: `ep_${e.episode_id}`,
-      title: e.episodes?.file_name?.replace(/\.[^./\\]+$/, '') || e.episodes?.title || 'Episode',
+      title: e.episode_label || 'Episode',
       coins: -e.price_coins,
       at: e.created_at,
-      playlistId: e.episodes?.playlist_id,
+      playlistId: e.series_playlist_id,
     })),
     ...referrals.map((r) => {
       const p = referredProfileById.get(String(r.referred_telegram_id));
