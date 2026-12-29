@@ -52,12 +52,18 @@ export default function AdminUsage({ onBack }) {
           ]}
         />
       )}
+      {data?.totals && (
+        <Tiles
+          className="stat-tiles-two"
+          items={[[Coins, count(data.totals.advancedEpisodes), 'Advance episodes']]}
+        />
+      )}
       {data?.series && (
         <Tiles
           items={[
-            [ListMusic, count(data.series.all), 'All channels'],
-            [Eye, count(data.series.active), 'Active channels'],
-            [EyeOff, count(data.series.inactive), 'Inactive channels'],
+            [ListMusic, count(data.series.all), 'Total stories'],
+            [Eye, count(data.series.active), 'Active stories'],
+            [EyeOff, count(data.series.inactive), 'Inactive stories'],
           ]}
         />
       )}
@@ -65,8 +71,8 @@ export default function AdminUsage({ onBack }) {
         <Tiles
           className="stat-tiles-two"
           items={[
-            [Coins, count(data.series.paid), 'Paid channels'],
-            [Gift, count(data.series.unpaid), 'Unpaid channels'],
+            [Coins, count(data.series.paid), 'Paid stories'],
+            [Gift, count(data.series.unpaid), 'Unpaid stories'],
           ]}
         />
       )}
@@ -77,6 +83,21 @@ export default function AdminUsage({ onBack }) {
             [HardDrive, formatBytes(data.storage.actualBytes), 'Actual storage'],
             [Cloud, formatBytes(data.storage.expectedB2Bytes), 'Expected B2 storage'],
           ]}
+        />
+      )}
+      {data?.coins && (
+        <Tiles
+          className="stat-tiles-two"
+          items={[
+            [Coins, count(data.coins.purchased), 'Coins purchased (incl. used)'],
+            [Gift, count(data.coins.free), 'Free coins (referrals)'],
+          ]}
+        />
+      )}
+      {data?.coins && (
+        <Tiles
+          className="stat-tiles-two"
+          items={[[Coins, count(data.coins.pending), 'Pending coins (awaiting approval)']]}
         />
       )}
     </section>
