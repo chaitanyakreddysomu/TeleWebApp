@@ -31,7 +31,7 @@ function isMembershipVisible(p) {
   return now >= visibleFrom && now < end;
 }
 
-export default function PlaylistGrid({ playlists, onSelect, isAdmin, adminStats, showPrices, onCreatePlaylist, onOpenSettings }) {
+export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices, onCreatePlaylist, onOpenSettings }) {
   const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
   const [search, setSearch] = useState('');
   const [selectedGenre, setSelectedGenre] = useState(null);
@@ -93,35 +93,6 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, adminStats,
   return (
     <section className="episodes">
       <h2>Series</h2>
-
-      {isAdmin && adminStats && (
-        <div className="stat-tiles">
-          <div className="stat-tile">
-            <div className="stat-tile-value">{playlists.filter((p) => p.active !== false).length}</div>
-            <div className="stat-tile-label">Active stories</div>
-          </div>
-          <div className="stat-tile">
-            <div className="stat-tile-value">{playlists.filter((p) => p.active === false).length}</div>
-            <div className="stat-tile-label">Inactive stories</div>
-          </div>
-          <div className="stat-tile">
-            <div className="stat-tile-value">{adminStats.totals?.advancedEpisodes?.toLocaleString('en-IN') ?? '…'}</div>
-            <div className="stat-tile-label">Advance episodes</div>
-          </div>
-          <div className="stat-tile">
-            <div className="stat-tile-value">{adminStats.coins?.purchased?.toLocaleString('en-IN') ?? '…'}</div>
-            <div className="stat-tile-label">Coins purchased</div>
-          </div>
-          <div className="stat-tile">
-            <div className="stat-tile-value">{adminStats.coins?.pending?.toLocaleString('en-IN') ?? '…'}</div>
-            <div className="stat-tile-label">Pending coins</div>
-          </div>
-          <div className="stat-tile">
-            <div className="stat-tile-value">{adminStats.coins?.free?.toLocaleString('en-IN') ?? '…'}</div>
-            <div className="stat-tile-label">Free coins</div>
-          </div>
-        </div>
-      )}
 
       <div className="playlist-sticky-bar">
         <div className="search-row">
