@@ -55,6 +55,10 @@ export default function App() {
   const [resumeInfo, setResumeInfo] = useState(null);
   const [appConfig, setAppConfig] = useState(null);
   const [popupDismissed, setPopupDismissed] = useState(false);
+  // Admin-only home screen stats strip - fetched once (not polled, to avoid
+  // re-introducing the kind of avoidable Supabase egress the playlists poll
+  // itself was already cut down for).
+  const [adminStats, setAdminStats] = useState(null);
 
   // force=true opts out of the backend's 60s shared cache - only worth it
   // right after this admin changed something and wants to see it reflected
@@ -542,7 +546,9 @@ export default function App() {
       api('/api/app-config?platform=web').then(setAppConfig).catch(() => {});
 
       try {
-        setMe(await api('/api/whoami'));
+        const whoami = await api('/api/whoami');
+        setMe(whoami);
+        if (whoami?.isAdmin) api('/api/admin-usage').then(setAdminStats).catch(() => {});
       } catch (err) {
         if (err.status === 401 && !isInTelegram()) {
           // Opened in a plain browser with no (or an expired) web login
@@ -1155,6 +1161,7 @@ export default function App() {
             playlists={playlists}
             onSelect={openPlaylist}
             isAdmin={!!me?.isAdmin}
+            adminStats={me?.isAdmin ? adminStats : null}
             showPrices={!!me?.isAdmin || !!me?.paidUser}
             onCreatePlaylist={createPlaylist}
             onOpenSettings={() => setShowAppSettings(true)}

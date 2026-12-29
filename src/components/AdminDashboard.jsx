@@ -52,6 +52,7 @@ export default function AdminDashboard() {
   const [loadError, setLoadError] = useState('');
   const [playlists, setPlaylists] = useState([]);
   const [userCount, setUserCount] = useState(null);
+  const [usage, setUsage] = useState(null);
 
   const [section, setSection] = useState('dashboard');
   const [platform, setPlatform] = useState('app');
@@ -126,6 +127,7 @@ export default function AdminDashboard() {
         if (whoami?.isAdmin) {
           await refreshPlaylists();
           api('/api/admin-all-users').then(({ items }) => setUserCount(items.length)).catch(() => {});
+          api('/api/admin-usage').then(setUsage).catch(() => {});
           api('/api/admin-referral-config').then(setReferral).catch(() => {});
           Promise.all([
             api('/api/admin-app-config?platform=app'),
@@ -326,6 +328,7 @@ export default function AdminDashboard() {
             totalEpisodes={totalEpisodes}
             paidCount={paidCount}
             userCount={userCount}
+            usage={usage}
             custom={custom}
             heroIds={heroIds}
           />
@@ -479,15 +482,27 @@ function Sidebar({ section, setSection }) {
   );
 }
 
-function DashboardSection({ playlists, totalEpisodes, paidCount, userCount, custom, heroIds }) {
+function DashboardSection({ playlists, totalEpisodes, paidCount, userCount, usage, custom, heroIds }) {
   const offersTotal = custom.app.offers.length + custom.web.offers.length;
+  const activeCount = playlists.filter((p) => p.active !== false).length;
+  const count = (n) => (n == null ? '…' : n.toLocaleString('en-IN'));
   return (
     <>
       <div className="admin-dash-stats">
         <StatCard label="Total stories" value={playlists.length} />
-        <StatCard label="Total episodes" value={totalEpisodes} />
+        <StatCard label="Active stories" value={activeCount} />
+        <StatCard label="Inactive stories" value={playlists.length - activeCount} />
         <StatCard label="Paid stories" value={paidCount} />
+      </div>
+      <div className="admin-dash-stats">
+        <StatCard label="Total episodes" value={totalEpisodes} />
+        <StatCard label="Advance episodes" value={count(usage?.totals?.advancedEpisodes)} />
         <StatCard label="Total users" value={userCount ?? '…'} />
+      </div>
+      <div className="admin-dash-stats">
+        <StatCard label="Coins purchased (incl. used)" value={count(usage?.coins?.purchased)} />
+        <StatCard label="Pending coins" value={count(usage?.coins?.pending)} />
+        <StatCard label="Free coins (referrals)" value={count(usage?.coins?.free)} />
       </div>
       <div className="admin-dash-stats">
         <StatCard label="Hero picks (app)" value={heroIds.length} />
