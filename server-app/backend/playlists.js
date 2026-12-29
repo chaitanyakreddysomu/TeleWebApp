@@ -82,9 +82,16 @@ exports.handler = async (event) => {
   const user = verifyInitData(getInitData(event), process.env.TELEGRAM_BOT_TOKEN);
   if (!user) return { statusCode: 401, body: JSON.stringify({ error: 'Invalid or missing Telegram session' }) };
   const isAdmin = String(user.id) === String(process.env.ADMIN_TELEGRAM_ID);
+  // Used to always force a fresh (uncached) read for every admin request, which
+  // meant the admin's own 30s home-screen poll was re-pulling thousands of
+  // episode rows (lastEpisodeNumbers below) straight from Supabase every 30
+  // seconds all day, instead of sharing the 60s cache like everyone else - a
+  // major source of avoidable Supabase egress. Now only an explicit refresh
+  // (right after the admin changes something) opts out of the cache.
+  const fresh = isAdmin && event.queryStringParameters?.fresh === '1';
 
   const [playlists, unlocks] = await Promise.all([
-    listPlaylists(isAdmin),
+    listPlaylists(fresh),
     // Series this user has bought - a failure only costs the crown badge.
     sbFetch(`series_unlocks?select=playlist_id&telegram_id=eq.${encodeURIComponent(String(user.id))}`).catch(() => []),
   ]);
@@ -104,7 +111,7 @@ exports.handler = async (event) => {
 
   const lastCounts = await lastEpisodeNumbers(
     visiblePlaylists.filter((p) => p.episode_count_use_last).map((p) => p.id),
-    isAdmin
+    fresh
   );
   // Series notes are shared between app and web (always kept on the app
   // platform's config, since the hero/notes editor in the admin only edits
@@ -122,8 +129,8 @@ exports.handler = async (event) => {
   const membershipSourceIds = {};
   await Promise.all(
     membershipPlaylists.map(async (p) => {
-      const sourceIds = await getMembershipSources(p.id, isAdmin);
-      membershipCounts[p.id] = await getMembershipEpisodeCount(p, sourceIds, isAdmin);
+      const sourceIds = await getMembershipSources(p.id, fresh);
+      membershipCounts[p.id] = await getMembershipEpisodeCount(p, sourceIds, fresh);
       // Only the admin needs to see/edit which series feed a membership
       // playlist - skip exposing it to everyone else.
       if (isAdmin) membershipSourceIds[p.id] = sourceIds;

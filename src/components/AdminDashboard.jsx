@@ -70,8 +70,11 @@ export default function AdminDashboard() {
   const [editEpisodes, setEditEpisodes] = useState([]);
   const [editLoading, setEditLoading] = useState(false);
 
+  // Always forces a fresh (uncached) read - every call here follows an admin
+  // action (move/delete/reorder), not a periodic poll, so it's worth bypassing
+  // the backend's 60s cache to show the change immediately.
   const refreshPlaylists = async () => {
-    const { items } = await api('/api/playlists');
+    const { items } = await api('/api/playlists?fresh=1');
     setPlaylists(items);
     return items;
   };

@@ -56,8 +56,13 @@ export default function App() {
   const [appConfig, setAppConfig] = useState(null);
   const [popupDismissed, setPopupDismissed] = useState(false);
 
-  async function refreshPlaylists() {
-    const { items } = await api('/api/playlists');
+  // force=true opts out of the backend's 60s shared cache - only worth it
+  // right after this admin changed something and wants to see it reflected
+  // immediately. Anything else (the periodic poll, initial load) should share
+  // the cache like every other user, or it re-pulls thousands of episode rows
+  // (lastEpisodeNumbers) on every call - see playlists.js.
+  async function refreshPlaylists(force = false) {
+    const { items } = await api(`/api/playlists${force ? '?fresh=1' : ''}`);
     setPlaylists(items);
     return items;
   }
@@ -233,7 +238,7 @@ export default function App() {
       body: JSON.stringify({ playlistId }),
     });
     setActivePlaylist(null);
-    await refreshPlaylists();
+    await refreshPlaylists(true);
   }
 
   async function createPlaylist(title) {
@@ -242,7 +247,7 @@ export default function App() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title }),
     });
-    await refreshPlaylists();
+    await refreshPlaylists(true);
   }
 
   // Opening a series (or going back to the home grid) should start at the
@@ -260,10 +265,13 @@ export default function App() {
 
   // While the home grid is visible, check for new episodes. Only the admin sees
   // the live "Uploading..." pill, so everyone else checks rarely, and nothing
-  // is fetched while the app is in the background.
+  // is fetched while the app is in the background. This is a plain (cached)
+  // refresh, not force=true - the admin's interval still beats everyone
+  // else's, but it now reuses the backend's 60s shared cache instead of
+  // re-pulling every series' full episode list on every single poll.
   useEffect(() => {
     if (activePlaylist || !hydrated) return;
-    const every = me?.isAdmin ? 30 * 1000 : 5 * 60 * 1000;
+    const every = me?.isAdmin ? 60 * 1000 : 5 * 60 * 1000;
     const id = setInterval(() => { if (!document.hidden) refreshPlaylists(); }, every);
     return () => clearInterval(id);
   }, [activePlaylist, hydrated, me?.isAdmin]);
@@ -381,7 +389,7 @@ export default function App() {
       setMe((prev) => (prev ? { ...prev, coins } : prev));
       // Next/previous keeps its own copy of the list - drop the preview-only one.
       if (playingPlaylist?.id === activePlaylist.id) setPlayingEpisodes([]);
-      refreshPlaylists(); // so the home tile gets its crown
+      refreshPlaylists(true); // so the home tile gets its crown
       await openPlaylist(activePlaylist);
     } catch (err) {
       alert(`Could not unlock series: ${err.message}`);
@@ -1101,7 +1109,7 @@ export default function App() {
             playlist={editingPlaylist}
             episodes={episodes}
             allPlaylists={playlists}
-            onSaved={refreshPlaylists}
+            onSaved={() => refreshPlaylists(true)}
             onBack={() => setEditingPlaylist(null)}
           />
         ) : activePlaylist ? (
@@ -1156,7 +1164,7 @@ export default function App() {
             onClose={() => setShowAppSettings(false)}
             onChanged={async () => {
               setMe(await api('/api/whoami'));
-              await refreshPlaylists();
+              await refreshPlaylists(true);
             }}
           />}
       </main>
