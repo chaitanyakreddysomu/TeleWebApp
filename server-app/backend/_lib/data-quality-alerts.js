@@ -33,10 +33,13 @@ function mb(bytes) {
 // A single uploaded file can cover a range of episode numbers ("EP 101-110 -
 // Name.mp3" or "EP 101 - 110 - Name.mp3"), so it isn't missing just because
 // the catalog has no separate file for 102-109 - this returns every number
-// the file actually covers (a single-number file covers just that one).
+// the file actually covers (a single-number file covers just that one). The
+// (?!\s*%) guard stops a series whose title starts with a number+percent
+// ("EP 81 - 100% Love.mp3") from reading as a range to 100 - that "100" is
+// part of the title, not a second episode number.
 function parseEpisodeRange(fileName) {
   if (!fileName) return null;
-  const m = fileName.match(/^ep\s*(\d+)\s*-\s*(\d+)/i);
+  const m = fileName.match(/^ep\s*(\d+)\s*-\s*(\d+)(?!\s*%)/i);
   if (m) {
     const start = parseInt(m[1], 10);
     const end = parseInt(m[2], 10);

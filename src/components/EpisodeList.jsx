@@ -28,7 +28,10 @@ function episodeNumber(fileName) {
 const MAX_RANGE_SPAN = 20;
 
 function episodeNumberRange(fileName) {
-  const match = fileName?.match(/^(?:ep\.?\s*)?(\d+)\s*(?:-|to|&)\s*(\d+)\b/i);
+  // (?!\s*%) stops a series whose title starts with a number+percent
+  // ("EP 81 - 100% Love.mp3") from reading as a range to 100 - that "100"
+  // is part of the title, not a second episode number.
+  const match = fileName?.match(/^(?:ep\.?\s*)?(\d+)\s*(?:-|to|&)\s*(\d+)(?!\s*%)\b/i);
   if (match) {
     const start = parseInt(match[1], 10);
     const end = parseInt(match[2], 10);

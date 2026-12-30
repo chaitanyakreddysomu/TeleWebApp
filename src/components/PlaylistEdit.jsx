@@ -30,7 +30,7 @@ export function SwitchField({ title, offLabel, onLabel, checked, onChange }) {
 const MAX_RANGE_SPAN = 20;
 
 function episodeNumberRange(fileName) {
-  const match = fileName?.match(/^(?:ep\.?\s*)?(\d+)\s*(?:-|to|&)\s*(\d+)\b/i);
+  const match = fileName?.match(/^(?:ep\.?\s*)?(\d+)\s*(?:-|to|&)\s*(\d+)(?!\s*%)\b/i);
   if (match) {
     const start = parseInt(match[1], 10);
     const end = parseInt(match[2], 10);
