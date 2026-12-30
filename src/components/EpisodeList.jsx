@@ -245,27 +245,32 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
     if (!presentNumbers.has(n)) missingNumbers.push(n);
   }
 
-  // Same numbering source as the gaps above - any number that shows up on more
-  // than one episode (duplicate upload, misnamed file, etc).
-  const numberCounts = new Map();
-  effectiveNumbers.forEach((n) => numberCounts.set(n, (numberCounts.get(n) || 0) + 1));
-  const duplicateNumbers = [...numberCounts.entries()]
-    .filter(([, count]) => count > 1)
+  // Same numbering source as the gaps above - any number covered by more
+  // than one episode's range (duplicate upload, misnamed file, etc). Uses
+  // the full start-end span per episode, same as the server's digest
+  // (data-quality-alerts.js), so a range file (e.g. "EP 01-05 - Title.mp3")
+  // overlapping another episode's number is caught here too - counting only
+  // each file's own starting number (as effectiveNumbers does) would miss it.
+  const numberToEpisodes = new Map();
+  episodes.forEach((ep, i) => {
+    const [start, end] = episodeRanges[i];
+    for (let n = start; n <= end; n++) {
+      if (!numberToEpisodes.has(n)) numberToEpisodes.set(n, []);
+      numberToEpisodes.get(n).push(ep);
+    }
+  });
+  const duplicateNumbers = [...numberToEpisodes.entries()]
+    .filter(([, eps]) => new Set(eps.map((ep) => ep.id)).size > 1)
     .map(([n]) => n)
     .sort((a, b) => a - b);
-  const duplicateNumberSet = new Set(duplicateNumbers);
   // One pick per duplicate number, not every copy - prefer the larger file
   // (more likely the better-quality upload) so the smaller duplicate stays
   // selected for cleanup while the bigger one is left alone.
   const effectiveSize = (ep) => ep.b2_file_size || ep.r2_file_size || ep.file_size || 0;
   const duplicateBestByNumber = new Map();
-  episodes.forEach((ep, i) => {
-    const n = effectiveNumbers[i];
-    if (!duplicateNumberSet.has(n)) return;
-    const current = duplicateBestByNumber.get(n);
-    if (!current || effectiveSize(ep) > effectiveSize(current)) {
-      duplicateBestByNumber.set(n, ep);
-    }
+  duplicateNumbers.forEach((n) => {
+    const best = numberToEpisodes.get(n).reduce((a, b) => (effectiveSize(b) > effectiveSize(a) ? b : a));
+    duplicateBestByNumber.set(n, best);
   });
   const duplicateEpisodeIds = [...duplicateBestByNumber.values()].map((ep) => ep.id);
 

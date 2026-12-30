@@ -693,6 +693,48 @@ export default function App() {
     api('/api/track-view', { method: 'POST', body: JSON.stringify({ episodeId: activeEpisode.id }) }).catch(() => {});
   }, [activeEpisode?.id]);
 
+  // Continue listening: resume THIS episode from wherever it was left off,
+  // not just the single session localStorage already restores on app reload
+  // (see the PLAYBACK_STORAGE_KEY effect below) - this covers picking any
+  // episode, any time, including ones resumed on a different device.
+  useEffect(() => {
+    if (!activeEpisode?.id) return;
+    const episodeId = activeEpisode.id;
+    api(`/api/get-progress?episodeId=${encodeURIComponent(episodeId)}`)
+      .then((res) => {
+        if (res?.position > 5 && activeEpisodeIdRef.current === episodeId) {
+          setResumeInfo({ episodeId, progress: res.position });
+        }
+      })
+      .catch(() => {});
+  }, [activeEpisode?.id]);
+
+  // Saves playback position periodically and on episode switch/unmount -
+  // read via the ref (not a `player.progress` dependency) so this doesn't
+  // restart the interval on every timeupdate tick.
+  const liveProgressRef = useRef(0);
+  useEffect(() => {
+    liveProgressRef.current = player.progress;
+  }, [player.progress]);
+
+  useEffect(() => {
+    if (!activeEpisode?.id) return;
+    const episodeId = activeEpisode.id;
+    const save = () => {
+      if (liveProgressRef.current > 2) {
+        api('/api/save-progress', {
+          method: 'POST',
+          body: JSON.stringify({ episodeId, position: liveProgressRef.current }),
+        }).catch(() => {});
+      }
+    };
+    const interval = setInterval(save, 10000);
+    return () => {
+      clearInterval(interval);
+      save();
+    };
+  }, [activeEpisode?.id]);
+
   // Ticks the in-progress timer while something is downloading.
   useEffect(() => {
     if (!downloadingId) {

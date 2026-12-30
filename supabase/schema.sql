@@ -286,6 +286,45 @@ returns void as $$
   update playlists set deleted_episode_views = deleted_episode_views + p_views where id = p_playlist_id;
 $$ language sql;
 
+-- One row per (day, user) who played an episode that day - see track-view.js.
+-- Backs the admin dashboard's "daily active users" trend; existence alone is
+-- what counts, so a duplicate insert for the same user/day is a silent no-op.
+create table if not exists daily_active_users (
+  activity_date date not null,
+  telegram_id text not null,
+  primary key (activity_date, telegram_id)
+);
+
+-- Per-user, per-episode playback position - lets "Continue listening" resume
+-- any episode where the user left off, not just the one single most-recent
+-- session kept in the frontend's localStorage.
+create table if not exists episode_progress (
+  telegram_id text not null,
+  episode_id uuid not null references episodes(id) on delete cascade,
+  position_seconds integer not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (telegram_id, episode_id)
+);
+
+-- Admin dashboard trend charts: daily active users + coin inflow/outflow for
+-- the last p_days days, including days with zero activity (generate_series
+-- supplies the spine; none of the source tables are append-only-by-day).
+create or replace function get_dashboard_trends(p_days int default 30)
+returns table (day date, active_users int, coins_in int, coins_out int) as $$
+  select d::date as day,
+    coalesce((select count(distinct telegram_id) from daily_active_users where activity_date = d::date), 0)::int as active_users,
+    coalesce((select sum(coins) from coin_claims where status = 'approved' and coalesce(resolved_at, created_at)::date = d::date), 0)::int as coins_in,
+    coalesce((
+      select sum(price_coins) from (
+        select price_coins, created_at from episode_unlocks
+        union all
+        select price_coins, created_at from series_unlocks
+      ) u where u.created_at::date = d::date
+    ), 0)::int as coins_out
+  from generate_series(current_date - (p_days - 1), current_date, interval '1 day') d
+  order by d;
+$$ language sql stable;
+
 create or replace view dashboard_stats with (security_invoker = true) as
 select
   (select count(*) from mini_users)::int as users,

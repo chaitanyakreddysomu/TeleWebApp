@@ -2688,6 +2688,38 @@ input.seek::-moz-range-thumb {
 .admin-dash-side .admin-dash-card:last-child {
   margin-bottom: 0;
 }
+.admin-dash-trend {
+  margin-bottom: 16px;
+}
+.admin-dash-trend:last-child {
+  margin-bottom: 0;
+}
+.admin-dash-trend-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  opacity: 0.8;
+  margin-bottom: 6px;
+}
+.admin-dash-trend-total {
+  opacity: 0.65;
+}
+.admin-dash-trend-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 60px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px;
+}
+.admin-dash-trend-bar {
+  flex: 1;
+  min-width: 2px;
+  border-radius: 2px 2px 0 0;
+  opacity: 0.85;
+}
 .admin-dash-card-head {
   display: flex;
   align-items: center;

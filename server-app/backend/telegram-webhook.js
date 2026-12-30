@@ -11,6 +11,7 @@ const { redis } = require('./_lib/redis');
 const { sendPush } = require('./_lib/push');
 const { applyPerEpisodePricing } = require('./_lib/series');
 const { dedupeAfterInsert } = require('./_lib/dedupe-episode');
+const { scheduleNotifyFavouritedUsers } = require('./_lib/notify-new-episode');
 
 // Shown on /start so opening the app is a single tap instead of typing
 // anything. This is the bot's Mini App *direct link* from BotFather
@@ -411,6 +412,7 @@ exports.handler = async (event) => {
         // No-op unless this playlist has per-episode pricing on - keeps a
         // newly-uploaded episode past the free preview priced like the rest.
         await applyPerEpisodePricing(activeSession.playlistId);
+        scheduleNotifyFavouritedUsers(activeSession.playlistId);
 
         // Self-counted, like the Python auto-forward bot's queue: no upfront
         // total to type in, just a running count of what's actually been added.
@@ -643,6 +645,7 @@ exports.handler = async (event) => {
   // newly-uploaded episode past the free preview priced like the rest.
   await applyPerEpisodePricing(playlistId);
   await dedupeAfterInsert(newEpisode?.id).catch((err) => console.error('dedupeAfterInsert failed', err.message));
+  scheduleNotifyFavouritedUsers(playlistId);
 
   // Cloud upload is manual for now (admin uses the "Upload to Cloud" action
   // in the UI, which calls admin-b2-test.js) - not triggered automatically

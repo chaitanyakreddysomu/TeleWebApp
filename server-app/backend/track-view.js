@@ -22,6 +22,14 @@ exports.handler = async (event) => {
   }
   if (!episodeId) return { statusCode: 400, body: JSON.stringify({ error: 'episodeId is required' }) };
 
+  // Feeds the admin dashboard's "daily active users" trend - fire-and-forget,
+  // duplicate (same user, same day) inserts are a silent no-op.
+  sbFetch('daily_active_users?on_conflict=activity_date,telegram_id', {
+    method: 'POST',
+    prefer: 'resolution=ignore-duplicates,return=minimal',
+    body: JSON.stringify({ activity_date: new Date().toISOString().slice(0, 10), telegram_id: String(user.id) }),
+  }).catch(() => {});
+
   if (redis) {
     try {
       await redis.incr(`viewcount:${episodeId}`);

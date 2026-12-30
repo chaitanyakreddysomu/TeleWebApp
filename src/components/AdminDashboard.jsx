@@ -53,6 +53,7 @@ export default function AdminDashboard() {
   const [playlists, setPlaylists] = useState([]);
   const [userCount, setUserCount] = useState(null);
   const [usage, setUsage] = useState(null);
+  const [trends, setTrends] = useState([]);
 
   const [section, setSection] = useState('dashboard');
   const [platform, setPlatform] = useState('app');
@@ -128,6 +129,7 @@ export default function AdminDashboard() {
           await refreshPlaylists();
           api('/api/admin-all-users').then(({ items }) => setUserCount(items.length)).catch(() => {});
           api('/api/admin-usage').then(setUsage).catch(() => {});
+          api('/api/admin-trends').then(({ trends }) => setTrends(trends || [])).catch(() => {});
           api('/api/admin-referral-config').then(setReferral).catch(() => {});
           Promise.all([
             api('/api/admin-app-config?platform=app'),
@@ -332,6 +334,7 @@ export default function AdminDashboard() {
             usage={usage}
             custom={custom}
             heroIds={heroIds}
+            trends={trends}
           />
         )}
 
@@ -483,7 +486,7 @@ function Sidebar({ section, setSection }) {
   );
 }
 
-function DashboardSection({ playlists, totalEpisodes, paidCount, userCount, usage, custom, heroIds }) {
+function DashboardSection({ playlists, totalEpisodes, paidCount, userCount, usage, custom, heroIds, trends }) {
   const offersTotal = custom.app.offers.length + custom.web.offers.length;
   const activeCount = playlists.filter((p) => p.active !== false).length;
   const count = (n) => (n == null ? '…' : n.toLocaleString('en-IN'));
@@ -511,10 +514,45 @@ function DashboardSection({ playlists, totalEpisodes, paidCount, userCount, usag
         <StatCard label="App note" value={custom.app.note.enabled ? 'On' : 'Off'} />
         <StatCard label="Web note" value={custom.web.note.enabled ? 'On' : 'Off'} />
       </div>
+      <div className="admin-dash-card">
+        <div className="admin-dash-card-head">
+          <h3>Trends (last {trends.length || 30} days)</h3>
+        </div>
+        <TrendChart data={trends} dataKey="active_users" label="Daily active users" color="#3ecf8e" />
+        <TrendChart data={trends} dataKey="coins_in" label="Coins purchased / day" color="#4f9bff" />
+        <TrendChart data={trends} dataKey="coins_out" label="Coins spent / day" color="#ff8a4f" />
+      </div>
       <div className="admin-dash-empty" style={{ marginTop: 4 }}>
         Use the sidebar to manage series, users, the hero banner, notes, popups, offers and notifications.
       </div>
     </>
+  );
+}
+
+// Hand-rolled bar chart (no charting library in this project) - a day's bar
+// height is its value as a fraction of the series' own max, so each of the
+// three metrics scales independently.
+function TrendChart({ data, dataKey, label, color }) {
+  const max = Math.max(1, ...data.map((d) => d[dataKey] || 0));
+  const total = data.reduce((sum, d) => sum + (d[dataKey] || 0), 0);
+  return (
+    <div className="admin-dash-trend">
+      <div className="admin-dash-trend-head">
+        <span>{label}</span>
+        <span className="admin-dash-trend-total">{total.toLocaleString('en-IN')} total</span>
+      </div>
+      <div className="admin-dash-trend-bars">
+        {data.length === 0 && <div className="admin-dash-empty">No data yet.</div>}
+        {data.map((d) => (
+          <div
+            key={d.day}
+            className="admin-dash-trend-bar"
+            title={`${d.day}: ${(d[dataKey] || 0).toLocaleString('en-IN')}`}
+            style={{ height: `${Math.max(2, ((d[dataKey] || 0) / max) * 100)}%`, background: color }}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 
