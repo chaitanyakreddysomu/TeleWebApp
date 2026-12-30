@@ -2690,7 +2690,9 @@ input.seek::-moz-range-thumb {
 }
 .admin-dash-checkbox-row {
   display: flex;
+  flex-direction: row;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
   font-size: 13px;
   opacity: 0.85;
@@ -3035,7 +3037,9 @@ input.seek::-moz-range-thumb {
 }
 .admin-dash-check-row {
   display: flex;
+  flex-direction: row;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
   font-size: 13px;
   margin-bottom: 10px;
