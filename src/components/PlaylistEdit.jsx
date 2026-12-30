@@ -27,12 +27,14 @@ export function SwitchField({ title, offLabel, onLabel, checked, onChange }) {
 // Same leading-number/range extraction EpisodeList.jsx uses - duplicated
 // rather than imported to avoid a circular import (EpisodeList imports
 // SwitchField from this file).
+const MAX_RANGE_SPAN = 20;
+
 function episodeNumberRange(fileName) {
   const match = fileName?.match(/^(?:ep\.?\s*)?(\d+)\s*(?:-|to|&)\s*(\d+)\b/i);
   if (match) {
     const start = parseInt(match[1], 10);
     const end = parseInt(match[2], 10);
-    if (end > start) return [start, end];
+    if (end > start && end - start <= MAX_RANGE_SPAN) return [start, end];
   }
   const single = fileName?.match(/(\d+)/);
   return single ? [parseInt(single[1], 10), parseInt(single[1], 10)] : null;

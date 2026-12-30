@@ -20,12 +20,19 @@ function episodeNumber(fileName) {
 // them. The optional "EP " prefix has to be allowed here too, or every
 // range file named that way falls through to the single-number fallback
 // and silently drops everything but its first episode.
+// A real merged-episode file covers a handful of episodes, not hundreds or
+// thousands - this bounds how big a leading "N - M" can be before M is
+// treated as part of the title instead (e.g. "EP 07 - 2025 New Year
+// Special.mp3", where 2025 is just a number inside the title, not an episode
+// range). Same cap as the server's digest (data-quality-alerts.js).
+const MAX_RANGE_SPAN = 20;
+
 function episodeNumberRange(fileName) {
   const match = fileName?.match(/^(?:ep\.?\s*)?(\d+)\s*(?:-|to|&)\s*(\d+)\b/i);
   if (match) {
     const start = parseInt(match[1], 10);
     const end = parseInt(match[2], 10);
-    if (end > start) return [start, end];
+    if (end > start && end - start <= MAX_RANGE_SPAN) return [start, end];
   }
   const single = episodeNumber(fileName);
   return single != null ? [single, single] : null;
