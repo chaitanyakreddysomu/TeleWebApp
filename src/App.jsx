@@ -352,8 +352,11 @@ export default function App() {
   // without the series play among themselves, everything else skips them.
   function queueFor(list) {
     const current = list.find((e) => e.id === activeEpisode?.id);
+    // Locked ones stay in - playAtOffset needs the next locked episode itself
+    // (not just the next unlocked one further down) so it can open the buy
+    // popup for it instead of silently skipping past it.
     return current?.beyondPreview
-      ? list.filter((e) => e.beyondPreview && !e.locked)
+      ? list.filter((e) => e.beyondPreview)
       : list.filter((e) => !e.beyondPreview);
   }
 
