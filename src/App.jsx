@@ -709,32 +709,6 @@ export default function App() {
       .catch(() => {});
   }, [activeEpisode?.id]);
 
-  // Saves playback position periodically and on episode switch/unmount -
-  // read via the ref (not a `player.progress` dependency) so this doesn't
-  // restart the interval on every timeupdate tick.
-  const liveProgressRef = useRef(0);
-  useEffect(() => {
-    liveProgressRef.current = player.progress;
-  }, [player.progress]);
-
-  useEffect(() => {
-    if (!activeEpisode?.id) return;
-    const episodeId = activeEpisode.id;
-    const save = () => {
-      if (liveProgressRef.current > 2) {
-        api('/api/save-progress', {
-          method: 'POST',
-          body: JSON.stringify({ episodeId, position: liveProgressRef.current }),
-        }).catch(() => {});
-      }
-    };
-    const interval = setInterval(save, 10000);
-    return () => {
-      clearInterval(interval);
-      save();
-    };
-  }, [activeEpisode?.id]);
-
   // Ticks the in-progress timer while something is downloading.
   useEffect(() => {
     if (!downloadingId) {
@@ -926,6 +900,32 @@ export default function App() {
       playAtOffset(1);
     },
   });
+
+  // Saves playback position periodically and on episode switch/unmount -
+  // read via the ref (not a `player.progress` dependency) so this doesn't
+  // restart the interval on every timeupdate tick.
+  const liveProgressRef = useRef(0);
+  useEffect(() => {
+    liveProgressRef.current = player.progress;
+  }, [player.progress]);
+
+  useEffect(() => {
+    if (!activeEpisode?.id) return;
+    const episodeId = activeEpisode.id;
+    const save = () => {
+      if (liveProgressRef.current > 2) {
+        api('/api/save-progress', {
+          method: 'POST',
+          body: JSON.stringify({ episodeId, position: liveProgressRef.current }),
+        }).catch(() => {});
+      }
+    };
+    const interval = setInterval(save, 10000);
+    return () => {
+      clearInterval(interval);
+      save();
+    };
+  }, [activeEpisode?.id]);
 
   // Freezes the admin-only load timer the first time playback actually
   // starts for whichever episode's download it was timing.
