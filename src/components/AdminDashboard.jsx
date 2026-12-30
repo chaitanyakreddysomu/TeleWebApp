@@ -38,6 +38,25 @@ const PLATFORMS = [
 
 const MAX_HERO = 5;
 
+const CHECKBOX_ROW_STYLE = {
+  display: 'flex',
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'flex-start',
+  gap: 8,
+  cursor: 'pointer',
+};
+
+const CHECKBOX_INPUT_STYLE = {
+  width: 'auto',
+  flex: 'none',
+  padding: 0,
+  margin: 0,
+  border: 'none',
+  background: 'none',
+  borderRadius: 0,
+};
+
 const emptyPlatformState = () => ({
   note: { enabled: false, text: '' },
   popup: { enabled: false, title: '', message: '', buttonLabel: '', seriesId: '', milestoneIndex: '', imageOnly: false, imageUrl: '' },
@@ -464,11 +483,12 @@ export default function AdminDashboard() {
                 ))}
               </select>
             )}
-            <label className="admin-dash-checkbox-row">
+            <label className="admin-dash-checkbox-row" style={CHECKBOX_ROW_STYLE}>
               <input
                 type="checkbox"
                 checked={state.notification.testOnly}
                 onChange={(e) => setNotification({ testOnly: e.target.checked })}
+                style={CHECKBOX_INPUT_STYLE}
               />
               Test only - send to just the admin and tester, nobody else
             </label>
@@ -766,8 +786,14 @@ function PopupSection({ state, setPopup, savePopup, playlists, popupSeries, mile
       </div>
 
       <div className="admin-dash-popup-group">
-        <label className="admin-dash-check-row">
-          <input type="checkbox" checked={state.popup.imageOnly} onChange={(e) => setPopup({ imageOnly: e.target.checked })} disabled={disabled} />
+        <label className="admin-dash-check-row" style={CHECKBOX_ROW_STYLE}>
+          <input
+            type="checkbox"
+            checked={state.popup.imageOnly}
+            onChange={(e) => setPopup({ imageOnly: e.target.checked })}
+            disabled={disabled}
+            style={CHECKBOX_INPUT_STYLE}
+          />
           <ImageIcon size={14} /> Image only (no title/message - e.g. a "Happy New Year" banner)
         </label>
 
