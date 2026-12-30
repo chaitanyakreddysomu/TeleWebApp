@@ -1,5 +1,6 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
+const { recordDeletedEpisodeViews } = require('./_lib/episode-views');
 
 // Telegram has no "message deleted" webhook event for channels, so this checks each
 // stored file_id against getFile and removes rows Telegram can no longer resolve
@@ -12,13 +13,14 @@ exports.handler = async (event) => {
     return { statusCode: 403, body: JSON.stringify({ error: 'Admin only' }) };
   }
 
-  const episodes = await sbFetch('episodes?select=id,file_id');
+  const episodes = await sbFetch('episodes?select=id,file_id,playlist_id,view_count');
   let removed = 0;
 
   for (const ep of episodes) {
     const res = await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/getFile?file_id=${ep.file_id}`);
     const json = await res.json();
     if (!json.ok) {
+      await recordDeletedEpisodeViews(ep.playlist_id, ep.view_count);
       await sbFetch(`episodes?id=eq.${ep.id}`, { method: 'DELETE', prefer: 'return=minimal' });
       removed++;
     }

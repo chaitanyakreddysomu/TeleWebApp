@@ -18,11 +18,12 @@ async function readTotals() {
   } catch (err) {
     console.error('dashboard_stats view unavailable', err.message);
   }
-  const [episodes, users, playlists] = await Promise.all([
+  const [episodes, users, allPlaylists] = await Promise.all([
     sbFetchAll('episodes?select=file_size,is_paid&order=id'),
     sbFetchAll('mini_users?select=id&order=id'),
-    sbFetchAll('playlists?select=active,is_paid&order=id'),
+    sbFetchAll('playlists?select=active,is_paid,kind&order=id'),
   ]);
+  const playlists = allPlaylists.filter((p) => p.kind !== 'membership');
   return {
     users: users.length,
     playlists: playlists.length,

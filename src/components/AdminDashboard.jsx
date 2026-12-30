@@ -242,7 +242,8 @@ export default function AdminDashboard() {
     [playlists, search],
   );
   const totalEpisodes = useMemo(() => playlists.reduce((sum, p) => sum + (p.episodeCount || 0), 0), [playlists]);
-  const paidCount = useMemo(() => playlists.filter((p) => p.isPaid).length, [playlists]);
+  const storyPlaylists = useMemo(() => playlists.filter((p) => p.kind !== 'membership'), [playlists]);
+  const paidCount = useMemo(() => storyPlaylists.filter((p) => p.isPaid).length, [storyPlaylists]);
   const heroSeries = useMemo(() => heroIds.map((id) => playlists.find((p) => p.id === id)).filter(Boolean), [heroIds, playlists]);
   const popupSeries = useMemo(() => playlists.find((p) => p.id === state.popup.seriesId) || null, [state.popup.seriesId, playlists]);
 
@@ -324,7 +325,7 @@ export default function AdminDashboard() {
 
         {section === 'dashboard' && (
           <DashboardSection
-            playlists={playlists}
+            playlists={storyPlaylists}
             totalEpisodes={totalEpisodes}
             paidCount={paidCount}
             userCount={userCount}

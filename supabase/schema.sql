@@ -29,6 +29,10 @@ alter table playlists alter column price_coins drop not null;
 -- found in this series' file names instead, recomputed on every read - so
 -- it tracks new uploads automatically instead of freezing at a saved number.
 alter table playlists add column if not exists episode_count_use_last boolean not null default false;
+-- Running total of view_count from episodes deleted out of this playlist -
+-- added into playlist_stats.views below so deleting an episode never makes
+-- the displayed view count go backwards.
+alter table playlists add column if not exists deleted_episode_views bigint not null default 0;
 
 -- One row per series a user has bought with coins.
 create table if not exists series_unlocks (
@@ -269,10 +273,18 @@ alter table app_settings enable row level security;
 -- security_invoker keeps the tables' row level security in force, so the
 -- public anon key can't read anything through them.
 create or replace view playlist_stats with (security_invoker = true) as
-select playlist_id, count(*)::int as episodes, max(created_at) as latest_episode_at,
-  coalesce(sum(view_count), 0)::int as views
-from episodes
-group by playlist_id;
+select e.playlist_id, count(*)::int as episodes, max(e.created_at) as latest_episode_at,
+  (coalesce(sum(e.view_count), 0) + coalesce(max(p.deleted_episode_views), 0))::int as views
+from episodes e
+join playlists p on p.id = e.playlist_id
+group by e.playlist_id;
+
+-- Called right before deleting an episode row, so its views survive the
+-- delete inside playlist_stats.views instead of just vanishing with it.
+create or replace function increment_playlist_deleted_views(p_playlist_id uuid, p_views int)
+returns void as $$
+  update playlists set deleted_episode_views = deleted_episode_views + p_views where id = p_playlist_id;
+$$ language sql;
 
 create or replace view dashboard_stats with (security_invoker = true) as
 select

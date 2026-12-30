@@ -259,4 +259,4 @@ function startDataQualityAlerts() {
   })();
 }
 
-module.exports = { startDataQualityAlerts, sendDataQualityDigest, runDataQualityScan };
+module.exports = { startDataQualityAlerts, sendDataQualityDigest, runDataQualityScan, sendAlertMessage };
