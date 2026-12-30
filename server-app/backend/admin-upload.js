@@ -91,7 +91,7 @@ exports.handler = async (event) => {
     }),
   });
   await dedupeAfterInsert(episode?.id).catch((err) => console.error('dedupeAfterInsert failed', err.message));
-  scheduleNotifyFavouritedUsers(playlistId);
+  scheduleNotifyFavouritedUsers(playlistId, episode?.id);
   keepAlive(migrateEpisodeToB2Safe(episode));
 
   return { statusCode: 201, body: JSON.stringify(episode) };

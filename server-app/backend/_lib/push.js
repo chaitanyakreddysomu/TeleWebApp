@@ -31,12 +31,16 @@ function getApp() {
  * FIREBASE_SERVICE_ACCOUNT_BASE64) or the user never registered a token, so
  * every call site can just fire-and-forget this alongside its Telegram DM.
  */
-async function sendPush(telegramId, { title, body }) {
+async function sendPush(telegramId, { title, body, data }) {
   const firebaseApp = getApp();
   if (!firebaseApp) return;
   try {
     const [row] = await sbFetch(`push_tokens?select=token&telegram_id=eq.${encodeURIComponent(telegramId)}`);
     if (!row) return;
+    // FCM data payload values must all be strings (same conversion as sendPushToAll).
+    const stringData = data
+      ? Object.fromEntries(Object.entries(data).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)]))
+      : undefined;
     // admin.messaging(app) (the nested form) doesn't exist on this installed
     // firebase-admin version either - messaging moved to its own modular subpackage.
     await getMessaging(firebaseApp).send({
@@ -46,6 +50,7 @@ async function sendPush(telegramId, { title, body }) {
       // fallback channel instead of the "default" one notifications.ts
       // creates (with sound) - which on some devices ends up silent.
       android: { notification: { channelId: 'default', sound: 'default' } },
+      ...(stringData ? { data: stringData } : {}),
     });
   } catch (err) {
     console.error('push send failed:', err.message);

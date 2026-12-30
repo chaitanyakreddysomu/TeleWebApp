@@ -395,7 +395,7 @@ exports.handler = async (event) => {
         const channelAudio = channelJson.result.audio || channelJson.result.voice;
 
         const title = (message.caption || '').trim() || null;
-        await sbFetch('episodes', {
+        const [insertedEpisode] = await sbFetch('episodes', {
           method: 'POST',
           body: JSON.stringify({
             playlist_id: activeSession.playlistId,
@@ -412,7 +412,7 @@ exports.handler = async (event) => {
         // No-op unless this playlist has per-episode pricing on - keeps a
         // newly-uploaded episode past the free preview priced like the rest.
         await applyPerEpisodePricing(activeSession.playlistId);
-        scheduleNotifyFavouritedUsers(activeSession.playlistId);
+        scheduleNotifyFavouritedUsers(activeSession.playlistId, insertedEpisode?.id);
 
         // Self-counted, like the Python auto-forward bot's queue: no upfront
         // total to type in, just a running count of what's actually been added.
@@ -645,7 +645,7 @@ exports.handler = async (event) => {
   // newly-uploaded episode past the free preview priced like the rest.
   await applyPerEpisodePricing(playlistId);
   await dedupeAfterInsert(newEpisode?.id).catch((err) => console.error('dedupeAfterInsert failed', err.message));
-  scheduleNotifyFavouritedUsers(playlistId);
+  scheduleNotifyFavouritedUsers(playlistId, newEpisode?.id);
 
   // Cloud upload is manual for now (admin uses the "Upload to Cloud" action
   // in the UI, which calls admin-b2-test.js) - not triggered automatically
