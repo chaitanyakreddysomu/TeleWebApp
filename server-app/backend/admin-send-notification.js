@@ -1,6 +1,7 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch, sbFetchAll } = require('./_lib/supabase');
-const { sendPushToAll } = require('./_lib/push');
+const { sendPush, sendPushToAll } = require('./_lib/push');
+const { TEST_TELEGRAM_IDS } = require('./_lib/testers');
 
 const BOT_API = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
 const MINI_APP_URL = process.env.MINI_APP_URL;
@@ -18,7 +19,9 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function sendTelegramDmToAll(title, message, { imageUrl, link, buttonText } = {}) {
+// `recipientIds`, when given, replaces the usual "every mini_users row"
+// audience - used for the admin's "Test only" checkbox (see handler below).
+async function sendTelegramDmToAll(title, message, { imageUrl, link, buttonText, recipientIds } = {}) {
   const caption = [title && `<b>${escapeHtml(title)}</b>`, message && escapeHtml(message)].filter(Boolean).join('\n\n');
   const replyMarkup = link ? { inline_keyboard: [[{ text: buttonText || 'Open', url: link }]] } : undefined;
   const method = imageUrl ? 'sendPhoto' : 'sendMessage';
@@ -26,8 +29,11 @@ async function sendTelegramDmToAll(title, message, { imageUrl, link, buttonText 
     ? { photo: imageUrl, caption, parse_mode: 'HTML', reply_markup: replyMarkup }
     : { text: caption, parse_mode: 'HTML', reply_markup: replyMarkup };
 
-  const rows = await sbFetchAll('mini_users?select=user_id');
-  const userIds = [...new Set(rows.map((r) => r.user_id))];
+  let userIds = recipientIds;
+  if (!userIds) {
+    const rows = await sbFetchAll('mini_users?select=user_id');
+    userIds = [...new Set(rows.map((r) => r.user_id))];
+  }
 
   let sent = 0;
   let failed = 0;
@@ -91,6 +97,10 @@ exports.handler = async (event) => {
   const imageUrl = (body.imageUrl || '').trim() || undefined;
   const action = (body.action || 'none').trim();
   const seriesId = (body.seriesId || '').trim() || undefined;
+  const testOnly = !!body.testOnly;
+  // Admin + the one tester account (_lib/testers.js) - nobody else, however
+  // "test only" is checked.
+  const testRecipients = [process.env.ADMIN_TELEGRAM_ID, ...TEST_TELEGRAM_IDS].filter(Boolean).map(String);
   if (!title && !message) return { statusCode: 400, body: JSON.stringify({ error: 'title or message is required' }) };
   if (action === 'series' && !seriesId) return { statusCode: 400, body: JSON.stringify({ error: 'seriesId is required for the series action' }) };
 
@@ -118,11 +128,23 @@ exports.handler = async (event) => {
   }
 
   try {
-    const result =
-      platform === 'app'
-        ? await sendPushToAll({ title, body: message, imageUrl, data })
-        : await sendTelegramDmToAll(title, message, { imageUrl, link, buttonText });
-    return { statusCode: 200, body: JSON.stringify({ ok: true, platform, ...result }) };
+    let result;
+    if (platform === 'app') {
+      if (testOnly) {
+        await Promise.allSettled(testRecipients.map((id) => sendPush(id, { title, body: message, data })));
+        result = { total: testRecipients.length, sent: testRecipients.length, failed: 0 };
+      } else {
+        result = await sendPushToAll({ title, body: message, imageUrl, data });
+      }
+    } else {
+      result = await sendTelegramDmToAll(title, message, {
+        imageUrl,
+        link,
+        buttonText,
+        recipientIds: testOnly ? testRecipients : undefined,
+      });
+    }
+    return { statusCode: 200, body: JSON.stringify({ ok: true, platform, testOnly, ...result }) };
   } catch (err) {
     return { statusCode: 500, body: JSON.stringify({ error: err.message }) };
   }

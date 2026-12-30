@@ -42,7 +42,7 @@ const emptyPlatformState = () => ({
   note: { enabled: false, text: '' },
   popup: { enabled: false, title: '', message: '', buttonLabel: '', seriesId: '', milestoneIndex: '', imageOnly: false, imageUrl: '' },
   offers: [],
-  notification: { title: '', message: '', imageUrl: '', action: 'none', seriesId: '' },
+  notification: { title: '', message: '', imageUrl: '', action: 'none', seriesId: '', testOnly: false },
 });
 
 export default function AdminDashboard() {
@@ -177,7 +177,7 @@ export default function AdminDashboard() {
   const saveOffers = () => persistPlatform(platform, { offers: state.offers });
   const setNotification = (patch) => setCustom((c) => ({ ...c, [platform]: { ...c[platform], notification: { ...c[platform].notification, ...patch } } }));
   async function sendNotification() {
-    const { title, message, imageUrl, action, seriesId } = state.notification;
+    const { title, message, imageUrl, action, seriesId, testOnly } = state.notification;
     setSendingNotification(true);
     setNotificationResult('');
     try {
@@ -190,10 +190,15 @@ export default function AdminDashboard() {
           imageUrl: imageUrl || undefined,
           action,
           seriesId: action === 'series' ? seriesId || undefined : undefined,
+          testOnly,
         }),
       });
-      setNotificationResult(`Sent to ${res.sent} of ${res.total} ${platform} users${res.failed ? ` (${res.failed} failed)` : ''}.`);
-      setNotification({ title: '', message: '', imageUrl: '', action: 'none', seriesId: '' });
+      setNotificationResult(
+        testOnly
+          ? `Test sent to ${res.sent} of ${res.total} test users${res.failed ? ` (${res.failed} failed)` : ''}.`
+          : `Sent to ${res.sent} of ${res.total} ${platform} users${res.failed ? ` (${res.failed} failed)` : ''}.`
+      );
+      setNotification({ title: '', message: '', imageUrl: '', action: 'none', seriesId: '', testOnly: false });
     } catch (err) {
       setNotificationResult(`Failed: ${err.message}`);
     } finally {
@@ -459,6 +464,14 @@ export default function AdminDashboard() {
                 ))}
               </select>
             )}
+            <label className="admin-dash-checkbox-row">
+              <input
+                type="checkbox"
+                checked={state.notification.testOnly}
+                onChange={(e) => setNotification({ testOnly: e.target.checked })}
+              />
+              Test only - send to just the admin and tester, nobody else
+            </label>
             <button
               type="button"
               disabled={
@@ -468,7 +481,11 @@ export default function AdminDashboard() {
               }
               onClick={sendNotification}
             >
-              {sendingNotification ? 'Sending…' : `Send to all ${platform === 'app' ? 'app' : 'web'} users`}
+              {sendingNotification
+                ? 'Sending…'
+                : state.notification.testOnly
+                  ? 'Send test (admin + tester only)'
+                  : `Send to all ${platform === 'app' ? 'app' : 'web'} users`}
             </button>
             {notificationResult && <div className="admin-dash-empty" style={{ marginTop: 10 }}>{notificationResult}</div>}
           </section>

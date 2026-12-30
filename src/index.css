@@ -2688,6 +2688,19 @@ input.seek::-moz-range-thumb {
 .admin-dash-side .admin-dash-card:last-child {
   margin-bottom: 0;
 }
+.admin-dash-checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  opacity: 0.85;
+  margin: 10px 0;
+  cursor: pointer;
+}
+.admin-dash-checkbox-row input {
+  width: auto;
+  margin: 0;
+}
 .admin-dash-trend {
   margin-bottom: 16px;
 }
