@@ -426,7 +426,22 @@ export default function AdminDashboard() {
               value={state.notification.imageUrl}
               onChange={(e) => setNotification({ imageUrl: e.target.value })}
             />
-            <select value={state.notification.action} onChange={(e) => setNotification({ action: e.target.value })}>
+            <select
+              value={state.notification.action}
+              onChange={(e) => {
+                const action = e.target.value;
+                const blank = !state.notification.title && !state.notification.message;
+                setNotification({
+                  action,
+                  ...(action === 'download' && blank
+                    ? {
+                        title: '🎉 Our app is here!',
+                        message: 'We just launched our Android app - a faster, smoother way to enjoy every series, with offline downloads and quicker playback. Tap below to download it now.',
+                      }
+                    : {}),
+                });
+              }}
+            >
               <option value="none">No link - just show the text</option>
               <option value="series">Open a series</option>
               <option value="refer">Open Refer &amp; Earn page</option>
@@ -434,6 +449,7 @@ export default function AdminDashboard() {
               <option value="linked">Open Linked Accounts page</option>
               <option value="profile">Open Profile page</option>
               {platform === 'app' && <option value="update">Check for updates</option>}
+              {platform === 'web' && <option value="download">Download app (APK)</option>}
             </select>
             {state.notification.action === 'series' && (
               <select value={state.notification.seriesId} onChange={(e) => setNotification({ seriesId: e.target.value })}>

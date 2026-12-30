@@ -108,6 +108,13 @@ exports.handler = async (event) => {
     data = { action, link };
   } else if (action === 'update') {
     data = { action };
+  } else if (action === 'download') {
+    // The backend's own domain, not MINI_APP_URL (a t.me link) - this needs
+    // to open in the device's regular browser so the .apk actually downloads
+    // (see Profile.jsx's downloadApk(), which does the same for in-app use).
+    buttonText = 'Download app';
+    link = 'https://telugupodcastapp.duckdns.org/api/download-apk';
+    data = { action, link };
   }
 
   try {
