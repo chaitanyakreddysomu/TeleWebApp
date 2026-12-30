@@ -2699,7 +2699,12 @@ input.seek::-moz-range-thumb {
 }
 .admin-dash-checkbox-row input {
   width: auto;
+  flex: none;
+  padding: 0;
   margin: 0;
+  border: none;
+  background: none;
+  border-radius: 0;
 }
 .admin-dash-trend {
   margin-bottom: 16px;
@@ -3038,6 +3043,12 @@ input.seek::-moz-range-thumb {
 }
 .admin-dash-check-row input {
   width: auto;
+  flex: none;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: none;
+  border-radius: 0;
 }
 .admin-dash-popup-group {
   border-top: 1px solid var(--border);
