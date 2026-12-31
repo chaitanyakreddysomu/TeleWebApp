@@ -1103,7 +1103,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                       setEditError('');
                       setEditing({
                         id: ep.id,
-                        title: ep.title || stripExtension(ep.file_name) || '',
+                        title: stripExtension(ep.file_name) || ep.title || '',
                         isPaid: ep.is_paid === true,
                         price: String(ep.price_coins ?? 1),
                       });

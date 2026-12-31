@@ -8,10 +8,10 @@
 // instead of being guessed at here - this is what the admin asked for after
 // the earlier King/Flame King false-merge bug.
 //
-// If exactly one copy is an advance (is_paid) episode, it's only
-// auto-deleted when it also has MORE views than the free copy - a paid
-// duplicate with fewer-or-equal views is left alone for manual review,
-// since that's more likely the genuinely-purchased episode.
+// If exactly one copy is an advance (is_paid) episode, it's auto-deleted
+// unless the free copy has strictly more views than it (in which case the
+// free copy is the one people actually listen to, so it's left alone for
+// manual review instead of deleting what looks like the real episode).
 const { sbFetch } = require('./supabase');
 const { deleteFromB2 } = require('./b2');
 const { deleteFromR2 } = require('./r2');
@@ -47,13 +47,15 @@ function decideDuplicate(a, b) {
   const viewsB = b.view_count || 0;
 
   if (paidA !== paidB) {
-    // Exactly one copy is an advance episode - only auto-delete it if the
-    // paid copy also happens to have MORE views than the free one; a paid
-    // copy with fewer-or-equal views is left alone for manual review,
-    // since that's more likely the legitimately-purchased episode.
+    // Exactly one copy is an advance episode - auto-delete it unless the
+    // free copy has strictly MORE views than it (meaning the free copy is
+    // the one people actually listened to, so it's more likely the
+    // legitimately-kept episode). A tie - the common case for a brand-new
+    // upload, which starts at 0 views either way - still deletes the paid
+    // copy, since a fresh upload shouldn't block the dedupe.
     const paidViews = paidA ? viewsA : viewsB;
     const freeViews = paidA ? viewsB : viewsA;
-    if (paidViews <= freeViews) return null;
+    if (freeViews > paidViews) return null;
     return paidA ? a : b;
   }
   // Same paid status on both sides - delete whichever has fewer views; a
