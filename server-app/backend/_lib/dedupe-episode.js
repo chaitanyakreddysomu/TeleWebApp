@@ -7,6 +7,11 @@
 // field set, it's left for the admin's own manual duplicate-episode check
 // instead of being guessed at here - this is what the admin asked for after
 // the earlier King/Flame King false-merge bug.
+//
+// If exactly one copy is an advance (is_paid) episode, it's only
+// auto-deleted when it also has MORE views than the free copy - a paid
+// duplicate with fewer-or-equal views is left alone for manual review,
+// since that's more likely the genuinely-purchased episode.
 const { sbFetch } = require('./supabase');
 const { deleteFromB2 } = require('./b2');
 const { deleteFromR2 } = require('./r2');
@@ -20,6 +25,53 @@ async function deleteEpisodeRow(episode, playlistId) {
   // left behind costs a few cents of storage, not worth failing the dedupe over.
   if (episode.b2_key) await deleteFromB2(episode.b2_key).catch(() => {});
   if (episode.r2_key) await deleteFromR2(episode.r2_key).catch(() => {});
+}
+
+// Pure decision: given two episode rows with the same playlist_id + file_name,
+// returns the one to delete, or null if they don't count as a match (or the
+// match doesn't clear the paid-copy safety bar below). Shared by the
+// per-upload hook (dedupeAfterInsert) and the one-off full-catalog sweep
+// (scripts/dedupe-all-episodes.js) so both use identical rules.
+function decideDuplicate(a, b) {
+  // Each side's name is whichever of performer/title it has set - a
+  // performer on one row and a title on the other (same text) still
+  // counts as a match, not just performer-vs-performer or title-vs-title.
+  const nameA = a.performer || a.title;
+  const nameB = b.performer || b.title;
+  if (!nameA || !nameB) return null; // neither side has a comparable field - leave for the admin to check manually
+  if (nameA !== nameB) return null;
+
+  const paidA = !!a.is_paid;
+  const paidB = !!b.is_paid;
+  const viewsA = a.view_count || 0;
+  const viewsB = b.view_count || 0;
+
+  if (paidA !== paidB) {
+    // Exactly one copy is an advance episode - only auto-delete it if the
+    // paid copy also happens to have MORE views than the free one; a paid
+    // copy with fewer-or-equal views is left alone for manual review,
+    // since that's more likely the legitimately-purchased episode.
+    const paidViews = paidA ? viewsA : viewsB;
+    const freeViews = paidA ? viewsB : viewsA;
+    if (paidViews <= freeViews) return null;
+    return paidA ? a : b;
+  }
+  // Same paid status on both sides - delete whichever has fewer views; a
+  // tie keeps `a` and drops `b` (for dedupeAfterInsert, `a` is the existing
+  // row and `b` is the one that was just uploaded).
+  if (viewsA < viewsB) return a;
+  if (viewsB < viewsA) return b;
+  return b;
+}
+
+async function notifyDuplicateDeleted(toDelete, playlistId) {
+  const [playlist] = await sbFetch(`playlists?select=title&id=eq.${encodeURIComponent(playlistId)}`).catch(() => []);
+  await sendAlertMessage(
+    `🧹 Duplicate episode deleted\n` +
+      `Series: ${playlist?.title || playlistId}\n` +
+      `File: ${toDelete.file_name}\n` +
+      `Type: ${toDelete.is_paid ? 'Advanced' : 'Normal'}`
+  ).catch(() => {});
 }
 
 // Takes just the id (not the insert's own response row) and re-reads it
@@ -41,41 +93,14 @@ async function dedupeAfterInsert(episodeId) {
   if (!candidates.length) return;
 
   for (const other of candidates) {
-    // Each side's name is whichever of performer/title it has set - a
-    // performer on one row and a title on the other (same text) still
-    // counts as a match, not just performer-vs-performer or title-vs-title.
-    const name = episode.performer || episode.title;
-    const otherName = other.performer || other.title;
-    if (!name || !otherName) continue; // neither side has a comparable field - leave for the admin to check manually
-    if (name !== otherName) continue;
-    const matchedBy = episode.performer && other.performer ? 'performer' : episode.title && other.title ? 'title' : 'performer/title';
-
-    const newIsPaid = !!episode.is_paid;
-    const otherIsPaid = !!other.is_paid;
-    let toDelete;
-    let reason;
-    if (newIsPaid !== otherIsPaid) {
-      // Exactly one copy is an advance episode - always drop the paid one,
-      // keep the free one, regardless of upload order.
-      toDelete = newIsPaid ? episode : other;
-      reason = 'advance copy removed, free copy kept';
-    } else {
-      // Same paid status on both sides - keep whichever has more views; a
-      // tie (almost always true for a brand-new upload, which starts at 0)
-      // keeps the existing copy and drops the one that was just uploaded.
-      const newViews = episode.view_count || 0;
-      const otherViews = other.view_count || 0;
-      toDelete = newViews <= otherViews ? episode : other;
-      reason = 'fewer views';
-    }
+    const toDelete = decideDuplicate(other, episode);
+    if (!toDelete) continue;
 
     await deleteEpisodeRow(toDelete, episode.playlist_id);
-    await sendAlertMessage(
-      `🧹 Auto-deleted a duplicate episode (matched by ${matchedBy}, ${reason}):\n${toDelete.file_name}`
-    ).catch(() => {});
+    await notifyDuplicateDeleted(toDelete, episode.playlist_id);
 
     if (toDelete.id === episode.id) return; // this row is gone - nothing left to compare it against
   }
 }
 
-module.exports = { dedupeAfterInsert };
+module.exports = { dedupeAfterInsert, decideDuplicate, deleteEpisodeRow, notifyDuplicateDeleted };
