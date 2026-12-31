@@ -1,8 +1,8 @@
 // One-off sweep over the whole existing catalog, applying the same rules as
-// _lib/dedupe-episode.js's per-upload hook (exact file_name match within a
-// series, then performer/title match, then the paid-copy views safety
-// check). Not auto-wired into app.js (lives in scripts/, which the route
-// loader doesn't scan) - run manually:
+// _lib/dedupe-episode.js's per-upload hook (case-insensitive file_name match
+// within a series, then performer/title match, then the paid-copy views
+// safety check). Not auto-wired into app.js (lives in scripts/, which the
+// route loader doesn't scan) - run manually:
 //   node server-app/backend/scripts/dedupe-all-episodes.js --dry-run   (report only, no deletes)
 //   node server-app/backend/scripts/dedupe-all-episodes.js             (actually deletes + notifies)
 require('dotenv').config();
@@ -23,7 +23,7 @@ async function main() {
   const groups = new Map();
   for (const ep of episodes) {
     if (!nonMembershipIds.has(ep.playlist_id) || !ep.file_name) continue;
-    const key = `${ep.playlist_id}::${ep.file_name}`;
+    const key = `${ep.playlist_id}::${ep.file_name.toLowerCase()}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(ep);
   }

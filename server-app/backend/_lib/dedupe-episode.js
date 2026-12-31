@@ -101,12 +101,17 @@ async function dedupeAfterInsert(episodeId) {
   );
   if (!episode?.playlist_id || !episode.file_name) return;
 
-  const candidates = await sbFetch(
+  // Same-series episodes, compared case-insensitively below - a bot-uploaded
+  // "Ep 241 - ..." and an admin-tagged "EP 241 - ..." are the same file, but
+  // an `eq.` filter here would miss that (Postgrest `eq` is case-sensitive,
+  // and `ilike` would need % / _ escaped since those are wildcards to it).
+  const sameSeries = await sbFetch(
     `episodes?select=id,file_name,performer,title,is_paid,view_count,b2_key,r2_key` +
       `&playlist_id=eq.${encodeURIComponent(episode.playlist_id)}` +
-      `&file_name=eq.${encodeURIComponent(episode.file_name)}` +
       `&id=neq.${episode.id}`
   );
+  const targetName = episode.file_name.toLowerCase();
+  const candidates = sameSeries.filter((e) => e.file_name?.toLowerCase() === targetName);
   if (!candidates.length) return;
 
   for (const other of candidates) {
