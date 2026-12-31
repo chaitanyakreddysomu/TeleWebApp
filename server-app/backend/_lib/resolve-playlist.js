@@ -81,4 +81,4 @@ async function resolvePlaylistId(performer, title, fileName) {
   return created.id;
 }
 
-module.exports = { resolvePlaylistId };
+module.exports = { resolvePlaylistId, normalize, PLACEHOLDER_NAMES };

@@ -1,12 +1,13 @@
 // Auto-deletes an exact duplicate right after a new episode is indexed (see
 // telegram-webhook.js / admin-upload.js). Deliberately strict: episode number
 // alone never counts as a match, only an exact file_name match within the
-// same series, plus a matching name - each side's name is whichever of
-// performer/title it has set, so a performer on one row and a title on the
-// other still match if the text is the same. If neither side has either
-// field set, it's left for the admin's own manual duplicate-episode check
-// instead of being guessed at here - this is what the admin asked for after
-// the earlier King/Flame King false-merge bug.
+// same series, plus a matching name (see nameOf/normalize below - this is
+// what lets a free episode's emoji-prefixed title match a paid episode's
+// plain-text performer, since they otherwise store the series name in
+// different fields). If neither side has a usable name, it's left for the
+// admin's own manual duplicate-episode check instead of being guessed at
+// here - this is what the admin asked for after the earlier King/Flame King
+// false-merge bug.
 //
 // If exactly one copy is an advance (is_paid) episode, it's auto-deleted
 // unless the free copy has strictly more views than it (in which case the
@@ -17,6 +18,19 @@ const { deleteFromB2 } = require('./b2');
 const { deleteFromR2 } = require('./r2');
 const { sendAlertMessage } = require('./data-quality-alerts');
 const { recordDeletedEpisodeViews } = require('./episode-views');
+const { normalize, PLACEHOLDER_NAMES } = require('./resolve-playlist');
+
+// A free episode's performer is almost always the literal placeholder tag
+// "Unknown Artist" with the real series name sitting in title instead (with
+// an emoji prefix); a paid/advance episode is the opposite - performer holds
+// the real name, title is null. So "performer || title" alone picks the
+// useless placeholder on one side and the real name on the other, and they
+// never match. This resolves to whichever field actually has a usable name.
+function nameOf(ep) {
+  const performer = ep.performer?.trim();
+  if (performer && !PLACEHOLDER_NAMES.test(performer)) return performer;
+  return ep.title?.trim() || null;
+}
 
 async function deleteEpisodeRow(episode, playlistId) {
   await recordDeletedEpisodeViews(playlistId, episode.view_count);
@@ -33,13 +47,14 @@ async function deleteEpisodeRow(episode, playlistId) {
 // per-upload hook (dedupeAfterInsert) and the one-off full-catalog sweep
 // (scripts/dedupe-all-episodes.js) so both use identical rules.
 function decideDuplicate(a, b) {
-  // Each side's name is whichever of performer/title it has set - a
-  // performer on one row and a title on the other (same text) still
-  // counts as a match, not just performer-vs-performer or title-vs-title.
-  const nameA = a.performer || a.title;
-  const nameB = b.performer || b.title;
+  // Each side's name is whichever of performer/title actually holds a real
+  // value (see nameOf above) - a placeholder "Unknown Artist" performer on
+  // one row and an emoji-prefixed title on the other still match if the
+  // underlying series name is the same once normalized.
+  const nameA = nameOf(a);
+  const nameB = nameOf(b);
   if (!nameA || !nameB) return null; // neither side has a comparable field - leave for the admin to check manually
-  if (nameA !== nameB) return null;
+  if (normalize(nameA) !== normalize(nameB)) return null;
 
   const paidA = !!a.is_paid;
   const paidB = !!b.is_paid;
