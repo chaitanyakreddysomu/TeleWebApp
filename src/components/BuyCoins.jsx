@@ -73,69 +73,71 @@ export default function BuyCoins({ pendingClaim, onBack, onClaim, claiming }) {
       <h2>Buy Coins</h2>
       <div className="upi-coin-hint">1 coin = ₹1</div>
 
-      {upiBlocked && (
+      {upiBlocked ? (
         <div className="upi-night-notice">UPI pauses 12 AM–6 AM IST (needs manual approval) - try again after 6 AM.</div>
-      )}
-
-      <div className="upi-plan-tabs">
-        {QUICK_AMOUNTS.map((n) => (
-          <button
-            type="button"
-            key={n}
-            className={`upi-plan-tab${n === amount ? ' active' : ''}`}
-            onClick={() => setCoins(n)}
-          >
-            {n} coins
-          </button>
-        ))}
-      </div>
-
-      <label className="upi-coin-input-label">
-        Or enter a custom amount
-        <input
-          type="number"
-          min={MIN_COINS}
-          max={MAX_COINS}
-          step="1"
-          className="upi-coin-input"
-          value={coins}
-          onChange={(e) => setCoins(e.target.value)}
-        />
-      </label>
-
-      {overLimit && (
-        <div className="upi-coin-error">Max {MAX_COINS} coins (₹{MAX_COINS}) per payment. Enter a smaller amount.</div>
-      )}
-
-      {underLimit && (
-        <div className="upi-coin-error">Minimum is {MIN_COINS} coins (₹{MIN_COINS}). Enter {MIN_COINS} or more.</div>
-      )}
-
-      {!overLimit && !underLimit && (
+      ) : (
         <>
-          <div className="upi-coin-amount">You pay ₹{amount || 0} for {amount || 0} coin{amount === 1 ? '' : 's'}</div>
-
-          <div className="upi-qr-wrap">
-            <img src={buildUpiQrImageUrl(upiLink)} alt="UPI QR code" className="upi-qr" />
+          <div className="upi-plan-tabs">
+            {QUICK_AMOUNTS.map((n) => (
+              <button
+                type="button"
+                key={n}
+                className={`upi-plan-tab${n === amount ? ' active' : ''}`}
+                onClick={() => setCoins(n)}
+              >
+                {n} coins
+              </button>
+            ))}
           </div>
 
-          <button
-            type="button"
-            className="upi-app-btn"
-            disabled={upiBlocked || !amount}
-            onClick={() => openUpiPaymentPage(amount || 1, `${refId} - ${amount || 1}`)}
-          >
-            <Smartphone size={16} /> Pay with UPI app
-          </button>
+          <label className="upi-coin-input-label">
+            Or enter a custom amount
+            <input
+              type="number"
+              min={MIN_COINS}
+              max={MAX_COINS}
+              step="1"
+              className="upi-coin-input"
+              value={coins}
+              onChange={(e) => setCoins(e.target.value)}
+            />
+          </label>
 
-          <button
-            type="button"
-            className="upi-paid-btn"
-            disabled={claiming || upiBlocked || !amount}
-            onClick={() => onClaim(amount, refId)}
-          >
-            <Coins size={16} /> {claiming ? 'Submitting…' : 'I have paid'}
-          </button>
+          {overLimit && (
+            <div className="upi-coin-error">Max {MAX_COINS} coins (₹{MAX_COINS}) per payment. Enter a smaller amount.</div>
+          )}
+
+          {underLimit && (
+            <div className="upi-coin-error">Minimum is {MIN_COINS} coins (₹{MIN_COINS}). Enter {MIN_COINS} or more.</div>
+          )}
+
+          {!overLimit && !underLimit && (
+            <>
+              <div className="upi-coin-amount">You pay ₹{amount || 0} for {amount || 0} coin{amount === 1 ? '' : 's'}</div>
+
+              <div className="upi-qr-wrap">
+                <img src={buildUpiQrImageUrl(upiLink)} alt="UPI QR code" className="upi-qr" />
+              </div>
+
+              <button
+                type="button"
+                className="upi-app-btn"
+                disabled={!amount}
+                onClick={() => openUpiPaymentPage(amount || 1, `${refId} - ${amount || 1}`)}
+              >
+                <Smartphone size={16} /> Pay with UPI app
+              </button>
+
+              <button
+                type="button"
+                className="upi-paid-btn"
+                disabled={claiming || !amount}
+                onClick={() => onClaim(amount, refId)}
+              >
+                <Coins size={16} /> {claiming ? 'Submitting…' : 'I have paid'}
+              </button>
+            </>
+          )}
         </>
       )}
     </section>
