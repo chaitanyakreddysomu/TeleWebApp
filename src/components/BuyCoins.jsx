@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Coins, Smartphone } from 'lucide-react';
+import { api } from '../api.js';
 import { buildUpiLink, buildUpiQrImageUrl, buildUpiPaymentPageUrl } from '../upiConfig.js';
 
 // A upi:// link tapped inside Telegram's in-app WebView usually does nothing
@@ -15,52 +16,150 @@ function openUpiPaymentPage(amountInr, note) {
   else window.open(url, '_blank');
 }
 
-// UPI needs a human to approve it overnight - mirror the backend's block here
-// so the tab shows as disabled instead of letting someone tap into a 403.
-function isUpiNightBlocked() {
-  const now = new Date();
-  const istMinutes = (now.getUTCHours() * 60 + now.getUTCMinutes() + 5 * 60 + 30) % (24 * 60);
-  return Math.floor(istMinutes / 60) < 6;
-}
-
 const QUICK_AMOUNTS = [25, 50, 100, 250];
 const MIN_COINS = 25;
 const MAX_COINS = 2000;
 
-// "coin" + 5 random letters/digits, e.g. "coin3sa5x" - shown on the QR's UPI
-// note and sent along with the claim, so the admin's bank/UPI app and the
-// Telegram approval message both show the same id for this payment. Matches
-// the backend's own generator (coin-claim.js) in format.
-function randomRefId() {
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  let s = '';
-  for (let i = 0; i < 5; i++) s += chars[Math.floor(Math.random() * chars.length)];
-  return `coin${s}`;
-}
+// Polled while the QR/"waiting for review" screen is up, so a payment the
+// auto-match webhook confirms server-side (from a matched UPI notification,
+// see coin-auto-match.js) gets noticed here even if "I have paid" was never
+// tapped at all.
+const POLL_MS = 4000;
 
-export default function BuyCoins({ pendingClaim, onBack, onClaim, claiming }) {
-  const upiBlocked = isUpiNightBlocked();
+export default function BuyCoins({ pendingClaim, onBack, onClaim, onCoinsChanged, claiming }) {
   const [coins, setCoins] = useState(50);
-  const [refId] = useState(randomRefId);
+  // `claim` holds { claimId, refId, coins, submitted } once a QR has been
+  // generated for this payment - null means still on the amount picker.
+  // Resumes straight into the waiting screen if a submitted (manual-review)
+  // claim already exists from before (e.g. the app was closed and reopened).
+  const [claim, setClaim] = useState(() =>
+    pendingClaim ? { claimId: pendingClaim.id, refId: pendingClaim.ref_id, coins: pendingClaim.coins, submitted: true } : null
+  );
+  const [status, setStatus] = useState('pending'); // 'pending' | 'approved' | 'rejected'
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState('');
+  const pollRef = useRef(null);
 
   const amount = Math.max(0, Math.floor(Number(coins) || 0));
   const overLimit = amount > MAX_COINS;
   const underLimit = amount < MIN_COINS;
-  const upiLink = buildUpiLink(amount || 1, `${refId} - ${amount || 1}`);
 
-  if (pendingClaim) {
+  useEffect(() => {
+    if (!claim || status !== 'pending') return undefined;
+    pollRef.current = setInterval(async () => {
+      try {
+        const res = await api(`/api/coin-claim-status?claimId=${encodeURIComponent(claim.claimId)}`);
+        if (res.status !== 'pending') {
+          setStatus(res.status);
+          if (res.status === 'approved') onCoinsChanged?.();
+        }
+      } catch {
+        // transient network blip - next tick tries again
+      }
+    }, POLL_MS);
+    return () => clearInterval(pollRef.current);
+  }, [claim, status]);
+
+  async function startClaim() {
+    setStarting(true);
+    setStartError('');
+    try {
+      const res = await api('/api/start-coin-claim', { method: 'POST', body: JSON.stringify({ coins: amount }) });
+      setClaim({ claimId: res.claimId, refId: res.refId, coins: res.coins, submitted: false });
+      setStatus('pending');
+    } catch (err) {
+      setStartError(err.message);
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  function changeAmount() {
+    setClaim(null);
+    setStatus('pending');
+  }
+
+  if (claim && status === 'approved') {
     return (
       <section className="episodes">
         <button type="button" className="round-btn" onClick={onBack} aria-label="Back">
           <ArrowLeft size={20} />
         </button>
         <div className="upi-pending">
-          <div className="upi-pending-title">Waiting for confirmation</div>
-          <div className="upi-pending-text">
-            Your ₹{pendingClaim.amount_inr} payment for {pendingClaim.coins} coins has been reported and is
-            waiting for review. Coins are added as soon as it's confirmed.
-          </div>
+          <div className="upi-pending-title">✅ Coins added!</div>
+          <div className="upi-pending-text">Your payment for {claim.coins} coins was confirmed. Enjoy!</div>
         </div>
+      </section>
+    );
+  }
+
+  if (claim && status === 'rejected') {
+    return (
+      <section className="episodes">
+        <button type="button" className="round-btn" onClick={onBack} aria-label="Back">
+          <ArrowLeft size={20} />
+        </button>
+        <div className="upi-pending">
+          <div className="upi-pending-title">❌ Payment not confirmed</div>
+          <div className="upi-pending-text">We couldn't confirm that payment. You can try again below.</div>
+          <button type="button" className="upi-app-btn" onClick={changeAmount} style={{ marginTop: 16 }}>
+            Try again
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (claim) {
+    const upiLink = buildUpiLink(claim.coins, `${claim.refId} - ${claim.coins}`);
+    return (
+      <section className="episodes">
+        <button type="button" className="round-btn" onClick={onBack} aria-label="Back">
+          <ArrowLeft size={20} />
+        </button>
+        <h2>Buy Coins</h2>
+
+        {claim.submitted ? (
+          <div className="upi-pending">
+            <div className="upi-pending-title">Waiting for confirmation</div>
+            <div className="upi-pending-text">
+              Your ₹{claim.coins} payment for {claim.coins} coins has been reported and is waiting for review. Coins
+              are added as soon as it's confirmed.
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="upi-coin-amount">You pay ₹{claim.coins} for {claim.coins} coin{claim.coins === 1 ? '' : 's'}</div>
+
+            <div className="upi-qr-wrap">
+              <img src={buildUpiQrImageUrl(upiLink)} alt="UPI QR code" className="upi-qr" />
+            </div>
+
+            <button
+              type="button"
+              className="upi-app-btn"
+              onClick={() => openUpiPaymentPage(claim.coins, `${claim.refId} - ${claim.coins}`)}
+            >
+              <Smartphone size={16} /> Pay with UPI app
+            </button>
+
+            <button
+              type="button"
+              className="upi-paid-btn"
+              disabled={claiming}
+              onClick={async () => {
+                const ok = await onClaim(claim.claimId);
+                if (ok) setClaim((c) => (c ? { ...c, submitted: true } : c));
+              }}
+            >
+              <Coins size={16} /> {claiming ? 'Submitting…' : 'I have paid'}
+            </button>
+
+            <button type="button" className="upi-coin-hint" style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={changeAmount}>
+              Change amount
+            </button>
+          </>
+        )}
       </section>
     );
   }
@@ -73,72 +172,46 @@ export default function BuyCoins({ pendingClaim, onBack, onClaim, claiming }) {
       <h2>Buy Coins</h2>
       <div className="upi-coin-hint">1 coin = ₹1</div>
 
-      {upiBlocked ? (
-        <div className="upi-night-notice">UPI pauses 12 AM–6 AM IST (needs manual approval) - try again after 6 AM.</div>
-      ) : (
-        <>
-          <div className="upi-plan-tabs">
-            {QUICK_AMOUNTS.map((n) => (
-              <button
-                type="button"
-                key={n}
-                className={`upi-plan-tab${n === amount ? ' active' : ''}`}
-                onClick={() => setCoins(n)}
-              >
-                {n} coins
-              </button>
-            ))}
-          </div>
+      <div className="upi-plan-tabs">
+        {QUICK_AMOUNTS.map((n) => (
+          <button
+            type="button"
+            key={n}
+            className={`upi-plan-tab${n === amount ? ' active' : ''}`}
+            onClick={() => setCoins(n)}
+          >
+            {n} coins
+          </button>
+        ))}
+      </div>
 
-          <label className="upi-coin-input-label">
-            Or enter a custom amount
-            <input
-              type="number"
-              min={MIN_COINS}
-              max={MAX_COINS}
-              step="1"
-              className="upi-coin-input"
-              value={coins}
-              onChange={(e) => setCoins(e.target.value)}
-            />
-          </label>
+      <label className="upi-coin-input-label">
+        Or enter a custom amount
+        <input
+          type="number"
+          min={MIN_COINS}
+          max={MAX_COINS}
+          step="1"
+          className="upi-coin-input"
+          value={coins}
+          onChange={(e) => setCoins(e.target.value)}
+        />
+      </label>
 
-          {overLimit && (
-            <div className="upi-coin-error">Max {MAX_COINS} coins (₹{MAX_COINS}) per payment. Enter a smaller amount.</div>
-          )}
+      {overLimit && (
+        <div className="upi-coin-error">Max {MAX_COINS} coins (₹{MAX_COINS}) per payment. Enter a smaller amount.</div>
+      )}
 
-          {underLimit && (
-            <div className="upi-coin-error">Minimum is {MIN_COINS} coins (₹{MIN_COINS}). Enter {MIN_COINS} or more.</div>
-          )}
+      {underLimit && (
+        <div className="upi-coin-error">Minimum is {MIN_COINS} coins (₹{MIN_COINS}). Enter {MIN_COINS} or more.</div>
+      )}
 
-          {!overLimit && !underLimit && (
-            <>
-              <div className="upi-coin-amount">You pay ₹{amount || 0} for {amount || 0} coin{amount === 1 ? '' : 's'}</div>
+      {startError && <div className="upi-coin-error">{startError}</div>}
 
-              <div className="upi-qr-wrap">
-                <img src={buildUpiQrImageUrl(upiLink)} alt="UPI QR code" className="upi-qr" />
-              </div>
-
-              <button
-                type="button"
-                className="upi-app-btn"
-                disabled={!amount}
-                onClick={() => openUpiPaymentPage(amount || 1, `${refId} - ${amount || 1}`)}
-              >
-                <Smartphone size={16} /> Pay with UPI app
-              </button>
-
-              <button
-                type="button"
-                className="upi-paid-btn"
-                disabled={claiming || !amount}
-                onClick={() => onClaim(amount, refId)}
-              >
-                <Coins size={16} /> {claiming ? 'Submitting…' : 'I have paid'}
-              </button>
-            </>
-          )}
-        </>
+      {!overLimit && !underLimit && (
+        <button type="button" className="upi-app-btn" disabled={starting || !amount} onClick={startClaim}>
+          {starting ? 'Preparing…' : `Continue - pay ₹${amount}`}
+        </button>
       )}
     </section>
   );

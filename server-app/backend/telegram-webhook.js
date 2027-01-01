@@ -1,6 +1,5 @@
 const { sbFetch } = require('./_lib/supabase');
 const { resolvePlaylistId } = require('./_lib/resolve-playlist');
-const { addCoins } = require('./_lib/access');
 const { entitiesToHtml } = require('./_lib/telegram-entities');
 const { saveMiniAppUser } = require('./_lib/mini-users');
 const { upsertPhoneLink, findByPhone } = require('./_lib/account-links');
@@ -12,6 +11,7 @@ const { sendPush } = require('./_lib/push');
 const { applyPerEpisodePricing } = require('./_lib/series');
 const { dedupeAfterInsert } = require('./_lib/dedupe-episode');
 const { scheduleNotifyFavouritedUsers } = require('./_lib/notify-new-episode');
+const { approveCoinClaim } = require('./_lib/coin-claims');
 
 // Shown on /start so opening the app is a single tap instead of typing
 // anything. This is the bot's Mini App *direct link* from BotFather
@@ -557,28 +557,32 @@ exports.handler = async (event) => {
       }
 
       if (action === 'approve_coin_claim') {
-        const newBalance = await addCoins(coinClaim.telegram_id, coinClaim.coins);
-        await sbFetch(`coin_claims?id=eq.${encodeURIComponent(claimId)}`, {
-          method: 'PATCH',
-          body: JSON.stringify({ status: 'approved', resolved_at: new Date().toISOString() }),
-          prefer: 'return=minimal',
-        });
+        // Shared with the auto-match webhook (coin-auto-match.js) - same
+        // guarded PATCH (only a still-pending row actually gets credited),
+        // same addCoins call, same payer notification. This no-ops instead
+        // of double-crediting if the auto-match webhook already beat the
+        // admin's tap to it (the `!coinClaim || status !== 'pending'` check
+        // above already caught the common case of that race, but the PATCH
+        // inside approveCoinClaim is what actually closes it).
+        const approved = await approveCoinClaim(claimId, { notifyPayer: false });
+        if (!approved) {
+          await settleTelegram('coin claim approved: answer callback', () => callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Already handled' }));
+          return { statusCode: 200, body: 'coin claim already resolved' };
+        }
+        const { claim: approvedClaim, newBalance } = approved;
         await settleTelegram('coin claim approved: notify payer', () => callBot('sendMessage', {
-          chat_id: coinClaim.telegram_id,
+          chat_id: approvedClaim.telegram_id,
           text: [
             '✅ Payment confirmed',
             '',
-            `Coins added: ${coinClaim.coins}`,
+            `Coins added: ${approvedClaim.coins}`,
             `New balance: ${newBalance}`,
             '',
             'You can purchase coins like this anytime.',
           ].join('\n'),
           ...goToAppMarkup,
         }));
-        // Already best-effort internally, but still guarded like the calls above -
-        // any throw here must not stop answerCallbackQuery/editMessageText below
-        // from running once the claim is already patched to approved.
-        void sendPush(coinClaim.telegram_id, { title: 'Coins added', body: `+${coinClaim.coins} coins - new balance ${newBalance}` }).catch((err) => console.error('coin claim approved: push failed', err.message));
+        void sendPush(approvedClaim.telegram_id, { title: 'Coins added', body: `+${approvedClaim.coins} coins - new balance ${newBalance}` }).catch((err) => console.error('coin claim approved: push failed', err.message));
         await settleTelegram('coin claim approved: answer callback', () => callBot('answerCallbackQuery', { callback_query_id: cb.id, text: 'Approved' }));
         await settleTelegram('coin claim approved: edit admin message', () => callBot('editMessageText', {
           chat_id: cb.message.chat.id,

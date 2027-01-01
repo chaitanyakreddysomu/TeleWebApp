@@ -516,13 +516,15 @@ export default function App() {
     setShowReferEarn(true);
   }
 
-  async function handleCoinClaim(coins, refId) {
+  async function handleCoinClaim(claimId) {
     setClaimingCoins(true);
     try {
-      await api('/api/coin-claim', { method: 'POST', body: JSON.stringify({ coins, refId }) });
+      await api('/api/coin-claim', { method: 'POST', body: JSON.stringify({ claimId }) });
       setMe(await api('/api/whoami'));
+      return true;
     } catch (err) {
       alert(`Could not submit payment claim: ${err.message}`);
+      return false;
     } finally {
       setClaimingCoins(false);
     }
@@ -1109,6 +1111,7 @@ export default function App() {
             pendingClaim={me?.pendingCoinClaim}
             claiming={claimingCoins}
             onClaim={handleCoinClaim}
+            onCoinsChanged={async () => setMe(await api('/api/whoami'))}
             onBack={() => setShowBuyCoins(false)}
           />
         ) : showAllUsers ? (

@@ -193,6 +193,14 @@ create table if not exists coin_claims (
   coins integer not null,
   amount_inr numeric not null,
   status text not null default 'pending',
+  -- True once the user has tapped "I have paid" (the old manual-review
+  -- path). The claim row itself now exists the moment the QR is shown (see
+  -- start-coin-claim.js), well before that tap, so the admin/whoami "pending
+  -- claim" UI still keys on this instead of on status=pending alone - a
+  -- payment the auto-match webhook (coin-auto-match.js) confirms before the
+  -- user ever taps the button shouldn't show them a stale "waiting for
+  -- admin review" screen they never asked for.
+  submitted boolean not null default false,
   created_at timestamptz default now(),
   resolved_at timestamptz
 );

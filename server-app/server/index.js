@@ -8,6 +8,7 @@ const { startViewCountFlusher } = require('../backend/_lib/view-count-flush');
 const { startMembershipAutoCreate } = require('../backend/_lib/membership-auto-create');
 const { startEpisodeCleanupDaily } = require('../backend/_lib/episode-cleanup');
 const { startDataQualityAlerts } = require('../backend/_lib/data-quality-alerts');
+const { startCoinClaimEscalator } = require('../backend/_lib/coin-claim-escalate');
 
 startBackupCopier();
 startEdgeWarmer();
@@ -15,6 +16,7 @@ startViewCountFlusher();
 startMembershipAutoCreate();
 startEpisodeCleanupDaily();
 startDataQualityAlerts();
+startCoinClaimEscalator();
 
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log(`Backend listening on :${port}`));
