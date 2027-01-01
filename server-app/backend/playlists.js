@@ -109,8 +109,12 @@ exports.handler = async (event) => {
           (p.kind !== 'membership' || isMembershipVisible(p))
       );
 
+  // Last-episode-number is the default displayed count for every non-membership
+  // series now (not just ones with episode_count_use_last explicitly set) - a
+  // raw episodes(count) undercounts the moment a series has any numbering gap
+  // or merged-range file, which is the common case, not the exception.
   const lastCounts = await lastEpisodeNumbers(
-    visiblePlaylists.filter((p) => p.episode_count_use_last).map((p) => p.id),
+    visiblePlaylists.filter((p) => p.kind !== 'membership').map((p) => p.id),
     fresh
   );
   // Series notes are shared between app and web (always kept on the app
@@ -159,9 +163,7 @@ exports.handler = async (event) => {
     priceCoins: p.per_episode_pricing ? null : (p.price_coins ?? DEFAULT_PRICE),
     episodeCount: p.kind === 'membership'
       ? (membershipCounts[p.id] ?? 0)
-      : p.episode_count_use_last
-      ? (lastCounts[p.id] ?? (p.episodes?.[0]?.count ?? 0))
-      : (p.episode_count_override ?? (p.episodes?.[0]?.count ?? 0)),
+      : (p.episode_count_override ?? lastCounts[p.id] ?? (p.episodes?.[0]?.count ?? 0)),
     episodeCountOverride: p.episode_count_override,
     episodeCountUseLast: p.episode_count_use_last === true,
     latestEpisodeAt: p.latest?.[0]?.created_at || null,
