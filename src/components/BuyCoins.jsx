@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Smartphone } from 'lucide-react';
 import { api } from '../api.js';
-import { buildUpiLink, buildUpiQrImageUrl, buildUpiPaymentPageUrl } from '../upiConfig.js';
+import { buildUpiPaymentPageUrl } from '../upiConfig.js';
 
 // A upi:// link tapped inside Telegram's in-app WebView usually does nothing
 // (WebViews don't register as scheme handlers the way a real browser tab
@@ -69,11 +69,22 @@ export default function BuyCoins({ pendingClaim, onBack, onCoinsChanged }) {
       const res = await api('/api/start-coin-claim', { method: 'POST', body: JSON.stringify({ coins: amount }) });
       setClaim({ claimId: res.claimId, refId: res.refId, coins: res.coins, submitted: false });
       setStatus('pending');
+      // No QR step anymore - the claim (and its ref id) exists now, so hand
+      // straight off to the UPI app. The pending screen below stays up
+      // underneath (Telegram's WebView keeps this mounted while the external
+      // browser/UPI app is in front), so returning here already shows the
+      // payment is in progress - no separate "you're back" handling needed.
+      openUpiPaymentPage(res.coins, `${res.refId} - ${res.coins}`);
     } catch (err) {
       setStartError(err.message);
     } finally {
       setStarting(false);
     }
+  }
+
+  function openAgain() {
+    if (!claim) return;
+    openUpiPaymentPage(claim.coins, `${claim.refId} - ${claim.coins}`);
   }
 
   function changeAmount() {
@@ -113,7 +124,6 @@ export default function BuyCoins({ pendingClaim, onBack, onCoinsChanged }) {
   }
 
   if (claim) {
-    const upiLink = buildUpiLink(claim.coins, `${claim.refId} - ${claim.coins}`);
     return (
       <section className="episodes">
         <button type="button" className="round-btn" onClick={onBack} aria-label="Back">
@@ -131,23 +141,17 @@ export default function BuyCoins({ pendingClaim, onBack, onCoinsChanged }) {
           </div>
         ) : (
           <>
-            <div className="upi-coin-amount">You pay ₹{claim.coins} for {claim.coins} coin{claim.coins === 1 ? '' : 's'}</div>
-
-            <div className="upi-qr-wrap">
-              <img src={buildUpiQrImageUrl(upiLink)} alt="UPI QR code" className="upi-qr" />
+            <div className="upi-pending">
+              <div className="upi-pending-title">Payment in progress</div>
+              <div className="upi-pending-text">
+                Your ₹{claim.coins} payment for {claim.coins} coins is underway. Coins are added automatically once
+                it's confirmed - no need to report it yourself.
+              </div>
             </div>
 
-            <button
-              type="button"
-              className="upi-app-btn"
-              onClick={() => openUpiPaymentPage(claim.coins, `${claim.refId} - ${claim.coins}`)}
-            >
-              <Smartphone size={16} /> Pay with UPI app
+            <button type="button" className="upi-app-btn" onClick={openAgain}>
+              <Smartphone size={16} /> Open UPI app again
             </button>
-
-            <div className="upi-pending-text" style={{ marginTop: 14 }}>
-              Coins are added automatically once the payment is confirmed - no need to report it yourself.
-            </div>
 
             <button type="button" className="upi-coin-hint" style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={changeAmount}>
               Change amount
