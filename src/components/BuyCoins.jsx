@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Smartphone } from 'lucide-react';
 import { api } from '../api.js';
-import { buildUpiPaymentPageUrl } from '../upiConfig.js';
+import { buildUpiLink, buildUpiPaymentPageUrl, buildUpiQrImageUrl } from '../upiConfig.js';
 
 // A upi:// link tapped inside Telegram's in-app WebView usually does nothing
 // (WebViews don't register as scheme handlers the way a real browser tab
@@ -152,6 +152,21 @@ export default function BuyCoins({ pendingClaim, onBack, onCoinsChanged }) {
             <button type="button" className="upi-app-btn" onClick={openAgain}>
               <Smartphone size={16} /> Open UPI app again
             </button>
+
+            {/* Some UPI apps (notably Google Pay) block payment links opened via
+                another app's intent as an anti-fraud measure, telling the user to
+                pay by UPI ID or QR code instead - this is that fallback, shown
+                right here so a blocked payment doesn't need a whole new screen. */}
+            <div className="upi-coin-hint" style={{ textAlign: 'center', margin: '14px 0 8px' }}>
+              Payment blocked or didn't open? Scan this QR instead.
+            </div>
+            <div className="upi-qr-wrap">
+              <img
+                className="upi-qr"
+                src={buildUpiQrImageUrl(buildUpiLink(claim.coins, `${claim.refId} - ${claim.coins}`, claim.refId))}
+                alt="UPI QR code"
+              />
+            </div>
 
             <button type="button" className="upi-coin-hint" style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={changeAmount}>
               Change amount
