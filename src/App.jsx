@@ -39,7 +39,6 @@ export default function App() {
   const [lockedEpisode, setLockedEpisode] = useState(null);
   const [showBuyCoins, setShowBuyCoins] = useState(false);
   const [showReferEarn, setShowReferEarn] = useState(false);
-  const [claimingCoins, setClaimingCoins] = useState(false);
   const [activeEpisode, setActiveEpisode] = useState(null);
   const [playingPlaylist, setPlayingPlaylist] = useState(null);
   const [playingEpisodes, setPlayingEpisodes] = useState([]);
@@ -514,20 +513,6 @@ export default function App() {
 
   function openReferEarn() {
     setShowReferEarn(true);
-  }
-
-  async function handleCoinClaim(claimId) {
-    setClaimingCoins(true);
-    try {
-      await api('/api/coin-claim', { method: 'POST', body: JSON.stringify({ claimId }) });
-      setMe(await api('/api/whoami'));
-      return true;
-    } catch (err) {
-      alert(`Could not submit payment claim: ${err.message}`);
-      return false;
-    } finally {
-      setClaimingCoins(false);
-    }
   }
 
   useEffect(() => {
@@ -1109,8 +1094,6 @@ export default function App() {
         {showBuyCoins ? (
           <BuyCoins
             pendingClaim={me?.pendingCoinClaim}
-            claiming={claimingCoins}
-            onClaim={handleCoinClaim}
             onCoinsChanged={async () => setMe(await api('/api/whoami'))}
             onBack={() => setShowBuyCoins(false)}
           />

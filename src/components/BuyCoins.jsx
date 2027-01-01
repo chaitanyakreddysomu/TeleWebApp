@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Coins, Smartphone } from 'lucide-react';
+import { ArrowLeft, Smartphone } from 'lucide-react';
 import { api } from '../api.js';
 import { buildUpiLink, buildUpiQrImageUrl, buildUpiPaymentPageUrl } from '../upiConfig.js';
 
@@ -26,7 +26,7 @@ const MAX_COINS = 2000;
 // tapped at all.
 const POLL_MS = 4000;
 
-export default function BuyCoins({ pendingClaim, onBack, onClaim, onCoinsChanged, claiming }) {
+export default function BuyCoins({ pendingClaim, onBack, onCoinsChanged }) {
   const [coins, setCoins] = useState(50);
   // `claim` holds { claimId, refId, coins, submitted } once a QR has been
   // generated for this payment - null means still on the amount picker.
@@ -125,8 +125,8 @@ export default function BuyCoins({ pendingClaim, onBack, onClaim, onCoinsChanged
           <div className="upi-pending">
             <div className="upi-pending-title">Waiting for confirmation</div>
             <div className="upi-pending-text">
-              Your ₹{claim.coins} payment for {claim.coins} coins has been reported and is waiting for review. Coins
-              are added as soon as it's confirmed.
+              Your ₹{claim.coins} payment for {claim.coins} coins is waiting for review. Coins are added as soon as
+              it's confirmed.
             </div>
           </div>
         ) : (
@@ -145,17 +145,9 @@ export default function BuyCoins({ pendingClaim, onBack, onClaim, onCoinsChanged
               <Smartphone size={16} /> Pay with UPI app
             </button>
 
-            <button
-              type="button"
-              className="upi-paid-btn"
-              disabled={claiming}
-              onClick={async () => {
-                const ok = await onClaim(claim.claimId);
-                if (ok) setClaim((c) => (c ? { ...c, submitted: true } : c));
-              }}
-            >
-              <Coins size={16} /> {claiming ? 'Submitting…' : 'I have paid'}
-            </button>
+            <div className="upi-pending-text" style={{ marginTop: 14 }}>
+              Coins are added automatically once the payment is confirmed - no need to report it yourself.
+            </div>
 
             <button type="button" className="upi-coin-hint" style={{ background: 'none', border: 'none', cursor: 'pointer' }} onClick={changeAmount}>
               Change amount
