@@ -29,13 +29,14 @@ exports.handler = async (event) => {
   let pendingCoinClaim = null;
   let coins = 0;
   try {
-    // submitted=eq.true only - a claim now exists from the moment the QR is
-    // shown (see start-coin-claim.js), well before "I have paid" is tapped,
-    // so this shouldn't surface as a "waiting for admin review" claim until
-    // the user actually taps it (an unsubmitted one might still resolve via
-    // the auto-match webhook with no review needed at all).
+    // Any still-pending claim (submitted or not) - resuming the app should
+    // drop straight back into that claim's QR/waiting screen instead of the
+    // amount picker, so a second claim never gets started (and the first
+    // claim's ref id, which the auto-match webhook or MacroDroid might still
+    // be about to match, never gets abandoned) just because the app was
+    // closed and reopened before "I have paid" was tapped.
     [pendingCoinClaim = null] = await sbFetch(
-      `coin_claims?select=id,ref_id,coins,amount_inr,created_at&telegram_id=eq.${encodeURIComponent(telegramId)}&status=eq.pending&submitted=eq.true`
+      `coin_claims?select=id,ref_id,coins,amount_inr,submitted,created_at&telegram_id=eq.${encodeURIComponent(telegramId)}&status=eq.pending&order=created_at.desc&limit=1`
     );
     coins = await getCoins(telegramId);
   } catch (err) {

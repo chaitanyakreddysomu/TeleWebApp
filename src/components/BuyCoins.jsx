@@ -33,7 +33,9 @@ export default function BuyCoins({ pendingClaim, onBack, onClaim, onCoinsChanged
   // Resumes straight into the waiting screen if a submitted (manual-review)
   // claim already exists from before (e.g. the app was closed and reopened).
   const [claim, setClaim] = useState(() =>
-    pendingClaim ? { claimId: pendingClaim.id, refId: pendingClaim.ref_id, coins: pendingClaim.coins, submitted: true } : null
+    pendingClaim
+      ? { claimId: pendingClaim.id, refId: pendingClaim.ref_id, coins: pendingClaim.coins, submitted: !!pendingClaim.submitted }
+      : null
   );
   const [status, setStatus] = useState('pending'); // 'pending' | 'approved' | 'rejected'
   const [starting, setStarting] = useState(false);
