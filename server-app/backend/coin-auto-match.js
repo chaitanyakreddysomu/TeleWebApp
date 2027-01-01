@@ -19,9 +19,16 @@ function parseAmount(text) {
 }
 
 exports.handler = async (event) => {
+  // Logged unconditionally (not just on error) - this webhook otherwise has
+  // no way to tell "MacroDroid never called it" apart from "it called it and
+  // something didn't match", since every other path here only talks to
+  // Telegram, not the server's own logs.
+  console.log('coin-auto-match: request received', { method: event.httpMethod, hasKey: !!event.queryStringParameters?.key });
+
   if (event.httpMethod !== 'POST') return { statusCode: 405, body: 'Method not allowed' };
 
   if (!process.env.COIN_AUTOMATCH_SECRET || event.queryStringParameters?.key !== process.env.COIN_AUTOMATCH_SECRET) {
+    console.log('coin-auto-match: rejected - invalid or missing key');
     return { statusCode: 401, body: JSON.stringify({ error: 'Invalid or missing key' }) };
   }
 
@@ -29,6 +36,7 @@ exports.handler = async (event) => {
   try {
     body = JSON.parse(event.body || '{}');
   } catch {
+    console.log('coin-auto-match: rejected - invalid JSON body', event.body);
     return { statusCode: 400, body: JSON.stringify({ error: 'Invalid JSON body' }) };
   }
   // MacroDroid's "notification received" trigger exposes the title/text as
@@ -36,10 +44,12 @@ exports.handler = async (event) => {
   // `title`/`text` fields so the macro's webhook action can send whichever
   // is simpler to wire up.
   const raw = [body.title, body.text].filter(Boolean).join('\n') || body.raw || '';
+  console.log('coin-auto-match: raw notification text:', JSON.stringify(raw));
   if (!raw) return { statusCode: 400, body: JSON.stringify({ error: 'No notification text provided' }) };
 
   const refMatch = raw.match(REF_ID_RE);
   const amount = parseAmount(raw);
+  console.log('coin-auto-match: parsed', { refId: refMatch?.[0], amount });
 
   async function fallbackToAdmin(reason) {
     await notifyAdmin({
