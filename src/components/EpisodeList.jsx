@@ -314,12 +314,18 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
   const seriesLocked = !!series?.locked;
   // playlist.episodeCount (computed server-side - defaults to the last
   // episode number found in any file name, not just a raw row count, same as
-  // the home screen) should read the same here as it does there. Taking the
-  // max with episodes.length guards against the playlist list's short cache
+  // the home screen) should read the same here as it does there, locked or
+  // not - series.total (a locked series' own raw row count) used to be shown
+  // instead while locked, which jumped to a different number the moment the
+  // series got unlocked even though nothing about it changed. Taking the max
+  // with episodes.length guards against the playlist list's short cache
   // window being a little behind a series that was *just* uploaded to.
-  const episodeCount = seriesLocked ? series.total : Math.max(playlist.episodeCount || 0, episodes.length);
-  // Test accounts see advanced (paid) episodes counted apart: "188 + 1".
-  const advancedCount = !showAdvanced ? 0 : seriesLocked ? series.advanced : episodes.filter((ep) => ep.is_paid).length;
+  const episodeCount = Math.max(playlist.episodeCount || 0, episodes.length);
+  // Test accounts see advanced (paid) episodes counted apart: "188 + 1". All
+  // paid episodes are already included in `episodes` regardless of lock
+  // state (a locked series' preview includes its paid episodes too), so this
+  // doesn't need the locked/unlocked split either.
+  const advancedCount = !showAdvanced ? 0 : episodes.filter((ep) => ep.is_paid).length;
   const countLabel = advancedCount > 0 ? `${episodeCount - advancedCount} + ${advancedCount}` : `${episodeCount}`;
 
   // A locked series always offers the advanced view (as a checkbox), even
