@@ -9,8 +9,8 @@ import { buildUpiPaymentPageUrl } from '../upiConfig.js';
 // static upi-payment.html page (which can't import this module, so it
 // rebuilds the link itself) opens the link the normal way. Falls back to
 // window.open for the rare case this page is loaded outside Telegram.
-function openUpiPaymentPage(amountInr, note) {
-  const url = buildUpiPaymentPageUrl(amountInr, note);
+function openUpiPaymentPage(amountInr, note, refId) {
+  const url = buildUpiPaymentPageUrl(amountInr, note, refId);
   const tg = window.Telegram?.WebApp;
   if (tg) tg.openLink(url);
   else window.open(url, '_blank');
@@ -74,7 +74,7 @@ export default function BuyCoins({ pendingClaim, onBack, onCoinsChanged }) {
       // underneath (Telegram's WebView keeps this mounted while the external
       // browser/UPI app is in front), so returning here already shows the
       // payment is in progress - no separate "you're back" handling needed.
-      openUpiPaymentPage(res.coins, `${res.refId} - ${res.coins}`);
+      openUpiPaymentPage(res.coins, `${res.refId} - ${res.coins}`, res.refId);
     } catch (err) {
       setStartError(err.message);
     } finally {
@@ -84,7 +84,7 @@ export default function BuyCoins({ pendingClaim, onBack, onCoinsChanged }) {
 
   function openAgain() {
     if (!claim) return;
-    openUpiPaymentPage(claim.coins, `${claim.refId} - ${claim.coins}`);
+    openUpiPaymentPage(claim.coins, `${claim.refId} - ${claim.coins}`, claim.refId);
   }
 
   function changeAmount() {

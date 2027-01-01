@@ -70,6 +70,7 @@
   var params = new URLSearchParams(window.location.search);
   var amount = params.get('amount');
   var note = params.get('note') || '';
+  var ref = params.get('ref') || '';
   var card = document.getElementById('card');
 
   var amountNum = Number(amount);
@@ -83,6 +84,11 @@
       cu: 'INR',
       tn: note,
     });
+    // `tr` (transaction reference id) - without it, some UPI apps (Samsung
+    // Pay in particular) reject the payment with "transaction not allowed"
+    // after the PIN is entered, even though GPay accepts the same link fine
+    // without it.
+    if (ref) upiParams.set('tr', ref);
     var upiLink = 'upi://pay?' + upiParams.toString();
     var qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(upiLink);
 
