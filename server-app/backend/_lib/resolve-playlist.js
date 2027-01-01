@@ -20,6 +20,16 @@ function normalize(str) {
     .trim();
 }
 
+// A caption/title that's actually "<series name>\n<episode-specific text>"
+// (a 2-line caption, typed by mistake instead of leaving the 2nd line for the
+// file name) would otherwise never match the series' real, single-line
+// playlist title - it'd fail the exact-match check and spawn a brand new
+// playlist with the whole 2-line mess baked into its title. Only the first
+// line is ever the series name.
+function firstLine(str) {
+  return str.split('\n')[0].trim();
+}
+
 // Many bot uploads are named "<episode number> <series name>.mp3" with no
 // performer/caption tag at all - or some range/merged-file variant of that
 // ("130-140 Name", "95 To 99 Name", "241&242 name", "668name" with no
@@ -50,7 +60,7 @@ function extractNameFromFileName(fileName) {
 // nothing and has no performer/title falls back to "Uncategorized".
 async function resolvePlaylistId(performer, title, fileName) {
   const createCandidates = [performer, title]
-    .map((v) => v?.trim())
+    .map((v) => v && firstLine(v))
     .filter((v) => v && !PLACEHOLDER_NAMES.test(v));
   const matchCandidates = [...createCandidates, extractNameFromFileName(fileName)?.trim()]
     .filter((v) => v && !PLACEHOLDER_NAMES.test(v));
