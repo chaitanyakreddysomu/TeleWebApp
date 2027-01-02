@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Smartphone, Globe, Star, StickyNote, BellRing, Tag, Search, Plus, Trash2, X, ArrowLeft,
-  LayoutDashboard, ListMusic, Users as UsersIcon, MessageSquare, Bell, Gift, Coins, Check, ImageIcon, CalendarDays, Radio, Pencil,
+  LayoutDashboard, ListMusic, Users as UsersIcon, MessageSquare, Bell, Gift, Coins, Check, ImageIcon, CalendarDays, Radio, Pencil, Rocket,
 } from 'lucide-react';
 import { api } from '../api.js';
 import TelegramLogin from './TelegramLogin.jsx';
@@ -19,6 +19,7 @@ const SECTIONS = [
   { key: 'offers', label: 'Offers', icon: Tag },
   { key: 'referrals', label: 'Referrals', icon: Gift },
   { key: 'notifications', label: 'Notifications', icon: Bell },
+  { key: 'advance-episodes', label: 'Advance Episodes', icon: Rocket },
 ];
 
 // Sections below whose controls differ between the app and the website -
@@ -430,6 +431,8 @@ export default function AdminDashboard() {
             removeMilestone={removeMilestone}
           />
         )}
+
+        {section === 'advance-episodes' && <AdvanceEpisodesSection />}
 
         {section === 'notifications' && (
           <section className="admin-dash-card">
@@ -1060,6 +1063,41 @@ function PopupSection({ state, setPopup, savePopup, playlists, popupSeries, mile
         </>
       )}
       <button type="button" className="admin-dash-save-btn" onClick={savePopup}>Save changes</button>
+    </section>
+  );
+}
+
+function AdvanceEpisodesSection() {
+  const [loading, setLoading] = useState(false);
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+
+  const getList = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await api('/api/admin-advance-episodes');
+      setText(res.text);
+    } catch (err) {
+      setError(err.message || 'Failed to fetch list');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <section className="admin-dash-card">
+      <div className="admin-dash-card-head">
+        <h3><Rocket size={15} /> Advance Episodes</h3>
+        <button type="button" className="admin-dash-save-btn" disabled={loading} onClick={getList}>
+          {loading ? 'Checking…' : 'Get list'}
+        </button>
+      </div>
+      <div className="admin-dash-empty" style={{ marginTop: -4, marginBottom: 14 }}>
+        Checks every running series for paid (advance) episodes and sends a summary to the updates bot.
+      </div>
+      {error && <div className="admin-dash-empty" style={{ color: '#dc2626' }}>{error}</div>}
+      {text && <pre className="admin-dash-advance-episodes-text">{text}</pre>}
     </section>
   );
 }

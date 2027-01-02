@@ -2948,6 +2948,15 @@ input.seek::-moz-range-thumb {
   opacity: 0.6;
   padding: 6px 2px;
 }
+.admin-dash-advance-episodes-text {
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 13px;
+  background: rgba(0, 0, 0, 0.04);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin: 0;
+}
 .admin-dash-hero-list {
   display: flex;
   flex-direction: column;
