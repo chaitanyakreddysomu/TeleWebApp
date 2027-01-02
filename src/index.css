@@ -453,8 +453,9 @@ main { display: flex; flex-direction: column; gap: 22px; }
   border-radius: 999px;
   box-shadow: var(--shadow-md);
 }
-.playlist-hero-pocketfm-badge {
-  top: 40px;
+.pocketfm-count-red {
+  color: #dc2626;
+  font-weight: 700;
 }
 .playlist-hero-content {
   width: 100%;

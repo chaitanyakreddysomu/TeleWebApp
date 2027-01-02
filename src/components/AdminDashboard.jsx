@@ -752,7 +752,7 @@ function SeriesSection({ playlists, allPlaylists, search, setSearch, heroIds, se
               <div className="admin-dash-story-info">
                 <div className="admin-dash-story-title">{p.title}</div>
                 <div className="admin-dash-story-meta">
-                  {p.episodeCount}{p.pocketfmEpisodeCount != null ? ` / ${p.pocketfmEpisodeCount}` : ''} episodes · {p.genre || 'No genre'} · {p.isPaid ? 'Paid' : 'Free'} · {p.views ?? 0} views
+                  {p.episodeCount}{p.pocketfmEpisodeCount != null ? <> / <span className="pocketfm-count-red">{p.pocketfmEpisodeCount}</span></> : ''} episodes · {p.genre || 'No genre'} · {p.isPaid ? 'Paid' : 'Free'} · {p.views ?? 0} views
                   {p.pocketfmEpisodeCount != null && (
                     <span className="admin-dash-badge-muted"><Radio size={10} style={{ verticalAlign: -1 }} /> {p.pocketfmEpisodeCount}</span>
                   )}

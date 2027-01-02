@@ -389,7 +389,7 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
                   </div>
                 )}
                 <div className="tile-count-badge">
-                  {p.episodeCount}{isAdmin && p.pocketfmEpisodeCount != null ? ` / ${p.pocketfmEpisodeCount}` : ''}
+                  {p.episodeCount}{isAdmin && p.pocketfmEpisodeCount != null ? <> / <span className="pocketfm-count-red">{p.pocketfmEpisodeCount}</span></> : ''}
                 </div>
               </div>
 

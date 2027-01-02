@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download, Play, ChevronDown, Clock, HardDrive, Eye, Coins, Radio } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download, Play, ChevronDown, Clock, HardDrive, Eye, Coins } from 'lucide-react';
 import { isCached } from '../audioCache.js';
 import { EpisodeListSkeleton } from './Skeleton.jsx';
 import { SwitchField } from './PlaylistEdit.jsx';
@@ -949,11 +949,6 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
               <Eye size={12} /> {fmtViews(episodes.reduce((sum, ep) => sum + (ep.view_count || 0), 0))}
             </div>
           )}
-          {isAdmin && !listLoading && playlist.pocketfmEpisodeCount != null && (
-            <div className="playlist-hero-views-badge playlist-hero-pocketfm-badge">
-              <Radio size={12} /> {playlist.pocketfmEpisodeCount}
-            </div>
-          )}
         </div>
         <div className="playlist-hero-content">
           {listLoading ? (
@@ -1012,7 +1007,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
               <div className="skel-line skel-shimmer" style={{ width: 80 }} />
             ) : (
               <div className="playlist-header-count">
-                {countLabel} episode{episodeCount === 1 ? '' : 's'}
+                {countLabel}{isAdmin && playlist.pocketfmEpisodeCount != null ? <> / <span className="pocketfm-count-red">{playlist.pocketfmEpisodeCount}</span></> : ''} episode{episodeCount === 1 ? '' : 's'}
               </div>
             )}
           </div>
@@ -1026,7 +1021,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
           <div className="skel-line skel-shimmer" style={{ width: 90, height: 18 }} />
         ) : (
           <div className="list-header-count">
-            {countLabel} episode{episodeCount === 1 ? '' : 's'}
+            {countLabel}{isAdmin && playlist.pocketfmEpisodeCount != null ? <> / <span className="pocketfm-count-red">{playlist.pocketfmEpisodeCount}</span></> : ''} episode{episodeCount === 1 ? '' : 's'}
           </div>
         )}
         {seriesLocked && !listLoading && advancedCount === 0 && (
