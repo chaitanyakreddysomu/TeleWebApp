@@ -1623,6 +1623,28 @@ h2.playlist-hero-title {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.premium-user-username-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.user-referred-pill {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  font-weight: 600;
+  font-size: 0.72em;
+  color: var(--muted);
+  background: var(--border);
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 140px;
+}
 .user-coins-pill {
   display: flex;
   align-items: center;

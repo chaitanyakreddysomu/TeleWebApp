@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Search, User, Coins } from 'lucide-react';
+import { ArrowLeft, Search, User, Coins, Users } from 'lucide-react';
 import { api } from '../api.js';
 import AdminUserDetail from './AdminUserDetail.jsx';
 
@@ -12,16 +12,19 @@ function formatDate(iso) {
 
 export default function AdminAllUsers({ onBack, onOpenSeries }) {
   const [items, setItems] = useState(null);
+  const [referrers, setReferrers] = useState([]);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState('newest'); // 'newest' | 'coins'
+  const [referredByFilter, setReferredByFilter] = useState('');
   const [selectedUserId, setSelectedUserId] = useState(null);
 
   useEffect(() => {
     (async () => {
       try {
-        const { items: rows } = await api('/api/admin-all-users');
+        const { items: rows, referrers: refs } = await api('/api/admin-all-users');
         setItems(rows);
+        setReferrers(refs || []);
       } catch (err) {
         setError(err.message);
       }
@@ -34,13 +37,16 @@ export default function AdminAllUsers({ onBack, onOpenSeries }) {
     // The list already arrives newest first; the sort is stable, so users with
     // equal coins keep that order.
     const ordered = sortBy === 'coins' ? [...items].sort((a, b) => (b.coins || 0) - (a.coins || 0)) : items;
-    if (!q) return ordered;
     return ordered.filter((u) => {
+      if (referredByFilter && String(u.referredById) !== referredByFilter) return false;
+      if (!q) return true;
       const name = (u.full_name || '').toLowerCase();
       const username = (u.username || '').toLowerCase();
       return name.includes(q) || username.includes(q);
     });
-  }, [items, search, sortBy]);
+  }, [items, search, sortBy, referredByFilter]);
+
+  const referredCount = useMemo(() => (items || []).filter((u) => u.referredById).length, [items]);
 
   if (selectedUserId) {
     return (
@@ -65,9 +71,9 @@ export default function AdminAllUsers({ onBack, onOpenSeries }) {
             <div className="stat-accent-label">Total users</div>
             <div className="stat-accent-value">{items.length}</div>
           </div>
-          <div className="stat-accent-card" title="Needs a backend count across the referrals table - not wired up yet">
+          <div className="stat-accent-card">
             <div className="stat-accent-label">Referred users</div>
-            <div className="stat-accent-value">—</div>
+            <div className="stat-accent-value">{referredCount}</div>
           </div>
         </div>
       )}
@@ -86,6 +92,18 @@ export default function AdminAllUsers({ onBack, onOpenSeries }) {
             <option value="newest">Newest</option>
             <option value="coins">Most coins</option>
           </select>
+          {referrers.length > 0 && (
+            <select
+              value={referredByFilter}
+              onChange={(e) => setReferredByFilter(e.target.value)}
+              className="admin-users-sort"
+            >
+              <option value="">Referred by...</option>
+              {referrers.map((r) => (
+                <option key={r.id} value={r.id}>{r.name}</option>
+              ))}
+            </select>
+          )}
         </div>
       )}
 
@@ -108,7 +126,14 @@ export default function AdminAllUsers({ onBack, onOpenSeries }) {
                 <div className="premium-user-name">{u.full_name || 'Unknown'}</div>
                 <div className="user-coins-pill"><Coins size={12} /> {u.coins || 0}</div>
               </div>
-              {u.username && <div className="premium-user-username">{u.username}</div>}
+              {(u.username || u.referredByName) && (
+                <div className="premium-user-username-row">
+                  {u.username && <div className="premium-user-username">{u.username}</div>}
+                  {u.referredByName && (
+                    <div className="user-referred-pill"><Users size={10} /> {u.referredByName}</div>
+                  )}
+                </div>
+              )}
               <div className="user-joined">{formatDate(u.created_at)}</div>
             </div>
           </button>
