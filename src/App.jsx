@@ -213,6 +213,24 @@ export default function App() {
     return { ok: true, results };
   }
 
+  // Manual trigger from the series admin menu - prompts for the Pocket FM
+  // show URL the first time (saved on the playlist after that), fetches its
+  // episode count, and refreshes so the series list's pill picks it up.
+  async function fetchPocketFmCount(playlist) {
+    let url = playlist.pocketfmUrl;
+    if (!url) {
+      url = prompt('Paste this series\' Pocket FM show URL:');
+      if (!url) return;
+    }
+    const res = await api('/api/admin-fetch-pocketfm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playlistId: playlist.id, url }),
+    });
+    await refreshCurrent();
+    return res;
+  }
+
   async function moveAllEpisodes(fromPlaylistId, toPlaylistId) {
     await api('/api/admin-move-all-episodes', {
       method: 'POST',
@@ -1169,6 +1187,7 @@ export default function App() {
               onMoveEpisode={moveEpisode}
               onMoveAllEpisodes={moveAllEpisodes}
               onPushToB2={pushPlaylistToB2}
+              onFetchPocketFm={fetchPocketFmCount}
               onGrantOldSub={grantOldSub}
               allPlaylists={playlists}
               onLockedTap={handleLockedTap}

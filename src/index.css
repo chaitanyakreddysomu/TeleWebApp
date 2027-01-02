@@ -776,6 +776,23 @@ h2.playlist-hero-title {
   font-weight: 700;
   box-shadow: var(--shadow);
 }
+.tile-pocketfm-badge {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 1;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #fff;
+  color: #0f172a;
+  font-size: 0.7em;
+  font-weight: 700;
+  box-shadow: var(--shadow);
+}
 .tile-updating-pill {
   position: absolute;
   bottom: 8px;

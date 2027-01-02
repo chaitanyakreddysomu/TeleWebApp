@@ -100,7 +100,7 @@ function fmtRelativeDate(iso) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 }
 
-export default function EpisodeList({ playlist, episodes, listLoading, onPlay, onToggle, onBack, activeId, playing, loading, progress, downloadingId, onCancelDownload, loadTimes, fullyDownloadedTimes, liveElapsed, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, onGrantOldSub, allPlaylists, onLockedTap, onShareLink, series, unlocking, onUnlockSeries, onBuyCoins, showAdvanced }) {
+export default function EpisodeList({ playlist, episodes, listLoading, onPlay, onToggle, onBack, activeId, playing, loading, progress, downloadingId, onCancelDownload, loadTimes, fullyDownloadedTimes, liveElapsed, isAdmin, onEdit, onDelete, onDeletePlaylist, onBulkDelete, onEditEpisode, onMoveEpisode, onMoveAllEpisodes, onPushToB2, onFetchPocketFm, onGrantOldSub, allPlaylists, onLockedTap, onShareLink, series, unlocking, onUnlockSeries, onBuyCoins, showAdvanced }) {
   // Which episodes are already fully downloaded on this device (Telegram-style:
   // a download arrow before that, a plain play icon once cached - no need to
   // re-fetch). Checked whenever the episode list changes.
@@ -135,6 +135,7 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState('');
   const [pushingToR2, setPushingToR2] = useState(false);
+  const [fetchingPocketFm, setFetchingPocketFm] = useState(false);
   const [showTopbarTitle, setShowTopbarTitle] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
@@ -478,6 +479,27 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
                       }}
                     >
                       Episodes over 20MB ({oversizedEpisodes.length})
+                    </button>
+                  )}
+                  {onFetchPocketFm && (
+                    <button
+                      type="button"
+                      className="dropdown-item"
+                      disabled={fetchingPocketFm}
+                      onClick={async () => {
+                        setShowMenu(false);
+                        setFetchingPocketFm(true);
+                        try {
+                          const res = await onFetchPocketFm(playlist);
+                          if (res) alert(`Pocket FM: ${res.count} episodes`);
+                        } catch (err) {
+                          alert(`Fetch failed: ${err.message}`);
+                        } finally {
+                          setFetchingPocketFm(false);
+                        }
+                      }}
+                    >
+                      {fetchingPocketFm ? 'Fetching…' : playlist.pocketfmUrl ? 'Re-fetch from Pocket FM' : 'Fetch from Pocket FM'}
                     </button>
                   )}
                   {onBulkDelete && episodes.length > 0 && (

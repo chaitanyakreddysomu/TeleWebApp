@@ -33,6 +33,12 @@ alter table playlists add column if not exists episode_count_use_last boolean no
 -- added into playlist_stats.views below so deleting an episode never makes
 -- the displayed view count go backwards.
 alter table playlists add column if not exists deleted_episode_views bigint not null default 0;
+-- Manual "fetch from Pocket FM" button on the series admin menu (see
+-- admin-fetch-pocketfm.js) - the admin pastes the show's Pocket FM URL once,
+-- it's saved here, and every later fetch re-reads that same URL.
+alter table playlists add column if not exists pocketfm_url text;
+alter table playlists add column if not exists pocketfm_episode_count integer;
+alter table playlists add column if not exists pocketfm_fetched_at timestamptz;
 
 -- One row per series a user has bought with coins.
 create table if not exists series_unlocks (

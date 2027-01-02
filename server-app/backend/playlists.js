@@ -181,6 +181,8 @@ exports.handler = async (event) => {
     episodeCountOverride: p.episode_count_override,
     episodeCountUseLast: p.episode_count_use_last === true,
     hasDuplicateEpisodes: !!hasDuplicates[p.id],
+    pocketfmUrl: isAdmin ? p.pocketfm_url || null : undefined,
+    pocketfmEpisodeCount: isAdmin ? p.pocketfm_episode_count ?? null : undefined,
     latestEpisodeAt: p.latest?.[0]?.created_at || null,
     // Was admin-only - now every client gets it too, to rank "Most played".
     views: p.views ?? 0,
