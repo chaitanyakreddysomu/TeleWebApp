@@ -12,6 +12,7 @@ const { applyPerEpisodePricing } = require('./_lib/series');
 const { dedupeAfterInsert } = require('./_lib/dedupe-episode');
 const { scheduleNotifyFavouritedUsers } = require('./_lib/notify-new-episode');
 const { approveCoinClaim } = require('./_lib/coin-claims');
+const { createRedeemCode } = require('./_lib/redeem-codes');
 
 // Shown on /start so opening the app is a single tap instead of typing
 // anything. This is the bot's Mini App *direct link* from BotFather
@@ -231,6 +232,7 @@ exports.handler = async (event) => {
             '/add - create a new playlist',
             '/episodes - upload episodes to a playlist',
             '/remind - broadcast a message to every bot user',
+            '/redeem <coins> - generate a one-time redeem code',
           ].join('\n'),
           reply_markup: openAppButton.length ? { inline_keyboard: openAppButton } : undefined,
         });
@@ -259,6 +261,20 @@ exports.handler = async (event) => {
           ].join('\n'),
         });
         return { statusCode: 200, body: 'add prompt' };
+      }
+
+      if (text === '/redeem' || text.startsWith('/redeem ')) {
+        const coins = parseInt(text.split(/\s+/)[1], 10);
+        if (!coins || coins <= 0) {
+          await callBot('sendMessage', { chat_id: chatId, text: 'Usage: /redeem 25 (coins to put on the code)' });
+          return { statusCode: 200, body: 'redeem usage' };
+        }
+        const code = await createRedeemCode(coins, fromId);
+        await callBot('sendMessage', {
+          chat_id: chatId,
+          text: `✅ Redeem code for ${coins} coins:\n\n${code}\n\nOne-time use - give it to whoever should redeem it, from Profile > Coins > Redeem your code.`,
+        });
+        return { statusCode: 200, body: 'redeem created' };
       }
 
       if (text === '/done') {

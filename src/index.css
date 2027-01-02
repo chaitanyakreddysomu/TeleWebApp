@@ -1154,6 +1154,18 @@ h2.playlist-hero-title {
   padding: 8px 14px;
   font-weight: 600;
 }
+.profile-coin-redeem-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  padding: 7px 14px;
+  font-weight: 600;
+  font-size: 0.85em;
+  margin-bottom: 10px;
+  width: fit-content;
+}
 .profile-coin-hint {
   font-size: 0.78em;
   color: var(--muted);

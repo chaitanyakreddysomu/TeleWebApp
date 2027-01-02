@@ -18,7 +18,7 @@ async function getPurchaseHistory(telegramId, offset = 0) {
   const fetchLimit = Math.min(offset + PAGE_SIZE + 1, MAX_FETCH);
   const id = encodeURIComponent(telegramId);
 
-  const [purchases, pending, unlocks, episodes, referrals, milestoneClaims] = await Promise.all([
+  const [purchases, pending, unlocks, episodes, referrals, milestoneClaims, redeemed] = await Promise.all([
     sbFetch(`coin_claims?select=id,coins,created_at,resolved_at&telegram_id=eq.${id}&status=eq.approved&order=created_at.desc&limit=${fetchLimit}`),
     // Shown at the top of the timeline too, not just the wallet's "in review"
     // summary - same row the admin is deciding on, so it's here until they do.
@@ -37,6 +37,8 @@ async function getPurchaseHistory(telegramId, offset = 0) {
       .catch(() => []),
     sbFetch(`referrals?select=referred_telegram_id,coins_awarded,created_at&referrer_telegram_id=eq.${id}&order=created_at.desc&limit=${fetchLimit}`),
     sbFetch(`referral_milestone_claims?select=milestone_id,referrals_required,coins_awarded,created_at&telegram_id=eq.${id}&order=created_at.desc&limit=${fetchLimit}`)
+      .catch(() => []),
+    sbFetch(`redeem_codes?select=code,coins,used_at&used_by=eq.${id}&order=used_at.desc&limit=${fetchLimit}`)
       .catch(() => []),
   ]);
 
@@ -72,9 +74,10 @@ async function getPurchaseHistory(telegramId, offset = 0) {
       coins: m.coins_awarded,
       at: m.created_at,
     })),
+    ...redeemed.map((r) => ({ id: `redeem_${r.code}`, title: 'Code redeemed', coins: r.coins, at: r.used_at })),
   ].sort((a, b) => new Date(b.at) - new Date(a.at));
 
-  const hitFetchCap = [purchases, unlocks, episodes, referrals, milestoneClaims].some((rows) => rows.length >= fetchLimit);
+  const hitFetchCap = [purchases, unlocks, episodes, referrals, milestoneClaims, redeemed].some((rows) => rows.length >= fetchLimit);
   const hasMore = combined.length > offset + PAGE_SIZE || hitFetchCap;
   const items = combined.slice(offset, offset + PAGE_SIZE);
 
