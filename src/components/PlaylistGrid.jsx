@@ -1,5 +1,34 @@
 import { useMemo, useState } from 'react';
 import { Search, CheckCircle2, Plus, Settings, Ban, Crown, Coins, Eye, Sparkles, ChevronRight, Radio } from 'lucide-react';
+import { api } from '../api.js';
+
+// "Series Title | https://pocketfm.com/show/..." one per line - matched back
+// to a playlist by exact title (case-insensitive), since the textarea is
+// always pre-filled from the admin's own current titles, so a round trip
+// never needs fuzzy matching.
+function parsePocketFmLinks(text, playlists) {
+  const byTitle = new Map(playlists.map((p) => [p.title.trim().toLowerCase(), p.id]));
+  const links = [];
+  const unmatched = [];
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    const sep = line.indexOf('|');
+    if (sep === -1) {
+      unmatched.push(line);
+      continue;
+    }
+    const title = line.slice(0, sep).trim();
+    const url = line.slice(sep + 1).trim();
+    const id = byTitle.get(title.toLowerCase());
+    if (!id) {
+      unmatched.push(title);
+      continue;
+    }
+    links.push({ playlistId: id, url });
+  }
+  return { links, unmatched };
+}
 
 // A playlist counts as "updating" while a new episode is still landing live
 // from a channel post - treated as recent for a couple minutes after it shows up.
@@ -31,8 +60,13 @@ function isMembershipVisible(p) {
   return now >= visibleFrom && now < end;
 }
 
-export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices, onCreatePlaylist, onOpenSettings }) {
+export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices, onCreatePlaylist, onOpenSettings, onRefresh }) {
   const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
+  const [showPocketFmModal, setShowPocketFmModal] = useState(false);
+  const [pocketFmText, setPocketFmText] = useState('');
+  const [savingPocketFmLinks, setSavingPocketFmLinks] = useState(false);
+  const [fetchingPocketFm, setFetchingPocketFm] = useState(false);
+  const [fetchProgress, setFetchProgress] = useState(null); // { done, total }
   const [search, setSearch] = useState('');
   const [selectedGenre, setSelectedGenre] = useState(null);
   // Admin only: null = all, 'active' or 'inactive' / 'paid' or 'unpaid'.
@@ -62,6 +96,74 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
     () => playlists.filter((p) => p.kind === 'membership' && p.active !== false && isMembershipVisible(p)).slice(0, 2),
     [playlists]
   );
+
+  // Real series only - Uncategorized is a holding area, not something to
+  // track on Pocket FM, and memberships have no Pocket FM show of their own.
+  const pocketFmEligible = useMemo(
+    () => playlists.filter((p) => p.kind !== 'membership' && p.title !== 'Uncategorized').sort((a, b) => a.title.localeCompare(b.title)),
+    [playlists]
+  );
+
+  function openPocketFmModal() {
+    setPocketFmText(pocketFmEligible.map((p) => `${p.title} | ${p.pocketfmUrl || ''}`).join('\n'));
+    setShowPocketFmModal(true);
+  }
+
+  async function savePocketFmLinks() {
+    const { links, unmatched } = parsePocketFmLinks(pocketFmText, pocketFmEligible);
+    setSavingPocketFmLinks(true);
+    try {
+      await api('/api/admin-set-pocketfm-links', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ links }),
+      });
+      await onRefresh?.();
+      alert(`Saved ${links.length} link${links.length === 1 ? '' : 's'}.${unmatched.length ? ` ${unmatched.length} line(s) didn't match a series title and were skipped.` : ''}`);
+    } catch (err) {
+      alert(`Save failed: ${err.message}`);
+    } finally {
+      setSavingPocketFmLinks(false);
+    }
+  }
+
+  async function fetchAllPocketFm() {
+    const targets = pocketFmEligible.filter((p) => p.pocketfmUrl);
+    if (!targets.length) {
+      alert('No series have a saved Pocket FM link yet - add some first.');
+      return;
+    }
+    setFetchingPocketFm(true);
+    setFetchProgress({ done: 0, total: targets.length });
+    const results = [];
+    for (let i = 0; i < targets.length; i++) {
+      try {
+        const res = await api('/api/admin-fetch-pocketfm', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ playlistId: targets[i].id, silent: true }),
+        });
+        results.push({ title: targets[i].title, ok: true, count: res.count });
+      } catch (err) {
+        results.push({ title: targets[i].title, ok: false, error: err.message });
+      }
+      setFetchProgress({ done: i + 1, total: targets.length });
+    }
+    const failed = results.filter((r) => !r.ok);
+    const lines = [
+      `✅ Pocket FM fetch complete: ${results.length - failed.length}/${results.length} series updated`,
+      ...failed.map((r) => `⚠️ ${r.title}: ${r.error}`),
+    ];
+    await api('/api/admin-notify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: lines.join('\n') }),
+    }).catch(() => {});
+    await onRefresh?.();
+    setFetchingPocketFm(false);
+    setFetchProgress(null);
+    alert(lines.join('\n'));
+  }
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -117,6 +219,11 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
               }}
             >
               <Plus size={18} />
+            </button>
+          )}
+          {isAdmin && (
+            <button type="button" className="round-btn" aria-label="Pocket FM links" onClick={openPocketFmModal}>
+              <Radio size={18} />
             </button>
           )}
           {isAdmin && (
@@ -303,6 +410,47 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
           );
         })}
       </div>
+
+      {showPocketFmModal && (
+        <div className="modal-overlay" onClick={() => setShowPocketFmModal(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <h3>Pocket FM links</h3>
+            <p className="modal-summary">
+              One series per line: <code>Title | Pocket FM show URL</code>. Leave the URL blank to clear it.
+            </p>
+            <textarea
+              rows={12}
+              style={{ width: '100%', fontSize: '0.8em' }}
+              value={pocketFmText}
+              onChange={(e) => setPocketFmText(e.target.value)}
+            />
+            {fetchProgress && (
+              <p className="modal-summary">Fetching {fetchProgress.done}/{fetchProgress.total}…</p>
+            )}
+            <div className="modal-btn-row">
+              <button
+                type="button"
+                className="modal-close-btn modal-select-btn"
+                disabled={savingPocketFmLinks || fetchingPocketFm}
+                onClick={savePocketFmLinks}
+              >
+                {savingPocketFmLinks ? 'Saving…' : 'Save links'}
+              </button>
+              <button
+                type="button"
+                className="modal-close-btn modal-select-btn"
+                disabled={savingPocketFmLinks || fetchingPocketFm}
+                onClick={fetchAllPocketFm}
+              >
+                {fetchingPocketFm ? 'Fetching…' : 'Fetch all'}
+              </button>
+              <button type="button" className="modal-close-btn" onClick={() => setShowPocketFmModal(false)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

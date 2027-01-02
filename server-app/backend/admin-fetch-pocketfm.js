@@ -1,12 +1,7 @@
 const { verifyInitData, getInitData } = require('./_lib/telegram-auth');
 const { sbFetch } = require('./_lib/supabase');
 const { sendAlertMessage } = require('./_lib/data-quality-alerts');
-
-// Pocket FM's show page is server-rendered with the episode count sitting in
-// a plain "Total Episodes" definition-list entry - confirmed by fetching a
-// real show page directly: `...Total Episodes</dt><dd class="...">80</dd>`.
-// No public API, so this is the only stable place to read it from.
-const COUNT_RE = /Total Episodes<\/dt>\s*<dd[^>]*>\s*(\d+)/i;
+const { fetchPocketFmEpisodeCount } = require('./_lib/pocketfm');
 
 // Manually triggered from the series admin menu (no daily auto-scrape) - the
 // admin pastes the Pocket FM show URL once, it's saved on the playlist, and
@@ -19,9 +14,9 @@ exports.handler = async (event) => {
     return { statusCode: 403, body: JSON.stringify({ error: 'Admin only' }) };
   }
 
-  let playlistId, url;
+  let playlistId, url, silent;
   try {
-    ({ playlistId, url } = JSON.parse(event.body || '{}'));
+    ({ playlistId, url, silent } = JSON.parse(event.body || '{}'));
   } catch {
     return { statusCode: 400, body: JSON.stringify({ error: 'Invalid JSON body' }) };
   }
@@ -37,16 +32,9 @@ exports.handler = async (event) => {
 
   let count;
   try {
-    const res = await fetch(targetUrl, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(15000) });
-    if (!res.ok) throw new Error(`Pocket FM page returned ${res.status}`);
-    const html = await res.text();
-    const match = html.match(COUNT_RE);
-    if (!match) throw new Error('Could not find the episode count on that page');
-    count = parseInt(match[1], 10);
+    count = await fetchPocketFmEpisodeCount(targetUrl);
   } catch (err) {
-    await sendAlertMessage(
-      `⚠️ Pocket FM fetch failed for <b>${playlist.title}</b>\n${err.message}`
-    ).catch(() => {});
+    if (!silent) await sendAlertMessage(`⚠️ Pocket FM fetch failed for <b>${playlist.title}</b>\n${err.message}`).catch(() => {});
     return { statusCode: 502, body: JSON.stringify({ error: err.message }) };
   }
 
@@ -56,9 +44,13 @@ exports.handler = async (event) => {
     prefer: 'return=minimal',
   });
 
-  await sendAlertMessage(
-    `✅ Pocket FM fetch complete for <b>${playlist.title}</b>\nTotal episodes there: ${count}`
-  ).catch(() => {});
+  // silent=true when this is one call in a bulk "fetch all" loop (see
+  // admin-set-pocketfm-links.js's caller in PlaylistGrid.jsx) - that caller
+  // sends its own single summary alert once the whole loop finishes, instead
+  // of one message per series.
+  if (!silent) {
+    await sendAlertMessage(`✅ Pocket FM fetch complete for <b>${playlist.title}</b>\nTotal episodes there: ${count}`).catch(() => {});
+  }
 
   return { statusCode: 200, body: JSON.stringify({ ok: true, count, url: targetUrl }) };
 };

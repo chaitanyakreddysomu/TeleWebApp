@@ -1208,6 +1208,7 @@ export default function App() {
             showPrices={!!me?.isAdmin || !!me?.paidUser}
             onCreatePlaylist={createPlaylist}
             onOpenSettings={() => setShowAppSettings(true)}
+            onRefresh={() => refreshPlaylists(true)}
           />
         )}
         {showAppSettings && <AdminSettings
