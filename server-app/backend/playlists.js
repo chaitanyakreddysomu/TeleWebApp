@@ -23,25 +23,39 @@ function lastNumberFromFileName(fileName) {
 // highest episode number among uploaded files - recomputed on a short cache
 // window (like listPlaylists below) so it tracks new uploads without pulling
 // every file_name (one of these playlists has 1600+ episodes) on every call.
+// The same pass also flags which playlists have any episode number uploaded
+// more than once - cheap to add here since the rows are already in memory,
+// and it's what powers the admin's "Duplicates" sort on the series grid (a
+// quick way to spot which series are worth opening the per-series duplicate
+// checker on, without pulling every series' full episode list up front).
 const LAST_EPISODE_CACHE_MS = 60 * 1000;
-let lastEpisodeCache = null; // { key, max, expiresAt }
+let lastEpisodeCache = null; // { key, data: { max, hasDuplicates }, expiresAt }
 
 async function lastEpisodeNumbers(playlistIds, fresh) {
-  if (!playlistIds.length) return {};
+  if (!playlistIds.length) return { max: {}, hasDuplicates: {} };
   const key = playlistIds.slice().sort().join(',');
   if (!fresh && lastEpisodeCache && lastEpisodeCache.key === key && lastEpisodeCache.expiresAt > Date.now()) {
-    return lastEpisodeCache.max;
+    return lastEpisodeCache.data;
   }
   const rows = await sbFetchAll(
     `episodes?select=playlist_id,file_name&playlist_id=in.(${playlistIds.join(',')})`
   );
   const max = {};
+  const countByKey = new Map(); // `${playlist_id}:${number}` -> count
   for (const r of rows) {
     const n = lastNumberFromFileName(r.file_name);
-    if (n != null) max[r.playlist_id] = Math.max(max[r.playlist_id] || 0, n);
+    if (n == null) continue;
+    max[r.playlist_id] = Math.max(max[r.playlist_id] || 0, n);
+    const countKey = `${r.playlist_id}:${n}`;
+    countByKey.set(countKey, (countByKey.get(countKey) || 0) + 1);
   }
-  lastEpisodeCache = { key, max, expiresAt: Date.now() + LAST_EPISODE_CACHE_MS };
-  return max;
+  const hasDuplicates = {};
+  for (const [countKey, count] of countByKey) {
+    if (count > 1) hasDuplicates[countKey.slice(0, countKey.lastIndexOf(':'))] = true;
+  }
+  const data = { max, hasDuplicates };
+  lastEpisodeCache = { key, data, expiresAt: Date.now() + LAST_EPISODE_CACHE_MS };
+  return data;
 }
 
 // One query for every series with its episode count and newest upload time -
@@ -113,7 +127,7 @@ exports.handler = async (event) => {
   // series now (not just ones with episode_count_use_last explicitly set) - a
   // raw episodes(count) undercounts the moment a series has any numbering gap
   // or merged-range file, which is the common case, not the exception.
-  const lastCounts = await lastEpisodeNumbers(
+  const { max: lastCounts, hasDuplicates } = await lastEpisodeNumbers(
     visiblePlaylists.filter((p) => p.kind !== 'membership').map((p) => p.id),
     fresh
   );
@@ -166,6 +180,7 @@ exports.handler = async (event) => {
       : (p.episode_count_override ?? lastCounts[p.id] ?? (p.episodes?.[0]?.count ?? 0)),
     episodeCountOverride: p.episode_count_override,
     episodeCountUseLast: p.episode_count_use_last === true,
+    hasDuplicateEpisodes: !!hasDuplicates[p.id],
     latestEpisodeAt: p.latest?.[0]?.created_at || null,
     // Was admin-only - now every client gets it too, to rank "Most played".
     views: p.views ?? 0,

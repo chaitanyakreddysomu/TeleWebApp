@@ -43,6 +43,7 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
   const [viewsSort, setViewsSort] = useState(null);
   // 'completed' or 'incomplete', from the series' own Running/Completed status.
   const [statusFilter, setStatusFilter] = useState(null);
+  const [duplicatesOnly, setDuplicatesOnly] = useState(false);
 
   function handleImageError(playlistId) {
     setBrokenImageIds((cur) => new Set(cur).add(playlistId));
@@ -75,6 +76,7 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
         if (isAdmin && activeFilter && (p.active === false) !== (activeFilter === 'inactive')) return false;
         if (isAdmin && paidFilter && !!p.isPaid !== (paidFilter === 'paid')) return false;
         if (isAdmin && statusFilter && (p.status === 'completed') !== (statusFilter === 'completed')) return false;
+        if (isAdmin && duplicatesOnly && !p.hasDuplicateEpisodes) return false;
         if (q && !p.title.toLowerCase().includes(q)) return false;
         return true;
       })
@@ -88,7 +90,7 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
         // top), which doesn't read as "alphabetical" to a user.
         return a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
       });
-  }, [playlists, search, selectedGenre, activeFilter, paidFilter, viewsSort, statusFilter, isAdmin]);
+  }, [playlists, search, selectedGenre, activeFilter, paidFilter, viewsSort, statusFilter, duplicatesOnly, isAdmin]);
 
   return (
     <section className="episodes">
@@ -158,8 +160,8 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
           <div className="genre-pills">
             <button
               type="button"
-              className={`genre-pill-btn${!activeFilter && !paidFilter && !viewsSort && !statusFilter ? ' active' : ''}`}
-              onClick={() => { setActiveFilter(null); setPaidFilter(null); setViewsSort(null); setStatusFilter(null); }}
+              className={`genre-pill-btn${!activeFilter && !paidFilter && !viewsSort && !statusFilter && !duplicatesOnly ? ' active' : ''}`}
+              onClick={() => { setActiveFilter(null); setPaidFilter(null); setViewsSort(null); setStatusFilter(null); setDuplicatesOnly(false); }}
             >
               All
             </button>
@@ -180,6 +182,13 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
                 {label}
               </button>
             ))}
+            <button
+              type="button"
+              className={`genre-pill-btn${duplicatesOnly ? ' active' : ''}`}
+              onClick={() => setDuplicatesOnly((v) => !v)}
+            >
+              Duplicates
+            </button>
           </div>
         )}
         {isAdmin && (

@@ -273,16 +273,23 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
     .filter(([, eps]) => new Set(eps.map((ep) => ep.id)).size > 1)
     .map(([n]) => n)
     .sort((a, b) => a - b);
-  // One pick per duplicate number, not every copy - prefer the larger file
-  // (more likely the better-quality upload) so the smaller duplicate stays
-  // selected for cleanup while the bigger one is left alone.
-  const effectiveSize = (ep) => ep.b2_file_size || ep.r2_file_size || ep.file_size || 0;
-  const duplicateBestByNumber = new Map();
-  duplicateNumbers.forEach((n) => {
-    const best = numberToEpisodes.get(n).reduce((a, b) => (effectiveSize(b) > effectiveSize(a) ? b : a));
-    duplicateBestByNumber.set(n, best);
+  // One copy per duplicate number is the keeper, left alone - every other
+  // copy gets selected for cleanup. Prefer the larger file as the keeper
+  // (more likely the better-quality upload); byte-identical duplicates are
+  // common too (same size on both), so when sizes tie, keep whichever copy
+  // has more views instead of an arbitrary pick.
+  const effectiveSize = (ep) => Number(ep.b2_file_size || ep.r2_file_size || ep.file_size || 0);
+  const isKeeper = (a, b) => {
+    const sizeA = effectiveSize(a);
+    const sizeB = effectiveSize(b);
+    if (sizeA !== sizeB) return sizeA > sizeB;
+    return (a.view_count || 0) >= (b.view_count || 0);
+  };
+  const duplicateEpisodeIds = duplicateNumbers.flatMap((n) => {
+    const group = numberToEpisodes.get(n);
+    const keeper = group.reduce((a, b) => (isKeeper(a, b) ? a : b));
+    return group.filter((ep) => ep.id !== keeper.id).map((ep) => ep.id);
   });
-  const duplicateEpisodeIds = [...duplicateBestByNumber.values()].map((ep) => ep.id);
 
   // An advance (paid) episode that later got its normal, free release under
   // the same number is now a duplicate too - but unlike the generic duplicate
