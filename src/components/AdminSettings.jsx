@@ -8,13 +8,39 @@ export default function AdminSettings({ onClose, onChanged }) {
   const [paidMode, setPaidMode] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [upiId, setUpiId] = useState('');
+  const [payeeName, setPayeeName] = useState('');
+  const [savingUpi, setSavingUpi] = useState(false);
+  const [upiSaved, setUpiSaved] = useState(false);
 
   useEffect(() => {
     api('/api/admin-settings')
-      .then((data) => setPaidMode(!!data.paidMode))
+      .then((data) => {
+        setPaidMode(!!data.paidMode);
+        setUpiId(data.upiId || '');
+        setPayeeName(data.payeeName || '');
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
+
+  async function saveUpi() {
+    setSavingUpi(true);
+    setUpiSaved(false);
+    setError('');
+    try {
+      await api('/api/admin-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ upiId: upiId.trim(), payeeName: payeeName.trim() }),
+      });
+      setUpiSaved(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingUpi(false);
+    }
+  }
 
   async function toggle() {
     const next = !paidMode;
@@ -63,6 +89,26 @@ export default function AdminSettings({ onClose, onChanged }) {
                 aria-label="Toggle paid mode"
               >
                 <span className="settings-toggle-knob" />
+              </button>
+            </div>
+
+            <div className="settings-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+              <div>
+                <div className="settings-row-title">UPI payment id</div>
+                <div className="settings-row-desc">Where "Buy Coins" payments go - shown in the payment link and QR code.</div>
+              </div>
+              <input
+                placeholder="UPI id, e.g. name@bank"
+                value={upiId}
+                onChange={(e) => { setUpiId(e.target.value); setUpiSaved(false); }}
+              />
+              <input
+                placeholder="Payee name shown to the payer"
+                value={payeeName}
+                onChange={(e) => { setPayeeName(e.target.value); setUpiSaved(false); }}
+              />
+              <button type="button" className="modal-close-btn" disabled={savingUpi || !upiId.trim()} onClick={saveUpi}>
+                {savingUpi ? 'Saving…' : upiSaved ? 'Saved ✓' : 'Save UPI id'}
               </button>
             </div>
 

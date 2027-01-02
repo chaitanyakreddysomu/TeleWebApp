@@ -1,16 +1,35 @@
-// Fill these in to turn on the "Pay via UPI" option - until UPI_ID is set,
-// that option stays hidden (see Profile.jsx).
-export const UPI_ID = 'chaitanyakreddysomu@oksbi';
-export const UPI_PAYEE_NAME = 'Audio Stories';
+// The UPI id/payee name to pay into - set from /admin (App settings), stored
+// server-side in app_settings (see server-app/backend/_lib/upi-config.js).
+// Fetched once and cached here; callers await loadUpiConfig() before
+// building a link so a change the admin makes takes effect without a
+// redeploy.
+let cached = null;
+let inflight = null;
+
+export async function loadUpiConfig() {
+  if (cached) return cached;
+  if (!inflight) {
+    inflight = fetch('/api/upi-config')
+      .then((res) => res.json())
+      .then((data) => {
+        cached = { upiId: data.upiId, payeeName: data.payeeName };
+        return cached;
+      })
+      .finally(() => {
+        inflight = null;
+      });
+  }
+  return inflight;
+}
 
 // `refId`, when given, becomes `tr` - the UPI spec's transaction reference
 // id. Without it, some apps (Samsung Pay in particular) reject the payment
 // with "transaction not allowed" after the PIN is entered, even though GPay
 // accepts the same link fine without it.
-export function buildUpiLink(amountInr, note, refId) {
+export function buildUpiLink(amountInr, note, refId, upiId, payeeName) {
   const params = new URLSearchParams({
-    pa: UPI_ID,
-    pn: UPI_PAYEE_NAME,
+    pa: upiId,
+    pn: payeeName,
     am: String(amountInr),
     cu: 'INR',
     tn: note,
@@ -26,8 +45,8 @@ export function buildUpiQrImageUrl(upiLink) {
 // A plain `upi://` link tapped inside Telegram's in-app WebView usually does
 // nothing - WebViews don't get to register as handlers for custom URL
 // schemes the way a real browser tab does. public/upi-payment.html is a tiny
-// standalone page (its own copy of this file's UPI_ID/UPI_PAYEE_NAME, since
-// it can't import this module) that rebuilds the same link and is opened via
+// standalone page (it fetches /api/upi-config itself, since it can't import
+// this module) that rebuilds the same link and is opened via
 // Telegram.WebApp.openLink(), which hands off to the device's actual browser
 // - from there the upi:// link works like it would on any other site.
 export function buildUpiPaymentPageUrl(amountInr, note, refId) {

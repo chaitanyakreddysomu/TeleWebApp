@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Smartphone } from 'lucide-react';
 import { api } from '../api.js';
-import { buildUpiLink, buildUpiPaymentPageUrl, buildUpiQrImageUrl } from '../upiConfig.js';
+import { buildUpiLink, buildUpiPaymentPageUrl, buildUpiQrImageUrl, loadUpiConfig } from '../upiConfig.js';
 
 // A upi:// link tapped inside Telegram's in-app WebView usually does nothing
 // (WebViews don't register as scheme handlers the way a real browser tab
@@ -40,7 +40,12 @@ export default function BuyCoins({ pendingClaim, onBack, onCoinsChanged }) {
   const [status, setStatus] = useState('pending'); // 'pending' | 'approved' | 'rejected'
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState('');
+  const [upiCfg, setUpiCfg] = useState(null);
   const pollRef = useRef(null);
+
+  useEffect(() => {
+    loadUpiConfig().then(setUpiCfg).catch(() => {});
+  }, []);
 
   const amount = Math.max(0, Math.floor(Number(coins) || 0));
   const overLimit = amount > MAX_COINS;
@@ -132,13 +137,32 @@ export default function BuyCoins({ pendingClaim, onBack, onCoinsChanged }) {
         <h2>Buy Coins</h2>
 
         {claim.submitted ? (
-          <div className="upi-pending">
-            <div className="upi-pending-title">Waiting for confirmation</div>
-            <div className="upi-pending-text">
-              Your ₹{claim.coins} payment for {claim.coins} coins is waiting for review. Coins are added as soon as
-              it's confirmed.
+          <>
+            <div className="upi-pending">
+              <div className="upi-pending-title">Waiting for confirmation</div>
+              <div className="upi-pending-text">
+                Your ₹{claim.coins} payment for {claim.coins} coins is waiting for review. Coins are added as soon as
+                it's confirmed.
+              </div>
             </div>
-          </div>
+
+            <div className="upi-coin-hint" style={{ textAlign: 'center', margin: '14px 0 8px' }}>
+              Still need to pay? Scan this QR.
+            </div>
+            <div className="upi-qr-wrap">
+              <img
+                className="upi-qr"
+                src={
+                  upiCfg
+                    ? buildUpiQrImageUrl(
+                        buildUpiLink(claim.coins, `${claim.refId} - ${claim.coins}`, claim.refId, upiCfg.upiId, upiCfg.payeeName)
+                      )
+                    : undefined
+                }
+                alt="UPI QR code"
+              />
+            </div>
+          </>
         ) : (
           <>
             <div className="upi-pending">
@@ -163,7 +187,13 @@ export default function BuyCoins({ pendingClaim, onBack, onCoinsChanged }) {
             <div className="upi-qr-wrap">
               <img
                 className="upi-qr"
-                src={buildUpiQrImageUrl(buildUpiLink(claim.coins, `${claim.refId} - ${claim.coins}`, claim.refId))}
+                src={
+                  upiCfg
+                    ? buildUpiQrImageUrl(
+                        buildUpiLink(claim.coins, `${claim.refId} - ${claim.coins}`, claim.refId, upiCfg.upiId, upiCfg.payeeName)
+                      )
+                    : undefined
+                }
                 alt="UPI QR code"
               />
             </div>

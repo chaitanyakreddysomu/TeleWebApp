@@ -61,12 +61,6 @@
   <div class="card" id="card">Loading…</div>
 
 <script>
-  // Kept in sync by hand with src/upiConfig.js's UPI_ID/UPI_PAYEE_NAME - this
-  // page is plain static HTML (served as-is by Netlify, not bundled), so it
-  // can't import that module.
-  var UPI_ID = 'chaitanyakreddysomu@oksbi';
-  var UPI_PAYEE_NAME = 'Audio Stories';
-
   var params = new URLSearchParams(window.location.search);
   var amount = params.get('amount');
   var note = params.get('note') || '';
@@ -77,9 +71,20 @@
   if (!amount || !Number.isFinite(amountNum) || amountNum <= 0) {
     card.innerHTML = '<p class="error">Missing or invalid payment amount. Go back and try again.</p>';
   } else {
+    // UPI_ID/UPI_PAYEE_NAME live server-side (app_settings, set from /admin)
+    // so they can change without a redeploy - this page is plain static HTML
+    // (served as-is by Netlify, not bundled), so it fetches them instead of
+    // importing src/upiConfig.js.
+    fetch('/api/upi-config')
+      .then(function (res) { return res.json(); })
+      .then(function (cfg) { render(cfg.upiId, cfg.payeeName); })
+      .catch(function () { card.innerHTML = '<p class="error">Could not load payment details. Go back and try again.</p>'; });
+  }
+
+  function render(upiId, payeeName) {
     var upiParams = new URLSearchParams({
-      pa: UPI_ID,
-      pn: UPI_PAYEE_NAME,
+      pa: upiId,
+      pn: payeeName,
       am: String(amountNum),
       cu: 'INR',
       tn: note,
