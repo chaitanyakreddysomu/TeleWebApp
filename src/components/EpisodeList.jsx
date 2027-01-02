@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download, Play, ChevronDown, Clock, HardDrive, Eye, Coins } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Pencil, Lock, X, FolderInput, MoreVertical, Trash2, Download, Play, ChevronDown, Clock, HardDrive, Eye, Coins, Radio } from 'lucide-react';
 import { isCached } from '../audioCache.js';
 import { EpisodeListSkeleton } from './Skeleton.jsx';
 import { SwitchField } from './PlaylistEdit.jsx';
@@ -947,6 +947,11 @@ export default function EpisodeList({ playlist, episodes, listLoading, onPlay, o
           {isAdmin && !listLoading && (
             <div className="playlist-hero-views-badge">
               <Eye size={12} /> {fmtViews(episodes.reduce((sum, ep) => sum + (ep.view_count || 0), 0))}
+            </div>
+          )}
+          {isAdmin && !listLoading && playlist.pocketfmEpisodeCount != null && (
+            <div className="playlist-hero-views-badge playlist-hero-pocketfm-badge">
+              <Radio size={12} /> {playlist.pocketfmEpisodeCount}
             </div>
           )}
         </div>

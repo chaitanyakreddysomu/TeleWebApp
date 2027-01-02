@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Smartphone, Globe, Star, StickyNote, BellRing, Tag, Search, Plus, Trash2, X, ArrowLeft,
-  LayoutDashboard, ListMusic, Users as UsersIcon, MessageSquare, Bell, Gift, Coins, Check, ImageIcon, CalendarDays, Radio,
+  LayoutDashboard, ListMusic, Users as UsersIcon, MessageSquare, Bell, Gift, Coins, Check, ImageIcon, CalendarDays, Radio, Pencil,
 } from 'lucide-react';
 import { api } from '../api.js';
 import TelegramLogin from './TelegramLogin.jsx';
@@ -716,10 +716,24 @@ function SeriesSection({ playlists, allPlaylists, search, setSearch, heroIds, se
           <Search size={15} />
           <input placeholder="Search stories…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <button type="button" className="admin-dash-icon-btn" title="Pocket FM links" onClick={openPocketFmModal}>
+        <button
+          type="button"
+          className={`admin-dash-icon-btn${fetchingAll ? ' on' : ''}`}
+          title="Fetch all Pocket FM counts"
+          disabled={fetchingAll}
+          onClick={fetchAllPocketFm}
+        >
           <Radio size={15} />
         </button>
+        <button type="button" className="admin-dash-icon-btn" title="Edit Pocket FM links" onClick={openPocketFmModal}>
+          <Pencil size={13} />
+        </button>
       </div>
+      {fetchProgress && (
+        <div className="admin-dash-empty" style={{ marginTop: -4, marginBottom: 10 }}>
+          Fetching Pocket FM counts: {fetchProgress.done}/{fetchProgress.total}…
+        </div>
+      )}
       <div className="admin-dash-story-list">
         {playlists.length === 0 && <div className="admin-dash-empty">No stories match.</div>}
         {playlists.map((p) => {
@@ -738,7 +752,7 @@ function SeriesSection({ playlists, allPlaylists, search, setSearch, heroIds, se
               <div className="admin-dash-story-info">
                 <div className="admin-dash-story-title">{p.title}</div>
                 <div className="admin-dash-story-meta">
-                  {p.episodeCount} episodes · {p.genre || 'No genre'} · {p.isPaid ? 'Paid' : 'Free'} · {p.views ?? 0} views
+                  {p.episodeCount}{p.pocketfmEpisodeCount != null ? ` / ${p.pocketfmEpisodeCount}` : ''} episodes · {p.genre || 'No genre'} · {p.isPaid ? 'Paid' : 'Free'} · {p.views ?? 0} views
                   {p.pocketfmEpisodeCount != null && (
                     <span className="admin-dash-badge-muted"><Radio size={10} style={{ verticalAlign: -1 }} /> {p.pocketfmEpisodeCount}</span>
                   )}

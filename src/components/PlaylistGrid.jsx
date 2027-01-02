@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Search, CheckCircle2, Plus, Settings, Ban, Crown, Coins, Eye, Sparkles, ChevronRight, Radio } from 'lucide-react';
+import { Search, CheckCircle2, Plus, Settings, Ban, Crown, Coins, Eye, Sparkles, ChevronRight, Radio, Pencil } from 'lucide-react';
 import { api } from '../api.js';
 
 // "Series Title | https://pocketfm.com/show/..." one per line - matched back
@@ -222,8 +222,19 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
             </button>
           )}
           {isAdmin && (
-            <button type="button" className="round-btn" aria-label="Pocket FM links" onClick={openPocketFmModal}>
+            <button
+              type="button"
+              className="round-btn"
+              aria-label="Fetch all Pocket FM counts"
+              disabled={fetchingPocketFm}
+              onClick={fetchAllPocketFm}
+            >
               <Radio size={18} />
+            </button>
+          )}
+          {isAdmin && (
+            <button type="button" className="round-btn" aria-label="Edit Pocket FM links" onClick={openPocketFmModal}>
+              <Pencil size={14} />
             </button>
           )}
           {isAdmin && (
@@ -232,6 +243,11 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
             </button>
           )}
         </div>
+        {isAdmin && fetchProgress && (
+          <div className="status" style={{ margin: '0 0 10px' }}>
+            Fetching Pocket FM counts: {fetchProgress.done}/{fetchProgress.total}…
+          </div>
+        )}
 
         {(genres.length > 0 || isAdmin) && (
           <div className="genre-pills">
@@ -372,7 +388,9 @@ export default function PlaylistGrid({ playlists, onSelect, isAdmin, showPrices,
                     <CheckCircle2 size={15} color="#15803d" />
                   </div>
                 )}
-                <div className="tile-count-badge">{p.episodeCount}</div>
+                <div className="tile-count-badge">
+                  {p.episodeCount}{isAdmin && p.pocketfmEpisodeCount != null ? ` / ${p.pocketfmEpisodeCount}` : ''}
+                </div>
               </div>
 
               {p.isPurchased && (
