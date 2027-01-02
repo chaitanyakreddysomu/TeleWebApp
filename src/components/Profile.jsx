@@ -3,6 +3,7 @@ import { ArrowLeft, Plus, List, Coins, Gauge, Trash2, Image, Gift, Link2, Chevro
 import { clearAudioCache, getAudioCacheSize } from '../audioCache.js';
 import { api } from '../api.js';
 import CoinHistory from './CoinHistory.jsx';
+import RedeemCodeModal from './RedeemCodeModal.jsx';
 import BackupCard from './BackupCard.jsx';
 import LinkedAccounts from './LinkedAccounts.jsx';
 import fileStyleReference from '../assets/file-style-reference.png';
@@ -74,31 +75,13 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
   const coinBalance = history?.coins ?? me?.coins ?? 0;
 
   const [showRedeem, setShowRedeem] = useState(false);
-  const [redeemCode, setRedeemCode] = useState('');
-  const [redeeming, setRedeeming] = useState(false);
-  const [redeemError, setRedeemError] = useState('');
-  const [redeemSuccess, setRedeemSuccess] = useState('');
 
-  async function submitRedeem() {
-    const code = redeemCode.trim();
-    if (!code) return;
-    setRedeeming(true);
-    setRedeemError('');
-    setRedeemSuccess('');
-    try {
-      const res = await api('/api/redeem-code', { method: 'POST', body: JSON.stringify({ code }) });
-      setRedeemSuccess(`+${res.coins} coins added! New balance: ${res.newBalance}`);
-      setRedeemCode('');
-      api('/api/coin-history').then((data) => {
-        setHistory(data);
-        setHistoryItems(data.items || []);
-        setHistoryHasMore(data.hasMore || false);
-      }).catch(() => {});
-    } catch (err) {
-      setRedeemError(err.message || 'Could not redeem that code');
-    } finally {
-      setRedeeming(false);
-    }
+  function refreshHistory() {
+    api('/api/coin-history').then((data) => {
+      setHistory(data);
+      setHistoryItems(data.items || []);
+      setHistoryHasMore(data.hasMore || false);
+    }).catch(() => {});
   }
 
   async function loadMoreHistory() {
@@ -228,27 +211,7 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
       )}
 
       {showRedeem && (
-        <div className="modal-overlay" onClick={() => setShowRedeem(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h3>Redeem your code</h3>
-            <p className="modal-summary">Enter a 12-digit redeem code to add its coins to your account.</p>
-            <input
-              placeholder="Redeem code"
-              value={redeemCode}
-              onChange={(e) => { setRedeemCode(e.target.value); setRedeemError(''); }}
-              disabled={redeeming}
-              autoFocus
-            />
-            {redeemError && <div className="status">{redeemError}</div>}
-            {redeemSuccess && <div className="status" style={{ color: '#16a34a' }}>{redeemSuccess}</div>}
-            <button type="button" className="profile-coin-buy-btn" disabled={redeeming || !redeemCode.trim()} onClick={submitRedeem}>
-              {redeeming ? 'Redeeming…' : 'Redeem'}
-            </button>
-            <button type="button" className="modal-close-btn" onClick={() => setShowRedeem(false)}>
-              Close
-            </button>
-          </div>
-        </div>
+        <RedeemCodeModal onClose={() => setShowRedeem(false)} onRedeemed={refreshHistory} />
       )}
 
       {me?.canBuyCoins && (
@@ -265,7 +228,7 @@ export default function Profile({ me, onBack, onOpenAllUsers, onOpenUsage, onOpe
           <button
             type="button"
             className="profile-coin-redeem-btn"
-            onClick={() => { setShowRedeem(true); setRedeemError(''); setRedeemSuccess(''); }}
+            onClick={() => setShowRedeem(true)}
           >
             <Gift size={16} /> Redeem your code
           </button>

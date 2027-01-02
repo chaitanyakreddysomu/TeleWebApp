@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Smartphone } from 'lucide-react';
+import { ArrowLeft, Smartphone, Gift } from 'lucide-react';
 import { api } from '../api.js';
 import { buildUpiLink, buildUpiPaymentPageUrl, buildUpiQrImageUrl, loadUpiConfig } from '../upiConfig.js';
+import RedeemCodeModal from './RedeemCodeModal.jsx';
 
 // A upi:// link tapped inside Telegram's in-app WebView usually does nothing
 // (WebViews don't register as scheme handlers the way a real browser tab
@@ -41,6 +42,7 @@ export default function BuyCoins({ pendingClaim, onBack, onCoinsChanged }) {
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState('');
   const [upiCfg, setUpiCfg] = useState(null);
+  const [showRedeem, setShowRedeem] = useState(false);
   const pollRef = useRef(null);
 
   useEffect(() => {
@@ -213,6 +215,9 @@ export default function BuyCoins({ pendingClaim, onBack, onCoinsChanged }) {
         <ArrowLeft size={20} />
       </button>
       <h2>Buy Coins</h2>
+      <button type="button" className="profile-coin-redeem-btn" onClick={() => setShowRedeem(true)}>
+        <Gift size={16} /> Redeem your code
+      </button>
       <div className="upi-coin-hint">1 coin = ₹1</div>
 
       <div className="upi-plan-tabs">
@@ -255,6 +260,10 @@ export default function BuyCoins({ pendingClaim, onBack, onCoinsChanged }) {
         <button type="button" className="upi-app-btn" disabled={starting || !amount} onClick={startClaim}>
           {starting ? 'Preparing…' : `Continue - pay ₹${amount}`}
         </button>
+      )}
+
+      {showRedeem && (
+        <RedeemCodeModal onClose={() => setShowRedeem(false)} onRedeemed={() => onCoinsChanged?.()} />
       )}
     </section>
   );

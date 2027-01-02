@@ -1154,6 +1154,63 @@ h2.playlist-hero-title {
   padding: 8px 14px;
   font-weight: 600;
 }
+.redeem-modal {
+  align-items: center;
+  text-align: center;
+  padding: 28px 24px 20px;
+}
+.redeem-modal-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 2px;
+}
+.redeem-modal h3 {
+  margin: 0;
+  font-size: 1.15em;
+}
+.redeem-modal-desc {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 0.85em;
+  line-height: 1.4;
+}
+.redeem-modal-input {
+  width: 100%;
+  text-align: center;
+  letter-spacing: 3px;
+  font-size: 1.15em;
+  font-weight: 700;
+  padding: 12px;
+  border-radius: 12px;
+}
+.redeem-modal-msg {
+  width: 100%;
+  font-size: 0.85em;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-weight: 500;
+}
+.redeem-modal-msg-error {
+  background: #fee2e2;
+  color: #dc2626;
+}
+.redeem-modal-submit {
+  width: 100%;
+  background: var(--primary);
+  color: #fff;
+  font-weight: 700;
+  padding: 12px;
+  border-radius: 12px;
+}
+.redeem-modal-submit:disabled {
+  opacity: 0.5;
+}
 .profile-coin-redeem-btn {
   display: flex;
   align-items: center;
